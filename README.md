@@ -1,31 +1,32 @@
 # Atlas
 
-Current UI direction: a temporary integration workbench. Previous mockups and navigation requirements are superseded; see [interface direction](docs/INTERFACE_DIRECTION.md).
+**Play. Collect. Transfer. Anywhere.**
 
-Every Pokémon. Every generation. One home.
+Atlas is a local-first, cross-platform Pokémon gameplay, collection, transfer, and preservation application under active development. It is not yet a production save-transfer tool.
 
-Atlas is a local-first desktop Pokémon preservation application under development. **This is the foundation milestone, not a production save-transfer tool.**
+The current committed foundation is a Tauri/React desktop workbench backed by a C#/.NET sidecar and SQLite collection. It can import exact managed copies of supported native saves for read-only inspection, manage 30-slot Atlas boxes, deposit a boxed Pokémon from a generated Emerald managed copy through a reviewed journaled transaction, compare backups, track basic current/lifetime LivingDex registration, and export a verified collection backup. Original files and party Pokémon remain untouched.
 
-Implemented: a native Tauri/React application with five destinations, persistent 30-slot Atlas boxes, create/rename/delete-empty-box operations, occupied-slot rendering, favorites, enforced protection locks and in-Atlas moves, current and lifetime LivingDex views, light/dark/system themes, a SQLite integrity audit, verified standalone collection-backup export, and official-game save import through PKHeX.Core. Import is reviewed before committing an exact managed copy and immutable initial backup. For Emerald, the user reviews a boxed Pokémon and its destination before applying a deposit: one validated native record is removed from the managed working copy, the serialized result is reparsed, the lossless record receives a permanent UUID and Atlas slot, and all database changes commit transactionally. Successful deposits register species/forms for the lifetime LivingDex while current membership remains derived from active Atlas locations. The original disk file is never changed and party Pokémon are never exposed. User-selected local PNG and GLB packs provide offline sprites and animated models with honest fallbacks.
-
-All official games named in the specification have explicit registry entries. Emerald has a synthetic byte-level import-and-deposit fixture; other parser-enabled official formats are restricted to inspection and exact-copy import. Gameplay verification remains pending. Legends: Z-A Switch 2 Edition equivalence and all four ROM-hack candidates remain unsupported or unverified. Writes to original/external saves, native-save linking/refresh/export/restore, collection-backup restore/import, withdrawals, cross-generation transfers, Google Drive sync and bundled Pokémon artwork remain unavailable. No real personal save was modified in development.
+An uncommitted withdrawal prototype is intentionally preserved in the checkout and on `codex/recovery-withdrawal-prototype`. It has focused unit tests and a DevTools evaluation UI, but it is not exposed by the production Tauri/TypeScript contract and does not write original or external saves. See [progress](docs/PROGRESS.md).
 
 ## Develop
 
-Prerequisites: Node 24+, npm, Rust/Cargo, .NET SDK 11.0.100, and platform Tauri build tools. On this Apple Silicon Mac, these have been installed and verified. See [BUILD](docs/BUILD.md).
+Prerequisites: Node 24+, npm, Rust/Cargo, .NET SDK 11.0.100, and Tauri platform prerequisites.
 
 ```sh
 npm ci
 npm run dev
+npm run verify
 ```
 
-The launcher publishes a self-contained .NET sidecar then starts Tauri and Vite. Development data and dependency caches live in `.local/`; debug builds are visibly labeled and never use production collections. The browser preview alone cannot access the native database.
+Development data and dependency caches live under ignored `.local/`. The browser preview cannot access the native database. `npm run devtools` launches the development-only real-backend harness; it is not the production UI.
 
-```sh
-npm run build          # native release bundle (unsigned)
-npm run build:debug    # native debug bundle, isolated workspace data
-npm run build:steamos  # Linux x64 AppImage; must run on a native Linux x64 host
-npm run verify         # UI, C#, and Rust tests
-```
+## Project guide
 
-Read [PROGRESS](docs/PROGRESS.md), [COMPATIBILITY](docs/COMPATIBILITY.md), [SECURITY](docs/SECURITY.md), and the supplied [SPECIFICATION](docs/SPECIFICATION.md) before further work. Licensing and asset redistribution remain release gates; nothing has been published.
+- [AGENTS.md](AGENTS.md): permanent contributor and safety instructions.
+- [Product](docs/PRODUCT.md), [UI design](docs/UI_DESIGN.md), and [architecture](docs/ARCHITECTURE.md).
+- [Progress](docs/PROGRESS.md) and [roadmap](docs/ROADMAP.md) for the current handoff.
+- [API contract](docs/API_CONTRACT.md), [data schema](docs/DATA_SCHEMA.md), and [transfer rules](docs/TRANSFER_RULES.md).
+- [Upstream index](docs/UPSTREAM.md) and [PKForge parity](docs/PKFORGE_PARITY.md).
+- [Testing](docs/TESTING.md), [compatibility](docs/COMPATIBILITY.md), [security](docs/SECURITY.md), and [third-party notices](docs/THIRD_PARTY_NOTICES.md).
+
+No ROMs, console keys, firmware, personal saves, or Pokémon artwork are distributed. Licensing, artwork rights, packaging, and actual gameplay/native-write validation remain release gates.

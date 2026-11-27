@@ -1,12 +1,13 @@
-# Foundation research — 2026-11-25
+# Research index
 
-- Tauri macOS prerequisites permit Apple Command Line Tools for desktop (full Xcode needed for iOS, outside initial scope): https://tauri.app/start/prerequisites/ . Installed Clang/SDK compiled and executed a native C check. Tauri Rust app then compiled and launched on this Mac.
-- PKHeX upstream and package metadata: https://github.com/kwsch/PKHeX and https://raw.githubusercontent.com/kwsch/PKHeX/master/PKHeX.Core/PKHeX.Core.csproj . Package 26.10.18 targets net10.0 and is GPL-3.0-or-later. Atlas compiles against it with installed .NET 11.0.100, verified by builds/tests. Redistribution must preserve required notices, source availability and compatible licensing; final licensing decision/review remains a release blocker. No published release.
-- API verification: `SaveUtil.GetSaveFile`, `SaveFile.ChecksumsValid`, `GetBoxSlotAtIndex`, `SAV3E`, `PK3`. Downloaded upstream source under ignored `.local/upstream` to understand sector layouts, verified against installed assembly by compiling tests. Default blank `SAV3E()` has no full serialized backing buffer: fixtures must explicitly construct sectors. Test-only construction uses initialized sectors and checksums, never real save data.
-- Z-A: upstream `SaveUtil` has ZA format detection, but this does not establish Switch 2 equivalence, conversion safety, actual package coverage, or gameplay. Atlas rejects non-Emerald types.
-- Apple HIG read via https://developer.apple.com/design/human-interface-guidelines.md . Applied hierarchy, standard navigation, progressive detail and restrained semantics. Studied all four supplied references; final five-page specification overrides their older navigation.
-- Tauri IPC reference: https://v2.tauri.app/develop/calling-rust/ . Use a tiny command surface, not frontend shell/filesystem plugins.
-- Three.js https://threejs.org/ reviewed as future model renderer; not installed without usable assets.
-- Drive overview https://developers.google.com/workspace/drive/api/guides/about-sdk and native OAuth https://developers.google.com/identity/protocols/oauth2/native-app . Real client credentials/verification absent. Exclusive-writer protocol and Drive conditional-update guarantees have not been verified. Cloud completely disabled; no speculative lock-file protocol implemented.
+Move reusable findings into `UPSTREAM.md`, `PKFORGE_PARITY.md`, `COMPATIBILITY.md`, or the relevant architecture document rather than accumulating session notes here.
 
-Remaining research: native fixtures across required generations, write semantics/identity/reconciliation, GPL distribution obligations, all asset-provider rights/coverage, OS packaging/signing, Drive writer authority, ROM hack version/format validation. No assumption promoted to verified support.
+Verified foundation facts:
+
+- Tauri desktop builds on the current Apple Silicon macOS host with installed Command Line Tools.
+- PKHeX.Core `26.10.18` compiles with .NET 11 and supports the current explicit read registry; generated Emerald fixtures exercise managed deposit and the preserved withdrawal prototype.
+- Tauri protocol v1 uses a narrow command surface and no packaged HTTP API.
+- Google Drive OAuth, writer coordination, and conflict semantics have not been implemented or verified.
+- SteamOS packaging logic exists but has not been built/run on a native Linux x64 host or Steam Deck.
+
+Next research milestone is isolated PKForge/PKForge-PKHeX inspection following the acceptance criteria in `PKFORGE_PARITY.md`. FullDex and emulator investigation follows only as needed for the Emerald gameplay milestone. Record exact commits, licenses, source symbols, dependencies, commands, results, and limitations so later sessions do not repeat broad upstream reviews.

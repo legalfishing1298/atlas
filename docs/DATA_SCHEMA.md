@@ -1,15 +1,25 @@
-# Data schema v6
+# Data schema
 
-Version 6 adds `transaction_journal` with prepared/committed/aborted/conflict states, source and result hashes, planned UUID and source/destination positions. Newly deposited individuals reference a unique journal ID. Preparation and pre-deposit backup retention commit before ownership changes. The latter commit atomically with journal completion. Startup reconciliation is serialized against concurrent commits and never replays a transfer. Conflicts block deposits and appear in integrity audits. Existing databases receive an integrity-checked backup before the v6 migration. Earlier schema history below remains applicable.
+Committed schema is v6. The preserved uncommitted withdrawal prototype migrates to v7. Every existing nonzero database receives an integrity-checked `before-vN-<uuid>.db` copy before relevant migrations; newer schemas are refused.
 
-`boxes`: UUID (initial `box-1`), trimmed name 1–60 characters, unique order. Exactly 30 physical positions in UI.
+## Core tables
 
-`preferences`: whitelisted theme, density, slot size and 3D performance mode. `snapshots`: SHA-256 key, exact save or native Pokémon bytes, UTC capture time; updates prohibited. Stored in the same SQLite DB for transactional import and storage. `saves`: UUID, display name, detected game, trainer, unique current managed-copy snapshot FK, boxed count, source filename and UTC import time. These are not active emulator playthroughs. `save_backups`: backup record linked to a save and immutable snapshot. The initial record retains the exact imported bytes after managed-copy deposits; it is not a second physical or disaster-recovery copy.
+- `boxes`: physical 30-slot Atlas boxes with stable ID, name, and order.
+- `preferences`: allowlisted local UI settings.
+- `snapshots`: immutable content-addressed save or native Pokémon bytes keyed by SHA-256.
+- `saves`: imported managed copies pointing to a current snapshot. These are not active emulator saves.
+- `save_backups`: named references to immutable snapshots, including import and pre-operation states.
+- `individuals`: permanent deposited-Pokémon UUID, immutable original native record, source facts, display metadata, favorite, and lock.
+- `locations`: one logical location per individual; Atlas locations enforce one occupied box slot.
+- `dex_registrations`: lifetime first-observed species/form from a successful deposit. Current membership is derived from active Atlas locations.
+- `events`: append-only observed import/deposit/withdrawal/organization/recovery metadata.
 
-`individuals`: permanent UUID, immutable native-record snapshot FK, origin classification, quarantine state, display metadata, native format, source managed-save position, deposit time, favorite flag and protection lock. `locations`: one row per individual, constrained location kinds, mutually exclusive box/save context, 0–29 slot range and unique occupied slot. A managed-copy deposit transaction serializes and reparses a one-slot removal, stores the lossless native record, updates the managed copy, inserts the individual and assigns its Atlas location atomically. In-Atlas moves update only the location row and append an event; protected individuals cannot move until explicitly unlocked.
+## Transaction journals
 
-`dex_registrations`: lifetime first-observed species/form registration created only by a successful Atlas deposit. It stores the first UUID and observation time plus a conservative eligibility classification. Current LivingDex membership is derived from active `atlas` locations; historical registrations are not owned duplicates and do not create Pokémon.
+Schema v6 `transaction_journal` records Emerald managed deposits with prepared/committed/aborted/conflict state, source/result hashes, exact locations, Pokémon hash/UUID, detail, and timestamps. Preparation retains the pre-deposit backup. Startup never replays a prepared transfer; it marks safely untouched evidence aborted and contradictory evidence conflict.
 
-`events`: append-only inspection, deposit, move and metadata-change events, no update/delete. `PRAGMA user_version=5`. The v1-to-v2 migration creates and verifies an online SQLite backup before adding source filenames and initial backup records; v3 adds storage metadata and source-position uniqueness; v4 adds and backfills lifetime LivingDex registration from existing valid deposited individuals; v5 adds the balanced 3D-performance default. New databases apply the same transactional migrations. A newer schema is refused.
+Prototype schema v7 adds a separate `withdraw_journal` because the committed deposit table constrains operation type and is referenced by individuals. It records managed save, source/result hashes, Pokémon/native hash, destination slot, former Atlas slot, and status. The prototype deletes the individual/location after inserting the verified updated save snapshot in the same SQLite transaction. It does not write external files.
 
-Not yet modeled: full identity fingerprints/reconciliation, external-save transfer journals, escrow, tags/teams/awards/representatives, collection-backup restore/import, sync. Manual export creates an online, integrity-checked standalone copy of the complete database without changing schema or live state. External save writes, withdrawals and cross-game transfers remain disabled.
+## Not yet modeled
+
+Full identity reconciliation, game-specific historical profiles, external-file journals, item escrow, tags/teams/ribbons, Smart Boxes, trash/release recovery, collection-backup restore, playthrough switching, emulator sessions, and sync. Future schema must preserve immutable bytes and one logical owner rather than treating branches/backups as claimable copies.
