@@ -1,5 +1,9 @@
 # Progress
 
+## Managed save and backup comparison
+
+Games can compare a selected backup with the inspected managed save. Both versions are read together and verified against stored hashes. The comparison reports occupied slots whose inspected fields differ and changes in trainer IDs, trainer name, play time, Pokédex counts and boxed totals. It does not infer identity across slots or compare moves, awards, or party data. The subprocess test compares synthetic Emerald before and after a deposit and checks stale requests and unchanged collection state.
+
 ## 2026-11-27 — reviewed deposits and request replay protection
 
 Added a separate nonmutating deposit preview and explicit Apply/Cancel dialog. The preview is tied to the inspected save hash and a specific existing Atlas destination. Commit requires those fields plus an operation UUID, revalidates state and uses that UUID as the journal key. Exact committed retries return current collection state without replaying the deposit; mismatched UUID reuse, stale source hashes and occupied destinations are rejected. The UI retains the same plan on uncertain responses and can retry it without claiming success. The old unreviewed IPC payload now fails closed.

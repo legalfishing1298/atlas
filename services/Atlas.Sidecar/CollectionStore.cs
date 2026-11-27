@@ -165,6 +165,7 @@ public sealed class CollectionStore : IDisposable
         "audit" => Audit(),
         "export_collection" => ExportCollection(p.GetProperty("path").GetString() ?? ""),
         "inspect_save" => PreviewSave(Convert.FromBase64String(p.GetProperty("bytes").GetString() ?? "")),
+        "compare_save_backup" => CompareSaveBackup(p.GetProperty("saveId").GetString() ?? "", p.GetProperty("backupId").GetString() ?? "", p.GetProperty("expectedHash").GetString() ?? ""),
         "save_detail" => SaveDetail(p.GetProperty("id").GetString() ?? ""),
         "import_save" => ImportSave(p.GetProperty("name").GetString() ?? "", Convert.FromBase64String(p.GetProperty("bytes").GetString() ?? ""), p.TryGetProperty("filename", out var filename) ? filename.GetString() ?? "" : ""),
         "preview_deposit" => DepositPokemon(
@@ -282,6 +283,43 @@ public sealed class CollectionStore : IDisposable
         using (var reader = cmd.ExecuteReader())
             while (reader.Read()) backups.Add(new { id = reader.GetString(0), hash = reader.GetString(1), reason = reader.GetString(2), createdAt = reader.GetString(3) });
         return new { review = SaveReader.Read(bytes), backups };
+    }
+    public object CompareSaveBackup(string saveId, string backupId, string expectedHash)
+    {
+        // One SELECT pins both versions to the same SQLite read snapshot.
+        using var cmd = Command("""
+            SELECT s.hash, current.data, b.hash, previous.data
+            FROM saves s JOIN save_backups b ON b.save_id=s.id
+            JOIN snapshots current ON current.hash=s.hash
+            JOIN snapshots previous ON previous.hash=b.hash
+            WHERE s.id=$save AND b.id=$backup
+            """, null, ("$save", saveId), ("$backup", backupId));
+        using var reader = cmd.ExecuteReader();
+        if (!reader.Read()) throw new InvalidOperationException("Backup unavailable for this playthrough.");
+        if (reader.GetString(0) != expectedHash) throw new InvalidOperationException("The managed save changed. Reopen the playthrough to compare it.");
+        var current = SaveReader.Read((byte[])reader[1]);
+        var previous = SaveReader.Read((byte[])reader[3]);
+        if (current.Hash != expectedHash || previous.Hash != reader.GetString(2))
+            throw new InvalidOperationException("Snapshot integrity check failed.");
+        if (previous.Game != current.Game || previous.Format != current.Format ||
+            previous.BoxCount != current.BoxCount || previous.SlotsPerBox != current.SlotsPerBox)
+            throw new InvalidOperationException("The snapshots have incompatible game or box layouts.");
+
+        var slots = new List<object>();
+        foreach (var box in current.Boxes)
+        {
+            var before = previous.Boxes[box.Index].Pokemon.ToDictionary(p => p.Slot);
+            var after = box.Pokemon.ToDictionary(p => p.Slot);
+            foreach (var slot in before.Keys.Union(after.Keys).Order())
+            {
+                var oldRecord = before.GetValueOrDefault(slot);
+                var newRecord = after.GetValueOrDefault(slot);
+                if (oldRecord != newRecord)
+                    slots.Add(new { box = box.Index, slot, before = oldRecord, after = newRecord });
+            }
+        }
+        static object Progress(SaveReview save) => new { save.Trainer, save.TrainerId, save.SecretId, save.PlayTime, save.PokedexSeen, save.PokedexCaught, save.Boxed };
+        return new { slots, before = Progress(previous), after = Progress(current) };
     }
     public object ImportSave(string name, byte[] bytes, string filename = "")
     {

@@ -33,6 +33,7 @@ import {
   type SaveDetail,
   type VisualAsset,
 } from "./api";
+import { BackupComparison } from "./workbench/BackupComparison";
 import { DepositReview } from "./workbench/DepositReview";
 
 const spriteCache = new Map<string, VisualAsset>();
@@ -867,12 +868,7 @@ export function SaveBrowser({
               <dd className="hash">{save.hash}</dd>
             </dl>
             <p className="small">{detail.review.limitations}</p>
-            {detail.backups.map((b) => (
-              <p key={b.id}>
-                <ShieldCheck size={14} /> {b.reason} ·{" "}
-                {new Date(b.createdAt).toLocaleString()}
-              </p>
-            ))}
+            <BackupComparison key={save.id + detail.review.hash} saveId={save.id} hash={detail.review.hash} backups={detail.backups} />
             <p className="small">
               Backup records reference immutable native snapshots. Export a
               complete verified Atlas collection backup from Settings; native

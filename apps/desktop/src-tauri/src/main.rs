@@ -44,6 +44,7 @@ const METHODS: &[&str] = &[
     "preferences",
     "audit",
     "save_detail",
+    "compare_save_backup",
     "preview_deposit",
     "deposit_pokemon",
     "move_pokemon",

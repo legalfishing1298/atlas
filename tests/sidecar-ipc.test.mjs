@@ -40,6 +40,8 @@ test('real sidecar processes review, commit and retry a synthetic managed deposi
     const save = imported.result.saves[0];
     const inspection = invoke('save_detail', { id: save.id });
     assert.equal(inspection.result.review.boxed, 1); // Party Pikachu is never surfaced.
+    const comparison = { saveId: save.id, backupId: inspection.result.backups[0].id, expectedHash: save.hash };
+    assert.deepEqual(invoke('compare_save_backup', comparison).result.slots, []);
     const originalState = invoke('state').result;
     const preview = invoke('preview_deposit', { saveId: save.id, sourceBox: 0, sourceSlot: 0, expectedHash: save.hash });
     assert.equal(preview.ok, true, preview.error);
@@ -54,6 +56,15 @@ test('real sidecar processes review, commit and retry a synthetic managed deposi
     assert.deepEqual(invoke('deposit_pokemon', plan).result, committed.result);
     assert.equal(invoke('deposit_pokemon', { ...plan, sourceSlot: 1 }).ok, false);
     assert.equal(invoke('preview_deposit', { saveId: save.id, sourceBox: 0, sourceSlot: 0, expectedHash: save.hash }).ok, false);
+    assert.equal(invoke('compare_save_backup', comparison).ok, false);
+    const latest = { ...comparison, expectedHash: committed.result.saves[0].hash };
+    assert.equal(invoke('compare_save_backup', { ...latest, backupId: 'missing' }).ok, false);
+    const diff = invoke('compare_save_backup', latest).result;
+    assert.equal(diff.slots.length, 1);
+    assert.deepEqual(diff.slots[0], { box: 0, slot: 0, before: inspection.result.review.boxes[0].pokemon[0], after: null });
+    assert.equal(diff.before.boxed, 1);
+    assert.equal(diff.after.boxed, 0);
+    assert.deepEqual(invoke('state').result, committed.result);
     assert.equal(invoke('audit').result.healthy, true);
   } finally {
     // Only this test's uniquely created scratch directory is removed.

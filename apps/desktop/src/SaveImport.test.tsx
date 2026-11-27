@@ -141,3 +141,15 @@ it('explains missing visual packs in the selected Pokémon viewer', async () => 
   expect(openAssets).toHaveBeenCalledOnce();
   expect(screen.getByText('No visual asset packs are connected.')).toBeInTheDocument();
 });
+it('compares a selected backup to the inspected managed save', async () => {
+  const backup = { id: 'backup-1', reason: 'Initial import', hash: 'old', createdAt: '2026-11-25T12:00:00Z' };
+  vi.mocked(request).mockResolvedValueOnce({ review: preview.review, backups: [backup] })
+    .mockResolvedValueOnce({ before: { boxed: 1 }, after: { boxed: 0 }, slots: [
+      { box: 0, slot: 0, before: preview.review.boxes[0].pokemon[0], after: null },
+    ] });
+  render(<SaveBrowser save={{ id: 'save-1', name: 'Hoenn', game: 'emerald', trainer: 'TEST', hash: 'abc', boxed: 0, importedAt: backup.createdAt }} onBack={vi.fn()}/>);
+  fireEvent.click(await screen.findByText('Compatibility, backup & source details'));
+  fireEvent.click(screen.getByRole('button', { name: 'Compare with managed save' }));
+  expect(await screen.findByText(/Box 1, slot 1: Eevee.*Empty/)).toBeInTheDocument();
+  expect(request).toHaveBeenCalledWith('compare_save_backup', { saveId: 'save-1', backupId: 'backup-1', expectedHash: 'abc' });
+});
