@@ -1,5 +1,5 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { beforeEach, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { request } from '../api';
 import { WithdrawReview } from './WithdrawReview';
 
@@ -12,6 +12,7 @@ const plan = { operationId: 'op-1', pokemonId: 'mon-1', saveId: 'save-1', saveNa
 const exact = { operationId: 'op-1', pokemonId: 'mon-1', saveId: 'save-1', targetBox: 0, targetSlot: 1, expectedHash: 'abc' };
 const commits = () => vi.mocked(request).mock.calls.filter(([method]) => method === 'withdraw_pokemon');
 
+afterEach(cleanup);
 beforeEach(() => {
   vi.mocked(request).mockReset();
   HTMLDialogElement.prototype.showModal = function () { this.setAttribute('open', ''); };
@@ -56,4 +57,13 @@ it('blocks a save of another format', async () => {
   fireEvent.change(screen.getByLabelText('Managed save'), { target: { value: 'save-1' } });
   await screen.findByText(/cannot receive this Pokémon/);
   expect(screen.getByRole('button', { name: 'Review withdrawal' })).toBeDisabled();
+});
+
+it('falls back when native names are blank', async () => {
+  const blank = { ...(pokemon as object), nickname: '          ' } as never;
+  vi.mocked(request).mockResolvedValueOnce({ review: { ...detail.review, boxes: [{ index: 0, name: '', pokemon: [] }] } });
+  render(<WithdrawReview pokemon={blank} saves={saves} onDone={vi.fn()} onClose={vi.fn()} />);
+  expect(screen.getByRole('heading', { name: 'Return Eevee to a save' })).toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText('Managed save'), { target: { value: 'save-1' } });
+  expect(await screen.findByRole('option', { name: 'Box 1' })).toBeInTheDocument();
 });

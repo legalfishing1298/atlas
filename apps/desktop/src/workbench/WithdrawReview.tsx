@@ -23,7 +23,8 @@ export function WithdrawReview({ pokemon, saves, onDone, onClose }: {
     return () => dialog?.close();
   }, []);
 
-  const name = pokemon.nickname || pokemon.speciesName;
+  // Native records can pad an unset nickname with spaces.
+  const name = pokemon.nickname.trim() || pokemon.speciesName;
   const review = detail?.review;
   const compatible = review?.format === pokemon.nativeFormat;
   const box = review?.boxes[boxIndex];
@@ -87,7 +88,7 @@ export function WithdrawReview({ pokemon, saves, onDone, onClose }: {
       {review && compatible && <>
         <label className="form-label">Box
           <select value={boxIndex} onChange={e => { setBoxIndex(Number(e.target.value)); setSlot(undefined); }}>
-            {review.boxes.map((b, i) => <option key={b.index} value={i}>{b.name}</option>)}
+            {review.boxes.map((b, i) => <option key={b.index} value={i}>{b.name.trim() || `Box ${i + 1}`}</option>)}
           </select>
         </label>
         {emptySlots.length === 0 ? <p role="status">This box is full.</p> : <label className="form-label">Empty slot
@@ -98,7 +99,7 @@ export function WithdrawReview({ pokemon, saves, onDone, onClose }: {
       </>}
     </>}
     {plan && <>
-      <p>{name} · {plan.pokemon.speciesName}</p>
+      <p>{name === plan.pokemon.speciesName ? name : `${name} · ${plan.pokemon.speciesName}`}</p>
       <dl className="save-details">
         <dt>From</dt><dd>Atlas storage</dd>
         <dt>To</dt><dd>{plan.saveName} · Box {plan.targetBox + 1}, slot {plan.targetSlot + 1}</dd>

@@ -17,7 +17,7 @@ export function DepositReview({ preview, busy, error, onApply, onCancel }: {
     if (!busy) onCancel();
   }}>
     <h1 id="deposit-review-title">Review deposit</h1>
-    <p>{preview.pokemon.nickname || preview.pokemon.speciesName} · {preview.pokemon.speciesName}</p>
+    <p>{preview.pokemon.nickname.trim() || preview.pokemon.speciesName} · {preview.pokemon.speciesName}</p>
     <dl className="save-details">
       <dt>Source</dt><dd>Managed save · Box {preview.sourceBox + 1}, slot {preview.sourceSlot + 1}</dd>
       <dt>Destination</dt><dd>{preview.boxName} · Slot {preview.slot + 1}</dd>

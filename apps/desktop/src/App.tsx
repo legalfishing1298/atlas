@@ -1222,7 +1222,7 @@ function StoredPokemonInspector({
       )}
       <dl className="save-details">
         <dt>Nickname</dt>
-        <dd>{pokemon.nickname || "—"}</dd>
+        <dd>{pokemon.nickname.trim() || "—"}</dd>
         <dt>Origin</dt>
         <dd>{pokemon.sourceSaveName || pokemon.originGame}</dd>
         <dt>Deposited</dt>
