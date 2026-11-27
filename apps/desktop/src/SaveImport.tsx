@@ -27,11 +27,13 @@ import {
   validBoxName,
   type BoxedPokemon,
   type Collection,
+  type DepositPreview,
   type ImportPreview,
   type Save,
   type SaveDetail,
   type VisualAsset,
 } from "./api";
+import { DepositReview } from "./workbench/DepositReview";
 
 const spriteCache = new Map<string, VisualAsset>();
 const modelViewerHost = self as typeof self & {
@@ -509,9 +511,12 @@ export function SaveBrowser({
   const [selected, setSelected] = useState<BoxedPokemon>();
   const [attempt, setAttempt] = useState(0);
   const [depositing, setDepositing] = useState(false);
+  const [depositPreview, setDepositPreview] = useState<DepositPreview>();
+  const [depositError, setDepositError] = useState("");
   useEffect(() => {
     let active = true;
     setDetail(undefined);
+    setSelected(undefined);
     setError("");
     request<SaveDetail>("save_detail", { id: save.id })
       .then((value) => {
@@ -530,26 +535,50 @@ export function SaveBrowser({
     setSelected(undefined);
   }
   async function depositSelected() {
-    if (!selected || depositing || !selected.checksumValid) return;
+    if (!selected || !detail || depositing || !selected.checksumValid) return;
     setDepositing(true);
     setError("");
+    setDepositError("");
     try {
-      const collection = await request<Collection>("deposit_pokemon", {
+      setDepositPreview(await request<DepositPreview>("preview_deposit", {
         saveId: save.id,
         sourceBox: boxIndex,
         sourceSlot: selected.slot,
-      });
-      onCollectionChanged(collection);
-      setSelected(undefined);
-      setAttempt((value) => value + 1);
+        expectedHash: detail.review.hash,
+      }));
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
       setDepositing(false);
     }
   }
+  async function applyDeposit() {
+    if (!depositPreview || depositing) return;
+    setDepositing(true);
+    setDepositError("");
+    try {
+      const { operationId, saveId, sourceBox, sourceSlot, expectedHash, boxId, slot } = depositPreview;
+      const collection = await request<Collection>("deposit_pokemon", {
+        operationId, saveId, sourceBox, sourceSlot, expectedHash, boxId, slot,
+      });
+      setDepositPreview(undefined);
+      onCollectionChanged(collection);
+      setSelected(undefined);
+      setAttempt((value) => value + 1);
+    } catch (e) {
+      setDepositError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setDepositing(false);
+    }
+  }
   return (
     <section className="page-content save-browser">
+      {depositPreview && <DepositReview preview={depositPreview} busy={depositing} error={depositError}
+        onApply={applyDeposit} onCancel={() => {
+          setDepositPreview(undefined);
+          if (depositError) { setSelected(undefined); setAttempt(value => value + 1); }
+          setDepositError("");
+        }} />}
       <button
         className="text-button back-button"
         data-gamepad-back
@@ -763,7 +792,7 @@ export function SaveBrowser({
                       preserved without repair.
                     </p>
                   )}
-                  {selected.checksumValid && (
+                  {selected.checksumValid && detail.review.format === "SAV3E" && detail.review.game === "emerald" && (
                     <button
                       className="primary deposit-button"
                       disabled={depositing}
@@ -771,13 +800,15 @@ export function SaveBrowser({
                     >
                       {depositing ? (
                         <>
-                          <LoaderCircle size={15} className="spin" /> Storing…
+                          <LoaderCircle size={15} className="spin" /> Preparing…
                         </>
                       ) : (
                         "Store in Atlas"
                       )}
                     </button>
                   )}
+                  {(detail.review.format !== "SAV3E" || detail.review.game !== "emerald") &&
+                    <p>Deposits for this format await verification. This save is available for read-only inspection.</p>}
                   <p className="ownership-note">
                     A deposit removes this record from Atlas’s managed working
                     copy, places its lossless native record in your collection,

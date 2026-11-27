@@ -29,6 +29,7 @@ run("npm", ["test"]);
 run("npm", ["run", "test:platform"]);
 run("npm", ["run", "build:web"]);
 run("dotnet", ["test", "tests/Atlas.Sidecar.Tests", "--no-restore"]);
+run("npm", ["run", "test:ipc"]);
 run("cargo", [
   "test",
   "--manifest-path",

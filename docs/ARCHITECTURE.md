@@ -2,7 +2,7 @@
 
 # Architecture — foundation milestone
 
-- `apps/desktop`: React/TypeScript/Vite UI, semantic CSS tokens, Lucide icons; Tauri 2 Rust shell. Five pages only. No fabricated collection data.
+- `apps/desktop`: React/TypeScript/Vite development workbench with replaceable navigation and review components; Tauri 2 Rust shell. No fabricated collection data.
 - `services/Atlas.Sidecar`: C#/.NET executable owns persistence and PKHeX inspection. Self-contained single-file publish includes native SQLite libraries (runtime extracts only under the collection's `runtime` directory).
 - `tests/Atlas.Sidecar.Tests`: xUnit isolated temporary DBs and synthetic native bytes. No fixture generator exists in production code.
 - `scripts/platform.mjs`: fail-closed host-to-.NET-RID mapping. SteamOS packaging accepts native Linux x64 only and requests an AppImage; actual Deck runtime evidence is tracked separately.
@@ -14,4 +14,6 @@ Migration 1 creates initial empty Box 1. Migration 2 adds source filenames and s
 
 Debug data: `.local/development`, or explicit `ATLAS_DATA_DIR` override. Release: OS app data / `collections/default`; environment path override deliberately ignored. Debug and release may share WebView cache but not database roots. No dev Pokémon are seeded.
 
-Current design decisions: use semantic CSS rather than add Tailwind/Motion before needed; per-request sidecar keeps shutdown/recovery straightforward. The UI uses DOM spatial navigation over the standard Gamepad API rather than a platform-specific controller service, preserving keyboard/touch access and keeping Steam Input remapping external. Long-lived streaming/cancellation will be needed for larger workloads. Names/boxes are unpaginated at this early stage. No identity matcher, recovery journal, withdrawal or transfer adapter is implemented yet.
+Current design decisions: use semantic CSS rather than add Tailwind/Motion before needed; per-request sidecar keeps shutdown/recovery straightforward. The UI uses DOM spatial navigation over the standard Gamepad API rather than a platform-specific controller service, preserving keyboard/touch access and keeping Steam Input remapping external. Long-lived streaming/cancellation will be needed for larger workloads. Names/boxes are unpaginated at this early stage. Identity matching, withdrawal and cross-game transfer adapters remain outstanding.
+
+Schema v6 adds durable managed-deposit journaling and startup reconciliation. `preview_deposit` is an allowlisted nonmutating operation requiring the inspected source hash. `deposit_pokemon` requires an operation ID, reviewed source hash and exact destination; unreviewed legacy payloads are rejected. A matching committed ID is an idempotent acknowledgment, not another write. The same reviewed request is retained by the frontend after uncertain responses. See TRANSFER_RULES.md for scope and DATA_SCHEMA.md for persistence. The generic C# deposit helper remains available for isolated unit fixtures; production calls enter through the validated dispatch boundary.

@@ -78,19 +78,52 @@ it('browses actual backend box data without party or transfer controls', async (
   expect(request).toHaveBeenCalledWith('save_detail', { id: 'save-1' });
   expect(screen.queryByRole('button', { name: /Transfer/ })).not.toBeInTheDocument();
 });
-it('deposits the selected native box record into Atlas storage', async () => {
+it('reviews without writing, then applies the exact reviewed deposit', async () => {
   const changed = vi.fn();
   const collection = { storedCount: 1 } as never;
   const emptyReview = { ...preview.review, boxed: 0, boxes: [{ ...preview.review.boxes[0], pokemon: [] }] };
   vi.mocked(request)
     .mockResolvedValueOnce({ review: preview.review, backups: [] })
+    .mockResolvedValueOnce({ operationId: 'operation-1', saveId: 'save-1', sourceBox: 0, sourceSlot: 0, expectedHash: 'abc', boxId: 'box-1', slot: 3, boxName: 'Box 1', pokemon: preview.review.boxes[0].pokemon[0], resultHash: 'def', warning: 'Managed copy only.' })
     .mockResolvedValueOnce(collection)
     .mockResolvedValueOnce({ review: emptyReview, backups: [] });
   render(<SaveBrowser save={{ id: 'save-1', name: 'Hoenn', game: 'emerald', trainer: 'TEST', hash: 'abc', boxed: 1, importedAt: '2026-11-25T12:00:00Z' }} onBack={vi.fn()} onCollectionChanged={changed}/>);
   fireEvent.click(await screen.findByRole('button', { name: 'Eevee, slot 1' }));
   fireEvent.click(screen.getByRole('button', { name: 'Store in Atlas' }));
+  await screen.findByRole('dialog');
+  expect(changed).not.toHaveBeenCalled();
+  expect(request).toHaveBeenCalledWith('preview_deposit', { saveId: 'save-1', sourceBox: 0, sourceSlot: 0, expectedHash: 'abc' });
+  expect(vi.mocked(request).mock.calls.some(([method]) => method === 'deposit_pokemon')).toBe(false);
+  fireEvent.click(screen.getByRole('button', { name: 'Apply deposit' }));
   await waitFor(() => expect(changed).toHaveBeenCalledWith(collection));
-  expect(request).toHaveBeenCalledWith('deposit_pokemon', { saveId: 'save-1', sourceBox: 0, sourceSlot: 0 });
+  expect(request).toHaveBeenCalledWith('deposit_pokemon', { operationId: 'operation-1', saveId: 'save-1', sourceBox: 0, sourceSlot: 0, expectedHash: 'abc', boxId: 'box-1', slot: 3 });
+});
+it('cancels a deposit review without writing', async () => {
+  vi.mocked(request).mockResolvedValueOnce({ review: preview.review, backups: [] })
+    .mockResolvedValueOnce({ operationId: 'operation-1', saveId: 'save-1', sourceBox: 0, sourceSlot: 0, expectedHash: 'abc', boxId: 'box-1', slot: 0, boxName: 'Box 1', pokemon: preview.review.boxes[0].pokemon[0] });
+  render(<SaveBrowser save={{ id: 'save-1', name: 'Hoenn', game: 'emerald', trainer: 'TEST', hash: 'abc', boxed: 1, importedAt: '' }} onBack={vi.fn()}/>);
+  fireEvent.click(await screen.findByRole('button', { name: 'Eevee, slot 1' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Store in Atlas' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  expect(vi.mocked(request).mock.calls.some(([method]) => method === 'deposit_pokemon')).toBe(false);
+});
+it('keeps the exact operation for retry after an uncertain response', async () => {
+  const plan = { operationId: 'operation-1', saveId: 'save-1', sourceBox: 0, sourceSlot: 0, expectedHash: 'abc', boxId: 'box-1', slot: 0, boxName: 'Box 1', pokemon: preview.review.boxes[0].pokemon[0] };
+  const changed = vi.fn();
+  vi.mocked(request).mockResolvedValueOnce({ review: preview.review, backups: [] }).mockResolvedValueOnce(plan)
+    .mockRejectedValueOnce(new Error('Response interrupted')).mockRejectedValueOnce(new Error('Still unavailable'));
+  render(<SaveBrowser save={{ id: 'save-1', name: 'Hoenn', game: 'emerald', trainer: 'TEST', hash: 'abc', boxed: 1, importedAt: '' }} onBack={vi.fn()} onCollectionChanged={changed}/>);
+  fireEvent.click(await screen.findByRole('button', { name: 'Eevee, slot 1' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Store in Atlas' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Apply deposit' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Response interrupted');
+  fireEvent.click(screen.getByRole('button', { name: 'Retry same deposit' }));
+  await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Still unavailable'));
+  const commits = vi.mocked(request).mock.calls.filter(([method]) => method === 'deposit_pokemon');
+  expect(commits).toHaveLength(2);
+  expect(commits[0]).toEqual(commits[1]);
+  expect(changed).not.toHaveBeenCalled();
 });
 it('renders an exact locally resolved sprite without changing accessible identity', async () => {
   vi.mocked(getPokemonSprite).mockResolvedValue({ source: 'data:image/png;base64,iVBORw0KGgo=', exact: true });

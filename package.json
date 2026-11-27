@@ -16,6 +16,7 @@
     "build:debug": "node scripts/desktop.mjs build --debug",
     "build:steamos": "node scripts/steamos.mjs",
     "test:platform": "node --test tests/platform.test.mjs",
+    "test:ipc": "node --test tests/sidecar-ipc.test.mjs",
     "verify": "node scripts/verify.mjs"
   }
 }

@@ -1,5 +1,7 @@
 # Compatibility evidence
 
+Managed-copy deposit override (2026-11-27): only Emerald `SAV3E` is enabled, with synthetic fixture coverage and no gameplay certification. The older table's Deposit/withdrawal column refers to external transfers; Emerald now has reviewed in-database deposits, while withdrawals and external writes remain disabled for every format. All other registered games are read-only for managed-deposit purposes as well. `ReadableHeartGoldRemainsBlockedForManagedDeposit` checks the backend gate with generated native bytes.
+
 Atlas now maintains an executable target registry rather than an Emerald-only allowlist. Detection is based on PKHeX.Core's decoded `SaveFile` runtime type plus its `GameVersion`, never on filename or extension alone. A registered official format is eligible only for exact-copy, read-only inspection after parser acceptance, PKHeX internal version validation, checksum validation, and bounded box-layout validation. Party slots are never enumerated.
 
 | Games | Format family | Detection / read | Native write | Deposit / withdrawal | Gameplay |

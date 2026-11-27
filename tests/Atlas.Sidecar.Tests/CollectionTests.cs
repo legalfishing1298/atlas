@@ -127,6 +127,77 @@ public sealed class CollectionTests : IDisposable
         command.CommandText = "SELECT count(*) FROM dex_registrations"; Assert.Equal(1L, command.ExecuteScalar());
         Assert.Throws<InvalidOperationException>(() => store.ExportCollection(Path.Combine(root, "collection.db")));
     }
+    private (string SaveId, string Hash) ImportDepositFixture(CollectionStore store)
+    {
+        var native = SyntheticEmerald();
+        for (var slot = 0; slot < 2; slot++)
+        {
+            var pokemon = new PK3 { Species = 133, PID = (uint)(123456 + slot), TID16 = 111, OriginalTrainerName = "TEST" };
+            pokemon.RefreshChecksum(); native.SetBoxSlotAtIndex(pokemon, 0, slot);
+        }
+        store.ImportSave("Review fixture", native.Write().ToArray());
+        var save = Json(store.State()).GetProperty("saves")[0];
+        return (save.GetProperty("id").GetString()!, save.GetProperty("hash").GetString()!);
+    }
+    [Fact] public void ReadableRubySapphireRemainsBlockedForManagedDeposit()
+    {
+        var bytes = new SAV3RS(SyntheticGen3Sectors().AsMemory()).Write().ToArray();
+        Assert.Equal("ruby-sapphire", SaveReader.Read(bytes).Game);
+        var error = Assert.Throws<InvalidOperationException>(() => SaveReader.OpenManagedCopy(bytes));
+        Assert.Contains("not verified", error.Message);
+    }
+    [Fact] public void DepositReviewIsNonmutatingAndCommittedRetryIsIdempotentAfterReopen()
+    {
+        JsonElement plan;
+        string pokemonId;
+        using (var store = Open())
+        {
+            var (saveId, hash) = ImportDepositFixture(store);
+            var initial = Json(store.State()).GetRawText();
+            var snapshotCount = Json(store.Audit()).GetProperty("checkedSnapshots").GetInt32();
+            plan = Json(store.Dispatch("preview_deposit", Json(new { saveId, sourceBox = 0, sourceSlot = 0, expectedHash = hash })));
+            Assert.Equal(hash, plan.GetProperty("expectedHash").GetString());
+            Assert.Equal(initial, Json(store.State()).GetRawText());
+            Assert.Equal(snapshotCount, Json(store.Audit()).GetProperty("checkedSnapshots").GetInt32());
+            var result = Json(store.Dispatch("deposit_pokemon", plan));
+            pokemonId = result.GetProperty("storedPokemon")[0].GetProperty("id").GetString()!;
+            // A later unrelated operation must not make a lost-response retry repeat ownership changes.
+            store.DepositPokemon(saveId, 0, 1);
+            store.MovePokemon(pokemonId, "box-1", 9);
+        }
+        using var reopened = Open();
+        var beforeRetry = Json(reopened.State()).GetRawText();
+        var retry = Json(reopened.Dispatch("deposit_pokemon", plan));
+        Assert.Equal(beforeRetry, retry.GetRawText());
+        Assert.Equal(2, retry.GetProperty("storedCount").GetInt32());
+        Assert.Equal(9, retry.GetProperty("storedPokemon").EnumerateArray().Single(p => p.GetProperty("id").GetString() == pokemonId).GetProperty("slot").GetInt32());
+        var altered = Json(new { operationId = plan.GetProperty("operationId").GetString(), saveId = plan.GetProperty("saveId").GetString(),
+            expectedHash = plan.GetProperty("expectedHash").GetString(), sourceBox = 0, sourceSlot = 1, boxId = "box-1", slot = 0 });
+        Assert.Throws<InvalidOperationException>(() => reopened.Dispatch("deposit_pokemon", altered));
+    }
+    [Fact] public void StaleDepositReviewAndLegacyIpcCannotChangeOwnership()
+    {
+        using var store = Open(); var (saveId, hash) = ImportDepositFixture(store);
+        var plan = Json(store.Dispatch("preview_deposit", Json(new { saveId, sourceBox = 0, sourceSlot = 0, expectedHash = hash })));
+        store.DepositPokemon(saveId, 0, 1);
+        var initial = Json(store.State()).GetRawText();
+        var error = Assert.Throws<InvalidOperationException>(() => store.Dispatch("deposit_pokemon", plan));
+        Assert.Contains("changed after inspection", error.Message);
+        Assert.Throws<InvalidOperationException>(() => store.Dispatch("deposit_pokemon", Json(new { saveId, sourceBox = 0, sourceSlot = 0 })));
+        Assert.Equal(initial, Json(store.State()).GetRawText());
+    }
+    [Fact] public void OccupiedReviewedDestinationIsRejectedWithoutMovingSource()
+    {
+        using var store = Open(); var (saveId, _) = ImportDepositFixture(store);
+        store.DepositPokemon(saveId, 0, 1);
+        var state = Json(store.State());
+        var plan = Json(store.Dispatch("preview_deposit", Json(new { saveId, sourceBox = 0, sourceSlot = 0,
+            expectedHash = state.GetProperty("saves")[0].GetProperty("hash").GetString() })));
+        store.MovePokemon(state.GetProperty("storedPokemon")[0].GetProperty("id").GetString()!, "box-1", plan.GetProperty("slot").GetInt32());
+        var initial = Json(store.State()).GetRawText();
+        Assert.Throws<InvalidOperationException>(() => store.Dispatch("deposit_pokemon", plan));
+        Assert.Equal(initial, Json(store.State()).GetRawText());
+    }
     [Fact] public void FailedOwnershipInsertRollsBackSaveAndKeepsAbortedJournal()
     {
         var native = SyntheticEmerald();
@@ -400,7 +471,7 @@ public sealed class CollectionTests : IDisposable
             Assert.Contains("without guessing", detected.Limitations);
         }
     }
-    private static SAV3E SyntheticEmerald()
+    private static byte[] SyntheticGen3Sectors()
     {
         // Synthetic sector layout, never a gameplay or legality fixture.
         var data = new byte[0x20000];
@@ -412,7 +483,11 @@ public sealed class CollectionTests : IDisposable
                 System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(offset + 0xFF8), 0x08012025);
             }
         data[6] = data[7] = 0xff; // International trainer-name padding.
-        var save = new SAV3E(data.AsMemory());
+        return data;
+    }
+    private static SAV3E SyntheticEmerald()
+    {
+        var save = new SAV3E(SyntheticGen3Sectors().AsMemory());
         save.Small[0xAC] = 2; // Nonzero Emerald encryption-key discriminator.
         save.Small[0x890] = 1; // Emerald small-block extent; not gameplay evidence.
         return save;

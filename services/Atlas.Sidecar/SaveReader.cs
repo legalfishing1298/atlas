@@ -14,7 +14,9 @@ public static class SaveReader
         // Reuse the complete read gate before permitting an in-database working
         // copy to be changed. The caller still has to validate the serialized
         // result with Read before committing it.
-        _ = Read(original);
+        var review = Read(original);
+        if (review.Format != nameof(SAV3E) || review.Game != "emerald")
+            throw new InvalidOperationException("Managed-copy deposits for this format are not verified. Read-only inspection remains available; only Emerald has deposit fixture coverage.");
         return SaveUtil.GetSaveFile(original.ToArray().AsMemory())
             ?? throw new InvalidOperationException("The managed save copy could not be decoded safely.");
     }

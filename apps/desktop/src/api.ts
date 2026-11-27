@@ -158,6 +158,19 @@ export type SaveDetail = {
   review: SaveReview;
   backups: { id: string; hash: string; reason: string; createdAt: string }[];
 };
+export type DepositPreview = {
+  operationId: string;
+  saveId: string;
+  sourceBox: number;
+  sourceSlot: number;
+  expectedHash: string;
+  boxId: string;
+  slot: number;
+  boxName: string;
+  pokemon: BoxedPokemon;
+  resultHash: string;
+  warning: string;
+};
 export const prepareSaveImport = (): Promise<ImportPreview | null> =>
   invoke("prepare_save_import");
 export const confirmSaveImport = (

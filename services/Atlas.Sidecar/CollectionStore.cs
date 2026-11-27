@@ -167,12 +167,14 @@ public sealed class CollectionStore : IDisposable
         "inspect_save" => PreviewSave(Convert.FromBase64String(p.GetProperty("bytes").GetString() ?? "")),
         "save_detail" => SaveDetail(p.GetProperty("id").GetString() ?? ""),
         "import_save" => ImportSave(p.GetProperty("name").GetString() ?? "", Convert.FromBase64String(p.GetProperty("bytes").GetString() ?? ""), p.TryGetProperty("filename", out var filename) ? filename.GetString() ?? "" : ""),
-        "deposit_pokemon" => DepositPokemon(
+        "preview_deposit" => DepositPokemon(
             p.GetProperty("saveId").GetString() ?? "",
             p.GetProperty("sourceBox").GetInt32(),
             p.GetProperty("sourceSlot").GetInt32(),
             p.TryGetProperty("boxId", out var boxId) ? boxId.GetString() : null,
-            p.TryGetProperty("slot", out var slot) ? slot.GetInt32() : null),
+            p.TryGetProperty("slot", out var slot) ? slot.GetInt32() : null,
+            RequiredHash(p), previewOnly: true),
+        "deposit_pokemon" => CommitReviewedDeposit(p),
         "move_pokemon" => MovePokemon(p.GetProperty("id").GetString() ?? "", p.GetProperty("boxId").GetString() ?? "", p.GetProperty("slot").GetInt32()),
         "set_pokemon_flags" => SetPokemonFlags(
             p.GetProperty("id").GetString() ?? "",
@@ -301,7 +303,46 @@ public sealed class CollectionStore : IDisposable
         tx.Commit();
         return State();
     }
-    public object DepositPokemon(string saveId, int sourceBox, int sourceSlot, string? requestedBoxId = null, int? requestedSlot = null)
+    private static string RequiredHash(JsonElement p)
+    {
+        if (!p.TryGetProperty("expectedHash", out var property) || property.ValueKind != JsonValueKind.String)
+            throw new InvalidOperationException("Review this deposit before applying it.");
+        var hash = property.GetString() ?? "";
+        if (hash.Length != 64 || hash.Any(c => !char.IsAsciiHexDigit(c)))
+            throw new InvalidOperationException("A valid reviewed save hash is required.");
+        return hash.ToLowerInvariant();
+    }
+    private object CommitReviewedDeposit(JsonElement p)
+    {
+        var hash = RequiredHash(p);
+        if (!p.TryGetProperty("operationId", out var operation) || !Guid.TryParse(operation.GetString(), out var id))
+            throw new InvalidOperationException("A reviewed operation ID is required.");
+        var saveId = p.GetProperty("saveId").GetString() ?? "";
+        var sourceBox = p.GetProperty("sourceBox").GetInt32();
+        var sourceSlot = p.GetProperty("sourceSlot").GetInt32();
+        var boxId = p.GetProperty("boxId").GetString() ?? "";
+        var slot = p.GetProperty("slot").GetInt32();
+        if (string.IsNullOrWhiteSpace(boxId) || slot is < 0 or > 29)
+            throw new InvalidOperationException("Review an existing destination box and slot first.");
+        using (var cmd = Command("SELECT source_save_id,source_hash,source_box,source_slot,target_box_id,target_slot,status FROM transaction_journal WHERE id=$id", null, ("$id", id.ToString())))
+        using (var reader = cmd.ExecuteReader())
+        {
+            if (reader.Read())
+            {
+                if (reader.GetString(0) != saveId || reader.GetString(1) != hash || reader.GetInt32(2) != sourceBox ||
+                    reader.GetInt32(3) != sourceSlot || reader.GetString(4) != boxId || reader.GetInt32(5) != slot)
+                    throw new InvalidOperationException("This operation ID belongs to a different deposit. Review again.");
+                if (reader.GetString(6) != "committed")
+                    throw new InvalidOperationException("This operation did not commit. Check recovery status and review again.");
+                // A lost response can be retried, even after subsequent save changes or box moves.
+                reader.Close();
+                return State();
+            }
+        }
+        return DepositPokemon(saveId, sourceBox, sourceSlot, boxId, slot, hash, id.ToString());
+    }
+    public object DepositPokemon(string saveId, int sourceBox, int sourceSlot, string? requestedBoxId = null, int? requestedSlot = null,
+        string? expectedHash = null, string? operationId = null, bool previewOnly = false)
     {
         if (Convert.ToInt32(Scalar("SELECT count(*) FROM transaction_journal WHERE status='conflict'")) != 0)
             throw new InvalidOperationException("Resolve transaction recovery conflicts before depositing Pokémon.");
@@ -315,6 +356,8 @@ public sealed class CollectionStore : IDisposable
         }
         if (Convert.ToHexStringLower(SHA256.HashData(currentBytes)) != currentHash)
             throw new InvalidOperationException("The managed save copy failed its integrity check. Nothing was changed.");
+        if (expectedHash != null && expectedHash != currentHash)
+            throw new InvalidOperationException("The managed save changed after inspection. Reload it and review the deposit again.");
 
         var before = SaveReader.Read(currentBytes);
         if (sourceBox < 0 || sourceBox >= before.BoxCount || sourceSlot < 0 || sourceSlot >= before.SlotsPerBox)
@@ -336,9 +379,19 @@ public sealed class CollectionStore : IDisposable
             throw new InvalidOperationException("Atlas could not verify a one-slot managed-copy update. Nothing was changed.");
         var updatedHash = Convert.ToHexStringLower(SHA256.HashData(updatedBytes));
         var now = DateTimeOffset.UtcNow.ToString("O");
-        var transactionId = Guid.NewGuid().ToString();
+        var transactionId = operationId ?? Guid.NewGuid().ToString();
         var pokemonId = Guid.NewGuid().ToString();
         var target = PlanTargetSlot(requestedBoxId, requestedSlot);
+        if (previewOnly)
+        {
+            if (target.CreateBox)
+                throw new InvalidOperationException("Atlas storage is full. Create an empty box and review again.");
+            return new { operationId = transactionId, saveId, sourceBox, sourceSlot, expectedHash = currentHash,
+                boxId = target.BoxId, slot = target.Slot,
+                boxName = Convert.ToString(Scalar("SELECT name FROM boxes WHERE id=$id", null, ("$id", target.BoxId))),
+                pokemon = summary, resultHash = updatedHash,
+                warning = "Managed copy only. Original file unchanged. Structural validation is not gameplay or legitimacy evidence." };
+        }
         var journalDetail = JsonSerializer.Serialize(new
         {
             transactionId,
@@ -450,7 +503,7 @@ public sealed class CollectionStore : IDisposable
     {
         if (!string.IsNullOrWhiteSpace(requestedBoxId) || requestedSlot.HasValue)
         {
-            if (string.IsNullOrWhiteSpace(requestedBoxId) || requestedSlot is < 0 or > 29)
+            if (string.IsNullOrWhiteSpace(requestedBoxId) || !requestedSlot.HasValue || requestedSlot is < 0 or > 29)
                 throw new InvalidOperationException("Choose both a destination box and an open slot from 1 to 30.");
             if (Convert.ToInt32(Scalar("SELECT count(*) FROM boxes WHERE id=$id", null, ("$id", requestedBoxId!))) != 1)
                 throw new InvalidOperationException("The destination box no longer exists.");

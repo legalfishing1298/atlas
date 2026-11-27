@@ -1,5 +1,13 @@
 # Progress
 
+## 2026-11-27 — reviewed deposits and request replay protection
+
+Added a separate nonmutating deposit preview and explicit Apply/Cancel dialog. The preview is tied to the inspected save hash and a specific existing Atlas destination. Commit requires those fields plus an operation UUID, revalidates state and uses that UUID as the journal key. Exact committed retries return current collection state without replaying the deposit; mismatched UUID reuse, stale source hashes and occupied destinations are rejected. The UI retains the same plan on uncertain responses and can retry it without claiming success. The old unreviewed IPC payload now fails closed.
+
+Restricted managed-copy deposits to Emerald until other formats have write-path evidence. Synthetic Ruby/Sapphire bytes are explicitly tested as read-only. Existing records are retained. This corrects the earlier parser-wide managed-deposit enablement; parsing alone was insufficient evidence under the master prompt.
+
+Evidence: synthetic fixtures test preview nonmutation, cancellation, stale review, destination collision, committed retry after process/database reopen and after later operations, altered-request rejection and interrupted UI responses. `npm run test:ipc` generates a fixture exclusively in the test assembly and executes the actual sidecar in separate processes for import, inspection, preview, apply, retry, rejection and audit. It is included in `npm run verify`. No personal saves or actual game loading are used; cross-generation and external-file writes remain disabled.
+
 ## 2026-11-27 — managed deposit journal
 
 Schema v6 adds durable prepared/committed/aborted/conflict deposit records, preserves each pre-deposit managed snapshot as a backup, and links newly deposited individuals to their transaction. Ownership, managed-save mutation and journal completion commit together in SQLite. Startup reconciles unfinished plans without replaying transfers; contradictions become audit findings and block further deposits. The Integration workbench exposes recent transaction states. Migration takes an integrity-checked database backup.
