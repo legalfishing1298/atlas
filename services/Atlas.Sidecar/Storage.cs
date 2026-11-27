@@ -11,7 +11,7 @@ public sealed record ManagedSave(string Id, string Name, string Filename, string
 public sealed record Operation(
     string Id, string Kind, string Status, string SaveId, int Box, int Slot,
     string BeforeSha256, string AfterSha256, string PokemonSha256, string? PokemonFormat,
-    Guid? BankId, int BankBox, int BankSlot, DateTimeOffset At);
+    Guid? BankId, int BankBox, int BankSlot, DateTimeOffset At, int Species = 0);
 
 internal static class Json
 {

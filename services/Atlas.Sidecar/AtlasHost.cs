@@ -51,6 +51,7 @@ public sealed class AtlasHost : IDisposable
             "preview_withdraw" => PreviewWithdraw(p.GetProperty("bankId").GetGuid(), Text("saveId"), Number("box"), Number("slot"), Text("expectedHash")),
             "withdraw" => await WithdrawAsync(Text("operationId"), p.GetProperty("bankId").GetGuid(), Text("saveId"), Number("box"), Number("slot"), Text("expectedHash")),
             "backups" => await BackupsAsync(Text("saveId")),
+            "bank_detail" => BankDetail(p.GetProperty("bankId").GetGuid()),
             _ => throw new InvalidOperationException("This operation is unavailable."),
         };
     }
@@ -99,9 +100,14 @@ public sealed class AtlasHost : IDisposable
             {
                 e.Id, e.Box, e.Slot, e.Info.Species, speciesName = SpeciesName(e.Info.Species), e.Info.Nickname,
                 e.Info.Level, e.Info.Shiny, e.Info.Form, e.Info.Generation, e.Info.Format, e.Info.SourceName,
+                gender = e.Info.Traits?.Female == true ? 1 : 0, e.AddedUtc,
             }).ToList(),
         },
-        operations = Journal().OrderByDescending(o => o.At).Take(50).ToList(),
+        operations = Journal().OrderByDescending(o => o.At).Take(50).Select(o => new
+        {
+            o.Id, o.Kind, o.Status, o.At, speciesName = o.Species > 0 ? SpeciesName(o.Species) : "Pokémon",
+            saveName = Saves().FirstOrDefault(s => s.Id == o.SaveId)?.Name,
+        }).ToList(),
         needsAttention = Journal().Any(o => o.Status == "conflict"),
     };
 
@@ -158,11 +164,31 @@ public sealed class AtlasHost : IDisposable
         return new { saveId, hash = sha, readOnlyReason = writer.WhyWritesAreRefused(saveId, snapshot), boxes };
     }
 
-    private static object Describe(EntityDetail d) => new
+    private static string Named(IReadOnlyList<string> names, int id) => id > 0 && id < names.Count ? names[id] : "";
+
+    private static object Describe(EntityDetail d)
     {
-        d.Slot, d.Species, speciesName = d.SpeciesName, nickname = d.Nickname.Trim(), d.Level, d.Form, shiny = d.IsShiny,
-        d.Gender, d.OriginalTrainer, d.HeldItem, ivs = d.IVs, evs = d.EVs,
-    };
+        var strings = PKHeX.Core.GameInfo.GetStrings("en");
+        return new
+        {
+            d.Slot, d.Species, speciesName = d.SpeciesName, nickname = d.Nickname.Trim(), d.Level, d.Form, shiny = d.IsShiny,
+            d.Gender, d.OriginalTrainer, ivs = d.IVs, evs = d.EVs,
+            nature = d.Nature >= 0 && d.Nature < strings.Natures.Count ? strings.Natures[d.Nature] : "",
+            ability = d.AbilityName ?? Named(strings.Ability, d.Ability),
+            item = Named(strings.Item, d.HeldItem),
+            moves = new[] { d.Move1, d.Move2, d.Move3, d.Move4 }.Select((id, i) => d.MoveNames?[i] ?? Named(strings.Move, id))
+                .Where(name => name.Length > 0).ToList(),
+        };
+    }
+
+    /// <summary>Read-only facts about a banked record, decoded by PKForge.</summary>
+    public object BankDetail(Guid bankId)
+    {
+        var entry = bank.GetAll().FirstOrDefault(e => e.Id == bankId) ?? throw new InvalidOperationException("That Pokémon is not in the Bank.");
+        using var session = engine.OpenEntitySession(bank.GetData(bankId), entry.Info.SourceName, entry.Info.Format)
+            ?? throw new InvalidOperationException("This record cannot be shown in detail.");
+        return Describe(session.ReadEntity(0, 0));
+    }
 
     public async Task<object> BackupsAsync(string saveId)
     {
@@ -291,7 +317,7 @@ public sealed class AtlasHost : IDisposable
         var plan = PlanDeposit(saveId, box, slot, expectedHash);
         KeepNative(plan.Export.Data);
         var operation = new Operation(operationId, "deposit", "prepared", saveId, box, slot, plan.BeforeSha, Hash.Of(plan.Candidate),
-            Hash.Of(plan.Export.Data), plan.Info.Format, null, plan.BankBox, plan.BankSlot, DateTimeOffset.UtcNow);
+            Hash.Of(plan.Export.Data), plan.Info.Format, null, plan.BankBox, plan.BankSlot, DateTimeOffset.UtcNow, plan.Info.Species);
         Record(operation);
         var outcome = await BankTransfers.DepositAsync(bank, [new BankDeposit(plan.Export.Data, plan.Info, plan.BankBox, plan.BankSlot)], async () =>
         {
@@ -310,7 +336,7 @@ public sealed class AtlasHost : IDisposable
         using var session = plan.Session;
         KeepNative(plan.Data);
         var operation = new Operation(operationId, "withdraw", "prepared", saveId, box, slot, plan.BeforeSha, Hash.Of(plan.Candidate),
-            Hash.Of(plan.Data), plan.Entry.Info.Format, bankId, plan.Entry.Box, plan.Entry.Slot, DateTimeOffset.UtcNow);
+            Hash.Of(plan.Data), plan.Entry.Info.Format, bankId, plan.Entry.Box, plan.Entry.Slot, DateTimeOffset.UtcNow, plan.Entry.Info.Species);
         Record(operation);
         var outcome = await BankTransfers.WithdrawAsync(bank, [bankId], Find(saveId).Name,
             async () =>

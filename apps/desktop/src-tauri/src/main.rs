@@ -44,6 +44,7 @@ const METHODS: &[&str] = &[
     "preview_withdraw",
     "withdraw",
     "backups",
+    "bank_detail",
 ];
 fn allowed_method(method: &str) -> bool {
     METHODS.contains(&method)
@@ -247,25 +248,8 @@ async fn confirm_save_import(
     *pending = None;
     Ok(state)
 }
-#[tauri::command]
-async fn export_collection_backup(backend: tauri::State<'_, Backend>) -> Result<Option<Value>, String> {
-    let chosen = rfd::AsyncFileDialog::new()
-        .set_title("Export a verified Atlas collection backup")
-        .add_filter("Atlas Collection Backup", &["atlas"])
-        .set_file_name("Atlas Collection Backup.atlas")
-        .save_file()
-        .await;
-    let Some(file) = chosen else { return Ok(None); };
-    let mut path = file.path().to_path_buf();
-    if path.extension().is_none() { path.set_extension("atlas"); }
-    let result = call(&backend, "export_collection", json!({"path":path})).await?;
-    Ok(Some(result))
-}
 fn sprite_config_path(directory: &Path) -> PathBuf {
     directory.join("device-config").join("sprite-pack.json")
-}
-fn model_config_path(directory: &Path) -> PathBuf {
-    directory.join("device-config").join("model-pack.json")
 }
 fn locate_pokemon_sprite_root(selected: &Path) -> Option<PathBuf> {
     let candidates = [
@@ -282,43 +266,11 @@ fn load_sprite_root(directory: &Path) -> Option<PathBuf> {
     let root = PathBuf::from(stored);
     (root.join("1.png").is_file()).then_some(root)
 }
-fn locate_model_root(selected: &Path) -> Option<PathBuf> {
-    let candidates = [
-        selected.to_path_buf(),
-        selected.join("models").join("opt"),
-        selected.join("models"),
-    ];
-    candidates.into_iter().find(|root| {
-        root.join("regular").join("1.glb").is_file()
-            || root.join("1.glb").is_file()
-            || (root.join("manifest.json").is_file() && root.join("MEOWTH.glb").is_file())
-    })
-}
-fn load_model_roots(directory: &Path) -> Vec<PathBuf> {
-    let Ok(bytes) = std::fs::read(model_config_path(directory)) else { return Vec::new(); };
-    let stored = serde_json::from_slice::<Vec<String>>(&bytes)
-        .or_else(|_| serde_json::from_slice::<String>(&bytes).map(|path| vec![path]))
-        .unwrap_or_default();
-    stored.into_iter().map(PathBuf::from).filter(|root| {
-        root.join("regular").is_dir() || root.is_dir()
-    }).collect()
-}
 fn sprite_status(directory: &Path) -> SpritePackStatus {
     let root = load_sprite_root(directory);
     SpritePackStatus {
         configured: root.is_some(),
         name: root.and_then(|path| path.parent().and_then(Path::file_name).map(|name| name.to_string_lossy().into_owned())),
-    }
-}
-fn model_status(directory: &Path) -> SpritePackStatus {
-    let roots = load_model_roots(directory);
-    SpritePackStatus {
-        configured: !roots.is_empty(),
-        name: match roots.len() {
-            0 => None,
-            1 => roots[0].file_name().map(|name| name.to_string_lossy().into_owned()),
-            count => Some(format!("{count} layered local packs")),
-        },
     }
 }
 #[tauri::command]
@@ -336,40 +288,14 @@ async fn configure_sprite_pack(backend: tauri::State<'_, Backend>) -> Result<Opt
     if let Some(parent) = config.parent() {
         std::fs::create_dir_all(parent).map_err(|e| format!("Sprite pack setting could not be stored: {e}"))?;
     }
-    let mut roots = load_model_roots(&backend.directory);
-    roots.retain(|existing| existing != &root);
-    roots.insert(0, root);
-    let stored: Vec<String> = roots.iter().map(|path| path.to_string_lossy().into_owned()).collect();
-    let encoded = serde_json::to_vec(&stored).map_err(|e| e.to_string())?;
+    // Written as a single path: the format load_sprite_root reads.
+    let encoded = serde_json::to_vec(&root.to_string_lossy()).map_err(|e| e.to_string())?;
     std::fs::write(config, encoded).map_err(|e| format!("Sprite pack setting could not be stored: {e}"))?;
     Ok(Some(sprite_status(&backend.directory)))
 }
 #[tauri::command]
 fn sprite_pack_status(backend: tauri::State<'_, Backend>) -> SpritePackStatus {
     sprite_status(&backend.directory)
-}
-#[tauri::command]
-async fn configure_model_pack(backend: tauri::State<'_, Backend>) -> Result<Option<SpritePackStatus>, String> {
-    let selected = rfd::AsyncFileDialog::new()
-        .set_title("Choose a local Pokémon GLB model pack")
-        .pick_folder()
-        .await;
-    let Some(selected) = selected else { return Ok(None); };
-    let root = locate_model_root(selected.path()).ok_or(
-        "No supported model layout was found. Choose a folder containing models/opt/regular/1.glb, regular/1.glb, or 1.glb.",
-    )?;
-    let root = root.canonicalize().map_err(|e| format!("Model pack could not be opened: {e}"))?;
-    let config = model_config_path(&backend.directory);
-    if let Some(parent) = config.parent() {
-        std::fs::create_dir_all(parent).map_err(|e| format!("Model pack setting could not be stored: {e}"))?;
-    }
-    let encoded = serde_json::to_vec(&root.to_string_lossy()).map_err(|e| e.to_string())?;
-    std::fs::write(config, encoded).map_err(|e| format!("Model pack setting could not be stored: {e}"))?;
-    Ok(Some(model_status(&backend.directory)))
-}
-#[tauri::command]
-fn model_pack_status(backend: tauri::State<'_, Backend>) -> SpritePackStatus {
-    model_status(&backend.directory)
 }
 fn read_sprite(directory: &Path, species: u16, form: u8, shiny: bool, gender: u8) -> Result<Option<VisualAsset>, String> {
     if species == 0 || species > 2000 { return Ok(None); }
@@ -399,91 +325,6 @@ async fn pokemon_sprite(
 ) -> Result<Option<VisualAsset>, String> {
     let directory = backend.directory.clone();
     tauri::async_runtime::spawn_blocking(move || read_sprite(&directory, species, form, shiny, gender))
-        .await.map_err(|e| e.to_string())?
-}
-#[cfg(test)]
-fn glb_animation_count(bytes: &[u8]) -> usize {
-    if bytes.len() < 20 || &bytes[..4] != b"glTF" || &bytes[16..20] != b"JSON" { return 0; }
-    let length = u32::from_le_bytes(bytes[12..16].try_into().unwrap()) as usize;
-    if 20usize.checked_add(length).is_none_or(|end| end > bytes.len()) { return 0; }
-    let json = &bytes[20..20 + length];
-    serde_json::from_slice::<Value>(json).ok()
-        .and_then(|value| value.get("animations").and_then(Value::as_array).map(Vec::len))
-        .unwrap_or(0)
-}
-fn glb_animation_quality(bytes: &[u8]) -> u8 {
-    if bytes.len() < 20 || &bytes[..4] != b"glTF" || &bytes[16..20] != b"JSON" { return 0; }
-    let length = u32::from_le_bytes(bytes[12..16].try_into().unwrap()) as usize;
-    if 20usize.checked_add(length).is_none_or(|end| end > bytes.len()) { return 0; }
-    let Ok(value) = serde_json::from_slice::<Value>(&bytes[20..20 + length]) else { return 0; };
-    let Some(animations) = value.get("animations").and_then(Value::as_array) else { return 0; };
-    if animations.is_empty() { return 0; }
-    let explicit_idle = animations.iter().filter_map(|animation| animation.get("name").and_then(Value::as_str))
-        .any(|name| { let name = name.to_ascii_lowercase(); name.contains("idle") || name.contains("wait") });
-    if explicit_idle { 2 } else { 1 }
-}
-fn model_name(species_name: &str) -> String {
-    let mut result = String::new();
-    for character in species_name.chars() {
-        match character {
-            '♀' => result.push_str("_F"),
-            '♂' => result.push_str("_M"),
-            value if value.is_ascii_alphanumeric() => result.push(value.to_ascii_uppercase()),
-            ' ' | '-' => { if !result.ends_with('_') { result.push('_'); } }
-            _ => {}
-        }
-    }
-    result.trim_matches('_').to_owned()
-}
-fn model_candidates(root: &Path, species: u16, species_name: &str, form: u8, shiny: bool, gender: u8) -> Vec<PathBuf> {
-    let category = if shiny { "shiny" } else { "regular" };
-    let category_root = if root.join("regular").is_dir() {
-        root.join(category)
-    } else if shiny {
-        root.parent().unwrap_or(root).join("shiny")
-    } else {
-        root.to_path_buf()
-    };
-    let mut candidates = Vec::new();
-    if form != 0 {
-        candidates.push(category_root.join(format!("{species}-{form}.glb")));
-        candidates.push(category_root.join(format!("{species}_{form}.glb")));
-        candidates.push(category_root.join(format!("{species}-form-{form}.glb")));
-    } else {
-        if gender == 1 { candidates.push(category_root.join(format!("{species}-F.glb"))); }
-        if gender == 0 { candidates.push(category_root.join(format!("{species}-M.glb"))); }
-        candidates.push(category_root.join(format!("{species}.glb")));
-        if !shiny {
-            let name = model_name(species_name);
-            if !name.is_empty() { candidates.push(root.join(format!("{name}.glb"))); }
-        }
-    }
-    candidates
-}
-fn read_model(directory: &Path, species: u16, species_name: &str, form: u8, shiny: bool, gender: u8) -> Result<Option<VisualAsset>, String> {
-    if species == 0 || species > 2000 { return Ok(None); }
-    let mut best_fallback: Option<(u8, VisualAsset)> = None;
-    for root in load_model_roots(directory) {
-        let Some(path) = model_candidates(&root, species, species_name, form, shiny, gender).into_iter().find(|path| path.is_file()) else { continue; };
-        let metadata = std::fs::metadata(&path).map_err(|e| format!("Model could not be inspected: {e}"))?;
-        if metadata.len() > 32 * 1024 * 1024 { return Err("Model must be a GLB no larger than 32 MiB.".into()); }
-        let bytes = std::fs::read(path).map_err(|e| format!("Model could not be read: {e}"))?;
-        if bytes.len() < 12 || &bytes[..4] != b"glTF" { return Err("Model must be a valid binary GLB file.".into()); }
-        let asset = VisualAsset { source: format!("data:model/gltf-binary;base64,{}", base64::engine::general_purpose::STANDARD.encode(&bytes)), exact: true };
-        let quality = glb_animation_quality(&bytes);
-        if quality == 2 { return Ok(Some(asset)); }
-        if best_fallback.as_ref().is_none_or(|(best, _)| quality > *best) {
-            best_fallback = Some((quality, asset));
-        }
-    }
-    Ok(best_fallback.map(|(_, asset)| asset))
-}
-#[tauri::command]
-async fn pokemon_model(
-    backend: tauri::State<'_, Backend>, species: u16, species_name: String, form: u8, shiny: bool, gender: u8,
-) -> Result<Option<VisualAsset>, String> {
-    let directory = backend.directory.clone();
-    tauri::async_runtime::spawn_blocking(move || read_model(&directory, species, &species_name, form, shiny, gender))
         .await.map_err(|e| e.to_string())?
 }
 fn main() {
@@ -528,13 +369,9 @@ fn main() {
             prepare_save_import,
             confirm_save_import,
             cancel_save_import,
-            export_collection_backup,
             configure_sprite_pack,
             sprite_pack_status,
             pokemon_sprite,
-            configure_model_pack,
-            model_pack_status,
-            pokemon_model
         ])
         .run(tauri::generate_context!())
         .expect("Atlas desktop failed to start");
@@ -542,24 +379,6 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
-    fn test_glb(animated: bool) -> Vec<u8> {
-        test_glb_named(animated.then_some("Idle"))
-    }
-    fn test_glb_named(animation: Option<&str>) -> Vec<u8> {
-        let mut json = if let Some(name) = animation {
-            format!(r#"{{"asset":{{"version":"2.0"}},"animations":[{{"name":"{name}"}}]}}"#).into_bytes()
-        } else { br#"{"asset":{"version":"2.0"}}"#.to_vec() };
-        while json.len() % 4 != 0 { json.push(b' '); }
-        let total = 20 + json.len();
-        let mut bytes = Vec::with_capacity(total);
-        bytes.extend_from_slice(b"glTF");
-        bytes.extend_from_slice(&2u32.to_le_bytes());
-        bytes.extend_from_slice(&(total as u32).to_le_bytes());
-        bytes.extend_from_slice(&(json.len() as u32).to_le_bytes());
-        bytes.extend_from_slice(b"JSON");
-        bytes.extend_from_slice(&json);
-        bytes
-    }
     #[test]
     fn stale_source_is_rejected() {
         assert!(unchanged(b"original", b"changed").is_err());
@@ -601,7 +420,6 @@ mod tests {
             "shell",
             "read_file",
             "write_file",
-            "export_collection",
             "generate_pokemon",
         ] {
             assert!(!allowed_method(forbidden));
@@ -613,6 +431,7 @@ mod tests {
         assert!(allowed_method("preview_withdraw"));
         assert!(allowed_method("withdraw"));
         assert!(allowed_method("backups"));
+        assert!(allowed_method("bank_detail"));
     }
     #[test]
     fn sprite_lookup_marks_base_artwork_used_for_an_unmapped_form() {
@@ -631,57 +450,5 @@ mod tests {
         assert!(!read_sprite(&root.join("data"), 1, 1, false, 0).unwrap().unwrap().exact);
         assert!(read_sprite(&root.join("data"), 1, 0, false, 1).unwrap().is_some());
         std::fs::remove_dir_all(root).unwrap();
-    }
-    #[test]
-    fn model_lookup_is_bounded_and_requires_mapped_forms() {
-        let root = std::env::temp_dir().join(format!("atlas-model-test-{}", std::process::id()));
-        let models = root.join("pack").join("models").join("opt");
-        std::fs::create_dir_all(models.join("regular")).unwrap();
-        std::fs::create_dir_all(models.join("shiny")).unwrap();
-        let glb = [b'g', b'l', b'T', b'F', 2, 0, 0, 0, 12, 0, 0, 0];
-        std::fs::write(models.join("regular").join("1.glb"), glb).unwrap();
-        std::fs::write(models.join("shiny").join("1.glb"), glb).unwrap();
-        let found = locate_model_root(&root.join("pack")).unwrap();
-        assert_eq!(found, models);
-        std::fs::create_dir_all(root.join("data").join("device-config")).unwrap();
-        std::fs::write(model_config_path(&root.join("data")), serde_json::to_vec(&found.to_string_lossy()).unwrap()).unwrap();
-        assert!(read_model(&root.join("data"), 1, "Bulbasaur", 0, false, 0).unwrap().is_some());
-        assert!(read_model(&root.join("data"), 1, "Bulbasaur", 0, true, 0).unwrap().is_some());
-        assert!(read_model(&root.join("data"), 1, "Bulbasaur", 1, false, 0).unwrap().is_none());
-        std::fs::remove_dir_all(root).unwrap();
-    }
-    #[test]
-    fn layered_model_lookup_prefers_an_exact_animated_glb() {
-        let root = std::env::temp_dir().join(format!("atlas-layered-model-test-{}", std::process::id()));
-        let static_pack = root.join("static");
-        let animated_pack = root.join("animated");
-        std::fs::create_dir_all(static_pack.join("regular")).unwrap();
-        std::fs::create_dir_all(animated_pack.join("regular")).unwrap();
-        std::fs::write(static_pack.join("regular").join("52.glb"), test_glb(false)).unwrap();
-        let animated = test_glb(true);
-        std::fs::write(animated_pack.join("regular").join("52.glb"), &animated).unwrap();
-        let data = root.join("data");
-        std::fs::create_dir_all(data.join("device-config")).unwrap();
-        let paths = vec![static_pack.to_string_lossy().into_owned(), animated_pack.to_string_lossy().into_owned()];
-        std::fs::write(model_config_path(&data), serde_json::to_vec(&paths).unwrap()).unwrap();
-        let found = read_model(&data, 52, "Meowth", 0, false, 0).unwrap().unwrap();
-        let encoded = found.source.strip_prefix("data:model/gltf-binary;base64,").unwrap();
-        let selected = base64::engine::general_purpose::STANDARD.decode(encoded).unwrap();
-        assert_eq!(glb_animation_count(&selected), 1);
-        assert_eq!(selected, animated);
-        std::fs::remove_dir_all(root).unwrap();
-    }
-    #[test]
-    fn explicit_idle_clips_rank_above_generic_animation_clips() {
-        assert_eq!(glb_animation_quality(&test_glb(false)), 0);
-        assert_eq!(glb_animation_quality(&test_glb_named(Some("ArmatureAction"))), 1);
-        assert_eq!(glb_animation_quality(&test_glb_named(Some("DefaultWait_loop"))), 2);
-    }
-    #[test]
-    fn model_names_are_bounded_to_safe_pack_filenames() {
-        assert_eq!(model_name("Mr. Mime"), "MR_MIME");
-        assert_eq!(model_name("Farfetch'd"), "FARFETCHD");
-        assert_eq!(model_name("Nidoran♀"), "NIDORAN_F");
-        assert_eq!(model_name("../Meowth"), "MEOWTH");
     }
 }

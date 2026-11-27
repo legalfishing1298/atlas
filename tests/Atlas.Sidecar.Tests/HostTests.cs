@@ -93,6 +93,11 @@ public sealed class HostTests : IDisposable
         Assert.Equal(0, Count(host, saveId));
 
         var bankId = Bank(host)[0].GetProperty("id").GetGuid();
+        var detail = J(host.BankDetail(bankId));
+        Assert.Equal("Eevee", detail.GetProperty("speciesName").GetString());
+        Assert.Equal("Tackle", detail.GetProperty("moves")[0].GetString());
+        Assert.Equal(6, detail.GetProperty("ivs").GetArrayLength());
+        Assert.Equal("Eevee", J(host.State()).GetProperty("operations")[0].GetProperty("speciesName").GetString());
         var before = HashOf(host, saveId);
         host.PreviewWithdraw(bankId, saveId, 0, 0, before);
         Assert.Equal(before, HashOf(host, saveId));
@@ -191,7 +196,20 @@ public sealed class HostTests : IDisposable
     {
         var target = Environment.GetEnvironmentVariable("ATLAS_TEST_FIXTURE_OUTPUT");
         var bytes = Fixture(GameVersion.E, true);
-        if (!string.IsNullOrEmpty(target)) File.WriteAllBytes(target, bytes);
+        if (!string.IsNullOrEmpty(target))
+        {
+            // A fuller box for visual checks; slot 0 stays the record the process test moves.
+            var save = (SAV3E)SaveUtil.GetSaveFile(bytes.ToArray())!;
+            var template = save.GetBoxSlotAtIndex(0, 0);
+            var slot = 1;
+            foreach (var species in new[] { Species.Bulbasaur, Species.Charmander, Species.Squirtle, Species.Pikachu, Species.Gengar, Species.Snorlax, Species.Lapras })
+            {
+                var pk = template.Clone();
+                pk.Species = (ushort)species; pk.PID = (uint)(5000 + slot); pk.ClearNickname(); pk.RefreshChecksum();
+                save.SetBoxSlotAtIndex(pk, 0, slot++, EntityImportSettings.None);
+            }
+            File.WriteAllBytes(target, save.Write().ToArray());
+        }
         Assert.Equal(0x20000, bytes.Length);
     }
 

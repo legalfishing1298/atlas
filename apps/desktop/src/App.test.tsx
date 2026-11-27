@@ -1,44 +1,66 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { request } from './api';
+import { loadSprite, request } from './api';
 import { App } from './App';
 
-vi.mock('./api', () => ({ request: vi.fn(), prepareImport: vi.fn(), confirmImport: vi.fn(), cancelImport: vi.fn() }));
+vi.mock('./api', () => ({
+  request: vi.fn(), prepareImport: vi.fn(), confirmImport: vi.fn(), cancelImport: vi.fn(),
+  spritePackStatus: vi.fn(), chooseSpritePack: vi.fn(), loadSprite: vi.fn(),
+}));
 
-const state = { saves: [{ id: 's1', name: 'Hoenn', game: 'Emerald' }], bank: { boxCount: 1, entries: [] }, needsAttention: false };
-const contents = { saveId: 's1', hash: 'abc', readOnlyReason: null, boxes: [{ index: 0, name: 'Box 1', slotCount: 30, pokemon: [{ slot: 0, speciesName: 'Eevee', nickname: 'EEVEE', level: 20, shiny: false }] }] };
+const mon = { slot: 0, species: 133, form: 0, gender: 0, speciesName: 'Eevee', nickname: 'EEVEE', level: 20, shiny: false };
+const stored = { ...mon, id: 'b1', box: 0, generation: 3, sourceName: 'Hoenn' };
+const saves = [{ id: 's1', name: 'Hoenn', game: 'Emerald', generation: 3, trainer: 'TEST' }];
+let state: object;
+const contents = { saveId: 's1', hash: 'abc', readOnlyReason: null, boxes: [{ index: 0, name: 'Box 1', slotCount: 30, pokemon: [mon] }] };
 const plan = { operationId: 'op', saveId: 's1', box: 0, slot: 0, expectedHash: 'abc', speciesName: 'Eevee', nickname: '', level: 20 };
 const exact = { operationId: 'op', saveId: 's1', box: 0, slot: 0, expectedHash: 'abc' };
-const commits = () => vi.mocked(request).mock.calls.filter(([m]) => m === 'deposit');
+const calls = (method: string) => vi.mocked(request).mock.calls.filter(([m]) => m === method);
 let fail = false;
 
 beforeEach(() => {
   fail = false;
+  state = { saves, bank: { boxCount: 1, entries: [] }, operations: [], needsAttention: false };
+  vi.mocked(loadSprite).mockResolvedValue(null);
   vi.mocked(request).mockReset();
   vi.mocked(request).mockImplementation((async (method: string) => {
     if (method === 'state') return state;
     if (method === 'read_save') return contents;
     if (method === 'backups') return [];
-    if (method === 'preview_deposit') return plan;
+    if (method === 'bank_detail') return { ...mon, ivs: [31, 1, 2, 3, 4, 5], evs: [0, 0, 0, 0, 0, 0], moves: ['Tackle'], nature: 'Hardy', ability: 'Run Away', item: '', originalTrainer: 'TEST' };
+    if (method === 'preview_deposit' || method === 'preview_withdraw') return plan;
     if (fail) throw new Error('Response interrupted');
     return state;
   }) as typeof request);
 });
 afterEach(cleanup);
 
-async function review() {
+async function openTransfer() {
   render(<App />);
-  fireEvent.click(await screen.findByRole('button', { name: 'Eevee, save slot 1' }));
+  await screen.findByRole('button', { name: 'Open Games' });
+  fireEvent.click(screen.getByRole('button', { name: 'Transfer' }));
+  return screen.findByRole('button', { name: 'Eevee, save slot 1' });
+}
+async function review() {
+  fireEvent.click(await openTransfer());
   fireEvent.click(screen.getByRole('button', { name: 'Move to Bank…' }));
   await screen.findByRole('dialog');
 }
 
+it('offers a clean first run without invented games', async () => {
+  state = { saves: [], bank: { boxCount: 1, entries: [] }, operations: [], needsAttention: false };
+  render(<App />);
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Add a Save' })).toBeEnabled());
+  expect(screen.getByText('0 Pokémon stored')).toBeInTheDocument();
+  expect(screen.queryByText('Emerald')).not.toBeInTheDocument();
+});
+
 it('previews without writing, then applies the exact reviewed request', async () => {
   await review();
-  expect(commits()).toHaveLength(0);
+  expect(calls('deposit')).toHaveLength(0);
   fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
   expect(await screen.findByText('Moved to the Bank.')).toBeInTheDocument();
-  expect(commits()).toEqual([['deposit', exact]]);
+  expect(calls('deposit')).toEqual([['deposit', exact]]);
 });
 
 it('never reports success on failure and retries the same operation', async () => {
@@ -46,7 +68,30 @@ it('never reports success on failure and retries the same operation', async () =
   await review();
   fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
   fireEvent.click(await screen.findByRole('button', { name: 'Retry' }));
-  await waitFor(() => expect(commits()).toHaveLength(2));
-  expect(commits()[0]).toEqual(commits()[1]);
+  await waitFor(() => expect(calls('deposit')).toHaveLength(2));
+  expect(calls('deposit')[0]).toEqual(calls('deposit')[1]);
   expect(screen.queryByText('Moved to the Bank.')).not.toBeInTheDocument();
+});
+
+it('only stages a review when a Pokémon is dropped', async () => {
+  const slot = await openTransfer();
+  const bank = screen.getByRole('region', { name: 'Bank' });
+  const data: Record<string, string> = {};
+  const dataTransfer = { setData: (k: string, v: string) => { data[k] = v; }, getData: (k: string) => data[k] ?? '', get types() { return Object.keys(data); } };
+  fireEvent.dragStart(slot, { dataTransfer });
+  fireEvent.drop(bank, { dataTransfer });
+  await screen.findByRole('dialog');
+  expect(calls('preview_deposit')).toHaveLength(1);
+  expect(calls('deposit')).toHaveLength(0);
+});
+
+it('shows real stored facts and carries the selection into a transfer', async () => {
+  state = { saves, bank: { boxCount: 1, entries: [stored] }, operations: [], needsAttention: false };
+  render(<App />);
+  await screen.findByRole('button', { name: 'Open Games' });
+  fireEvent.click(screen.getByRole('button', { name: 'My Collection' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Eevee, Bank slot 1' }));
+  expect(await screen.findByText('Tackle')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Move to a save…' }));
+  expect(await screen.findByText('Choose an empty slot for Eevee.')).toBeInTheDocument();
 });
