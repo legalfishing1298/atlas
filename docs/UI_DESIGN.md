@@ -1,6 +1,6 @@
 # Production interface direction
 
-The references in `docs/references` and the user-supplied compass icon establish the current visual direction. They supersede the old letter-A brand, permanent-sidebar homepage, crowded dashboard concepts, and all 3D collection requirements.
+Current references are the compass mark (`apps/desktop/public/atlas-logo.png`) and the app layout overview (see `references/README.md`). Treat them as direction, not pixel specifications. The overview shows a sidebar on inner screens; the written rule below (no permanent sidebar by default) takes precedence. Mockup games, Pokémon and statistics are illustrative, never seed data. These supersede the old letter-A brand, permanent-sidebar homepage, crowded dashboard concepts, and all 3D collection requirements.
 
 ## Visual language
 
@@ -27,3 +27,27 @@ Support mouse, keyboard, touch, and controller. Validate at 1920×1080, 1440×90
 ## Asset policy
 
 Use consistent accurate 2D sprites, including exact shiny, gender, and form variants where licensed and mapped. Missing exact variants fall back honestly. Homepage landscape, game art, and Pokémon sprites are separate assets; never use a complete mockup as a background. Rights and provenance are recorded in `ASSET_SOURCES.md` and `THIRD_PARTY_NOTICES.md`.
+
+## Design influences
+
+Record patterns here once; do not re-research them each session.
+
+| Source | Take |
+|---|---|
+| Apple Arcade | Homepage, game library, recent games, imagery, spacing, Play buttons |
+| Apple Photos/Finder/Music/System Settings, ChatGPT, [Apple HIG](https://developer.apple.com/design/human-interface-guidelines/) | Typography, neutral surfaces, simple navigation, contextual controls, progressive disclosure, Settings layout |
+| PKForge | Functional reference for banking, transfers, LivingDex, items, backups |
+| OpenHome | Box navigation, selection, drag-and-drop, organization |
+| PKHeX | Informational depth of profiles, not its visual style or editing |
+| PKVault | Storage, LivingDex, linked Pokémon, backups |
+| FullDex | Game library, enhanced gameplay, controller navigation |
+
+## Screen details
+
+- Native system fonts through system APIs; never redistribute proprietary font files.
+- Homepage landscape fades into the interface and contains no embedded text. Sync is a small cloud indicator (pending changes, errors, last sync, Sync Now on click), never a large tile or primary destination.
+- Collection: single click opens the compact inspector, double click the full profile. Subtle markers for shiny, favorite and special traits.
+- Profile sections: Overview; Stats and training (exact IVs/EVs plus a visualization); Moves; Ribbons and marks; Special traits; Game-specific attributes; Transfer compatibility; Lifetime journey; Advanced read-only data.
+- Transfers: compatible members of a mixed batch proceed; incompatible ones stay untouched. Show required move replacements and held-item handling.
+- Settings includes Google Drive, game folders and the items listed above; technical diagnostics stay separate.
+- Launch and inspect the app at meaningful visual milestones; do not redesign finished screens without a concrete reason.

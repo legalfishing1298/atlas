@@ -8,9 +8,9 @@ Last updated: 2026-11-27. Current branch: `main`, published to `origin`; the wit
 - `npm run verify` passed (29 frontend, 2 platform, 29 .NET, 1 IPC, 9 Rust), as did `npm run devtools:smoke` and `npm run build:debug`. The native app was not launched or visually checked.
 - GitHub verified: account `legalfishing1298`, private repository `https://github.com/legalfishing1298/atlas` with admin permission; fetch and push work. This repository commits with that account's `noreply` address.
 - History: no save/ROM/key extensions or common token patterns found by name/pattern scan. Older commits carry the `BenDoesStuff` name; history includes UI mockups showing Pokémon artwork, so keep the repository private until rights are reviewed.
-- Current visual references are the untracked `assets/` images (compass, layout overview). `docs/references/01–04` show the obsolete A logo and 3D models despite `UI_DESIGN.md` pointing at them. A standalone homepage reference was not found.
+- Visual references are indexed in `docs/references/README.md`; the layout overview is still local only.
+- Product, UI, transfer, upstream, parity and contributor docs were reconciled with the user's full directive; PKForge is cloned but not built, and its AutoMod/editing features conflict with Atlas restrictions.
 - Production UI still contains 3D model viewer code and the `three` dependency.
-- Upstream clones exist under `.local/upstream` (PKForge `c1d12b6`, submodules not initialized; PKHeX, PKVault, OpenHome, FullDex, Delta), so "not cloned" statements in `UPSTREAM.md` are stale. None is built or integrated.
 
 ## Phase 2 — permanent context
 
@@ -54,4 +54,4 @@ Last committed full baseline recorded by `a288edb`: 29 frontend, 2 platform, 26 
 
 ## Known gaps and next task
 
-Immediate next task is withdrawal prototype hardening described in `ROADMAP.md`: audit coverage, recovery/conflict and migration tests, production typed contract/review UI, full `npm run verify`, and a promotion decision. Phase 3 production UI foundation follows. PKForge, FullDex, emulator adapters, external native writes, cross-generation transfers, Drive, collection restore, and real gameplay remain unintegrated or unverified.
+Immediate next task is withdrawal prototype hardening described in `ROADMAP.md`: audit coverage, a withdrawal step in the smoke test, recovery/conflict and migration tests, production typed contract/review UI, full `npm run verify`, and a promotion decision. Phase 3 production UI foundation follows. PKForge, FullDex, emulator adapters, external native writes, cross-generation transfers, Drive, collection restore, and real gameplay remain unintegrated or unverified.

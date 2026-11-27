@@ -24,13 +24,27 @@ Atlas is a local-first Pokémon gameplay, collection, transfer, and preservation
 - Rust owns narrow native capabilities such as file dialogs, stable file reads, and process isolation.
 - The frontend receives typed, honest capability/evidence states through the documented protocol.
 
+## Efficiency and communication
+
+- Search for specific files and symbols; reuse `docs/UPSTREAM.md` and `PKFORGE_PARITY.md` before reopening upstream trees. Keep terminal output short; do not retry identical failing commands.
+- Use medium reasoning by default; low for styling/docs/Git, high for PKForge, save processing, transfers, sync conflicts and architecture. Say so if the user should change the setting.
+- Avoid parallel agents, broad re-reviews and repeated screenshots without need. Never trade away testing or save integrity to save tokens.
+- Report briefly: done, test results, decisions, blockers, next milestone. The user is learning Git; explain Git actions plainly.
+- Suggest a fresh conversation when context grows large.
+
+## Git and GitHub
+
+- `origin` is the private `legalfishing1298/atlas`. `old-origin` is inaccessible history; do not push there or to any upstream project.
+- After each verified milestone: review, test, check for sensitive files, update docs, commit, push, and confirm the remote commit. Report push/auth failures immediately.
+- No force pushes or history rewrites without explicit approval.
+
 ## Working method
 
 1. Read `docs/PROGRESS.md`, then the task-specific document.
 2. Search targeted files/symbols; avoid generated output, binaries, dependency trees, and repeated upstream scans.
 3. Make one focused milestone with no unrelated rewrite.
 4. Run targeted tests, then `npm run verify` at integration milestones.
-5. Update `PROGRESS.md`, `ROADMAP.md`, compatibility/evidence, and upstream records when facts change.
+5. Update `PROGRESS.md` (work, files, verification, test results, branch, issues, next task), `ROADMAP.md`, compatibility/evidence, and upstream records when facts change.
 6. Review the diff and sensitive-file boundary before committing. Push only verified milestones and distinguish local work from published work.
 
 Build commands and test tiers are in `docs/TESTING.md`. Product requirements are in `docs/PRODUCT.md`; UI direction in `docs/UI_DESIGN.md`; safety and transfer rules in `docs/SECURITY.md` and `docs/TRANSFER_RULES.md`.

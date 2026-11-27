@@ -1,6 +1,6 @@
 # PKForge parity ledger
 
-This is an investigation queue, not a claim that PKForge or Atlas currently supports every listed feature. Fill exact upstream commit and source symbols only after inspecting the isolated clone; do not repeatedly research features already indexed here.
+This is an investigation queue, not a claim that PKForge or Atlas currently supports every listed feature. PKForge `c1d12b6` is cloned (details in `UPSTREAM.md`) but not yet inspected feature by feature, built, or tested. Fill exact upstream commit and source symbols only after inspecting the isolated clone; do not repeatedly research features already indexed here.
 
 | Capability | Priority | Upstream location/evidence | Portable reuse decision | Atlas status |
 |---|---:|---|---|---|
@@ -18,6 +18,7 @@ This is an investigation queue, not a claim that PKForge or Atlas currently supp
 | Ribbon tracking and encounter guides | P1 | Pending inspection | Pending | Not implemented. |
 | ROM-hack adapters | P1 | Pending inspection | Pending | Four named targets are explicitly unsupported. |
 | Controller navigation | P1 | Pending inspection | Compare only | Current UI has generic Gamepad API navigation. |
+| Restricted ("Hardcore") mode and exclusion of editing/AutoMod | P0 | README mentions HaX and Hardcore; sources pending | Evaluate | Atlas exposes no editing. |
 | Pokéwalker, Poképark, Hall of Fame, Nuzlocke | P2 | Pending inspection | Future evaluation | Not prioritized. |
 
 ## Adoption acceptance criteria

@@ -1,6 +1,6 @@
 # Asset sources and rights
 
-The user supplied Atlas compass branding and layout references. Canonical design references live under `docs/references`; additional untracked source images currently live under `assets/`. Tauri platform icons were generated from the supplied Atlas mark. Reference mockups are not runtime backgrounds.
+The user supplied Atlas compass branding and layout references. `docs/references/README.md` says which references are current and which are obsolete; source images supplied by the user also live under untracked `assets/`. Tauri platform icons were generated from the supplied Atlas mark. Reference mockups are not runtime backgrounds.
 
 Atlas production direction is 2D-only. Do not download, bundle, or implement Pokémon 3D model libraries or animated model viewers. Existing experimental local GLB support is legacy code to remove during Phase 3; its presence is not a product requirement or redistribution approval.
 

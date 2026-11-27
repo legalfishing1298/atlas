@@ -26,6 +26,23 @@ Atlas eventually includes:
 - Current and lifetime LivingDex views, official and unofficial categories, missing-entry acquisition information, and ribbon tracking.
 - Optional Google Drive synchronization of versioned collection/save data, not ROMs, binaries, credentials, assets, or device paths.
 
+## Gameplay
+
+Games launch directly from Atlas (fullscreen, borderless, original or enhanced display, controller, fast-forward, resolution), with a minimal overlay where possible: Resume, Display, Controls, Exit, Return to Atlas. No permanent Atlas navigation during play. Users save normally in-game; Atlas never pretends to force a native save. Enhanced rendering (true widescreen, expanded view, DS layouts) is enabled only for verified game revisions, distinguished from stretching, scaling or higher internal resolution, and keeps original modes. Emulators are installed on demand from verified official releases, existing installs are reused, Atlas configuration stays isolated, and users supply their own games and system files. Setup covers discovery, controller and graphics defaults, save paths, Steam shortcuts and Steam Deck Gaming Mode.
+
+## Saves, backups and sync
+
+- Individual import, managed copies or linking existing emulator saves; unlimited named playthroughs; export, comparison, restore, notes, pins, branching and corruption detection. Imported originals are preserved by default.
+- Keep 10 recent local and 5 recent cloud backups per synchronized playthrough, plus pinned backups. Never prune the only recoverable copy.
+- Device handoff: retrieve latest verified save → confirm playthrough access → launch → save in-game → exit → verify flush → back up → reconcile identities and observed achievements → sync. Manual refresh covers external play.
+- Google Drive: browser sign-in, narrowest practical scope, visible Atlas folder, automatic plus Sync Now, per-playthrough controls, versioned records, one authoritative ownership writer, both versions kept on conflict. Restrict ownership changes when coordination cannot be guaranteed. Atlas works fully without an account.
+
+## Collections and history
+
+LivingDex: national, regional, shiny, form, shiny form, gender difference, Alpha, Gigantamax, Poké Ball, Ribbon Master and custom challenges. One Pokémon may satisfy several categories. Only currently deposited eligible Pokémon count toward current official completion; lifetime progress is separate; released Pokémon drop out. ROM-hack Pokémon live in separate unofficial collections. Also: reserved slots, automatic organization, notes, tags, and per-Pokémon passports built only from observed events (games, transfers, evolutions, levels, training, ribbons, marks).
+
+Possible later features, after the core: Poképark, Pokéwalker, Hall of Fame history, Nuzlocke tracking.
+
 ## Safety and ownership
 
 Only boxed Pokémon are eligible. Atlas must not expose party data, modify a running game, or write an external save without proving stable access and safe flush semantics. Native in-game saves are authoritative; emulator save states are not universal native saves.

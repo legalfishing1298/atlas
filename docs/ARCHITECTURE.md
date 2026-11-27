@@ -30,6 +30,10 @@ See `API_CONTRACT.md` and `DATA_SCHEMA.md` for exact boundaries.
 
 These are coherent internal boundaries, not user-managed applications. Prefer a portable .NET library or typed local sidecar for adopted PKForge code. Do not rewrite working C# merely to match Rust/TypeScript, and do not maintain multiple authoritative Pokémon engines.
 
+## Emulator adapter contract (planned)
+
+One interface per emulator, implementing applicable capabilities: installation detection, install, version, update, launch, isolated configuration, native save location, display and controller settings, process monitoring, session lifecycle, safe save flush, and error reporting. Verify integrity of downloads; never overwrite a user's existing configuration without authorization. Mobile cannot be assumed to support desktop subprocesses.
+
 ## Future transaction boundary
 
 Any external save mutation needs a multi-resource protocol beyond SQLite: verify the game is closed and file stable; create and validate backup; build nonmutating plan; serialize to a temporary target; reparse and compare invariants; durably prepare operation; atomically replace where supported; verify on disk; reconcile ownership; complete journal; recover idempotently after interruption. Ambiguous evidence becomes a conflict, never silent success.

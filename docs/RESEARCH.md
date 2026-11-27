@@ -10,4 +10,4 @@ Verified foundation facts:
 - Google Drive OAuth, writer coordination, and conflict semantics have not been implemented or verified.
 - SteamOS packaging logic exists but has not been built/run on a native Linux x64 host or Steam Deck.
 
-Next research milestone is isolated PKForge/PKForge-PKHeX inspection following the acceptance criteria in `PKFORGE_PARITY.md`. FullDex and emulator investigation follows only as needed for the Emerald gameplay milestone. Record exact commits, licenses, source symbols, dependencies, commands, results, and limitations so later sessions do not repeat broad upstream reviews.
+PKForge and other upstreams are cloned under `.local/upstream` (revisions in `UPSTREAM.md`). Next research milestone is PKForge/PKForge-PKHeX inspection and build following the acceptance criteria in `PKFORGE_PARITY.md`. FullDex and emulator investigation follows only as needed for the Emerald gameplay milestone. Record exact commits, licenses, source symbols, dependencies, commands, results, and limitations so later sessions do not repeat broad upstream reviews.

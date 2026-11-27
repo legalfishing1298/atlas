@@ -33,4 +33,5 @@ Do not promote it until the production contract has typed request/response defin
 - Commit methods revalidate every reviewed field. A matching committed ID acknowledges the prior result; reuse with different arguments fails.
 - Stale hashes, occupied slots, running/unstable sources, unknown formats, ambiguous identity, and recovery conflicts fail closed.
 - Capability flags describe exposed backend availability, not legality or gameplay certification.
+- Not yet defined, and required before long-running or emulator operations: structured error codes and progress events.
 - Errors are user-safe strings; clients must not infer success from process exit, timeout, or partial state.

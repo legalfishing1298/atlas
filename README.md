@@ -20,6 +20,20 @@ npm run verify
 
 Development data and dependency caches live under ignored `.local/`. The browser preview cannot access the native database. `npm run devtools` launches the development-only real-backend harness; it is not the production UI.
 
+## Git workflow
+
+The repository is private: <https://github.com/legalfishing1298/atlas>. Commits are local snapshots until pushed.
+
+```sh
+gh auth login
+gh repo clone legalfishing1298/atlas
+git pull --ff-only
+git worktree add -b agent/task-name ../Atlas-agent   # separate folder for a second agent
+git worktree add -b recover/name ../Atlas-old <commit> # inspect an earlier version
+```
+
+GitHub Actions and Releases are not set up yet.
+
 ## Project guide
 
 - [AGENTS.md](AGENTS.md): permanent contributor and safety instructions.
