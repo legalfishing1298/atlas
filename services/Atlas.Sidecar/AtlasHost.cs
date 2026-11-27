@@ -20,6 +20,7 @@ public sealed class AtlasHost : IDisposable
     private readonly FileBankService bank;
     private readonly FileBackupService backups;
     private readonly SafeSaveWriter writer;
+    private readonly IdentityRegistry identities;
     private readonly TransferPreviewService previews = new(new LegalityService());
 
     public AtlasHost(string directory)
@@ -33,7 +34,9 @@ public sealed class AtlasHost : IDisposable
         bank = new FileBankService(Path.Combine(root, "bank"));
         backups = new FileBackupService(Path.Combine(root, "backups"), maxVersions: 10);
         writer = new SafeSaveWriter(engine, backups, access);
+        identities = new IdentityRegistry(Path.Combine(root, "identities.json"));
         Recover();
+        AdoptUnidentified();
     }
 
     public async Task<object> DispatchAsync(string method, JsonElement p)
@@ -98,7 +101,7 @@ public sealed class AtlasHost : IDisposable
             boxCount = bank.BoxCount,
             entries = bank.GetAll().Select(e => new
             {
-                e.Id, e.Box, e.Slot, e.Info.Species, speciesName = SpeciesName(e.Info.Species), e.Info.Nickname,
+                e.Id, atlasId = identities.InBank(e.Id)?.Id, e.Box, e.Slot, e.Info.Species, speciesName = SpeciesName(e.Info.Species), e.Info.Nickname,
                 e.Info.Level, e.Info.Shiny, e.Info.Form, e.Info.Generation, e.Info.Format, e.Info.SourceName,
                 gender = e.Info.Traits?.Female == true ? 1 : 0, e.AddedUtc,
             }).ToList(),
@@ -187,7 +190,15 @@ public sealed class AtlasHost : IDisposable
         var entry = bank.GetAll().FirstOrDefault(e => e.Id == bankId) ?? throw new InvalidOperationException("That Pokémon is not in the Bank.");
         using var session = engine.OpenEntitySession(bank.GetData(bankId), entry.Info.SourceName, entry.Info.Format)
             ?? throw new InvalidOperationException("This record cannot be shown in detail.");
-        return Describe(session.ReadEntity(0, 0));
+        var facts = Describe(session.ReadEntity(0, 0));
+        var identity = identities.InBank(bankId);
+        // The journey is only what Atlas itself observed.
+        var journey = Journal().Where(o => identity is not null && o.IdentityId == identity.Id && o.Status == "committed").OrderBy(o => o.At)
+            .Select(o => new { o.At, o.Kind, saveName = Saves().FirstOrDefault(s => s.Id == o.SaveId)?.Name }).ToList();
+        var json = JsonSerializer.SerializeToNode(facts, new JsonSerializerOptions(JsonSerializerDefaults.Web))!.AsObject();
+        json["atlasId"] = identity?.Id.ToString();
+        json["journey"] = JsonSerializer.SerializeToNode(journey, new JsonSerializerOptions(JsonSerializerDefaults.Web));
+        return json;
     }
 
     public async Task<object> BackupsAsync(string saveId)
@@ -214,7 +225,23 @@ public sealed class AtlasHost : IDisposable
         throw new InvalidOperationException("The Bank is full.");
     }
 
-    private sealed record DepositPlan(SaveSnapshot Before, byte[] Candidate, SlotExport Export, BankEntryInfo Info, string BeforeSha, int BankBox, int BankSlot);
+    private sealed record DepositPlan(SaveSnapshot Before, byte[] Candidate, SlotExport Export, BankEntryInfo Info, string BeforeSha, int BankBox, int BankSlot,
+        Guid IdentityId, bool Returning, Fingerprint Print);
+
+    /// <summary>The identity a record from this save belongs to, or a new one. Ambiguity is refused.</summary>
+    private (Guid Id, bool Returning) Recognise(Fingerprint print, string saveId)
+    {
+        var matches = identities.Matching(print).ToList();
+        if (matches.Count == 0) return (Guid.NewGuid(), false);
+        if (matches.Count > 1)
+            throw new InvalidOperationException("Atlas cannot tell which of its Pokémon this record is, so it stays where it is.");
+        var location = matches[0].Location;
+        if (location.Kind == "bank")
+            throw new InvalidOperationException("Atlas already holds this Pokémon in the Bank. A second copy was not stored.");
+        if (location.SaveId != saveId)
+            throw new InvalidOperationException($"Atlas recorded this Pokémon in “{Saves().FirstOrDefault(s => s.Id == location.SaveId)?.Name}”. This copy was not stored, to avoid owning it twice.");
+        return (matches[0].Id, true);
+    }
 
     private DepositPlan PlanDeposit(string saveId, int box, int slot, string expectedHash)
     {
@@ -227,9 +254,12 @@ public sealed class AtlasHost : IDisposable
         var export = session.ExportSlot(box, slot);
         var info = engine.TryDescribeEntity(export.Data, Find(saveId).Name, export.Format)
             ?? throw new InvalidOperationException("PKForge cannot describe this record, so it stays where it is.");
+        var print = Fingerprint.Of(export.Data, export.Format ?? info.Format);
+        var (identityId, returning) = Recognise(print, saveId);
         session.ReleaseSlot(box, slot);
         var (bankBox, bankSlot) = FreeBankSlot();
-        return new DepositPlan(before, session.Serialize().ToArray(), export, info with { Format = export.Format ?? info.Format }, Hash.Of(bytes), bankBox, bankSlot);
+        return new DepositPlan(before, session.Serialize().ToArray(), export, info with { Format = export.Format ?? info.Format }, Hash.Of(bytes), bankBox, bankSlot,
+            identityId, returning, print);
     }
 
     public object PreviewDeposit(string saveId, int box, int slot, string expectedHash)
@@ -238,18 +268,20 @@ public sealed class AtlasHost : IDisposable
         return new
         {
             operationId = Guid.NewGuid().ToString("D"), saveId, box, slot, expectedHash,
-            speciesName = SpeciesName(plan.Info.Species), nickname = plan.Info.Nickname.Trim(), plan.Info.Level,
+            speciesName = SpeciesName(plan.Info.Species), nickname = plan.Info.Nickname.Trim(), plan.Info.Level, returning = plan.Returning,
             bankBox = plan.BankBox, bankSlot = plan.BankSlot,
         };
     }
 
-    private sealed record WithdrawPlan(SaveSnapshot Before, byte[] Candidate, BankEntry Entry, byte[] Data, string BeforeSha, TransferPreview Preview, ISaveEngineSession Session);
+    private sealed record WithdrawPlan(SaveSnapshot Before, byte[] Candidate, BankEntry Entry, byte[] Data, string BeforeSha, TransferPreview Preview, ISaveEngineSession Session,
+        Guid IdentityId, Fingerprint Landed);
 
     private WithdrawPlan PlanWithdraw(Guid bankId, string saveId, int box, int slot, string expectedHash)
     {
         RequireNoConflict();
         var entry = bank.GetAll().FirstOrDefault(e => e.Id == bankId) ?? throw new InvalidOperationException("That Pokémon is not in the Bank.");
         var data = bank.GetData(bankId);
+        var identity = identities.InBank(bankId) ?? throw new InvalidOperationException("Atlas has no identity for this record, so it stays in the Bank.");
         var session = Open(saveId, expectedHash, out var bytes);
         try
         {
@@ -262,9 +294,19 @@ public sealed class AtlasHost : IDisposable
             var preview = previews.Preview(scratch, box, slot, data, entry.Info.Format)
                 ?? throw new InvalidOperationException(TransferCompatibility.ExplainRefusal(data, name, before.Format, before.Generation, Find(saveId).Name, entry.Info.Format)
                     ?? $"{name} can't go to that game.");
+            // A save that already holds this Pokémon must not receive a second one.
+            foreach (var other in before.Slots.Where(s => s.Box >= 0 && s.Species is > 0))
+            {
+                var present = session.ExportSlot(other.Box, other.Slot);
+                var print = Fingerprint.Of(present.Data, present.Format);
+                if (identity.Prints.Any(p => p.Matches(print)))
+                    throw new InvalidOperationException($"{name} already appears to be in this save (box {other.Box + 1}, slot {other.Slot + 1}). Nothing was moved.");
+            }
             if (!BankTransfers.TryImport(session, box, slot, data, out var rejected, entry.Info.Format))
                 throw new InvalidOperationException(rejected ?? $"{name} can't go to that game.");
-            return new WithdrawPlan(before, session.Serialize().ToArray(), entry, data, Hash.Of(bytes), preview, session);
+            var landed = session.ExportSlot(box, slot);
+            return new WithdrawPlan(before, session.Serialize().ToArray(), entry, data, Hash.Of(bytes), preview, session,
+                identity.Id, Fingerprint.Of(landed.Data, landed.Format));
         }
         catch
         {
@@ -317,7 +359,8 @@ public sealed class AtlasHost : IDisposable
         var plan = PlanDeposit(saveId, box, slot, expectedHash);
         KeepNative(plan.Export.Data);
         var operation = new Operation(operationId, "deposit", "prepared", saveId, box, slot, plan.BeforeSha, Hash.Of(plan.Candidate),
-            Hash.Of(plan.Export.Data), plan.Info.Format, null, plan.BankBox, plan.BankSlot, DateTimeOffset.UtcNow, plan.Info.Species);
+            Hash.Of(plan.Export.Data), plan.Info.Format, null, plan.BankBox, plan.BankSlot, DateTimeOffset.UtcNow, plan.Info.Species,
+            plan.IdentityId, plan.Print);
         Record(operation);
         var outcome = await BankTransfers.DepositAsync(bank, [new BankDeposit(plan.Export.Data, plan.Info, plan.BankBox, plan.BankSlot)], async () =>
         {
@@ -325,6 +368,8 @@ public sealed class AtlasHost : IDisposable
             return null;
         });
         var added = bank.GetAll().FirstOrDefault(e => e.Box == plan.BankBox && e.Slot == plan.BankSlot);
+        // Identity is applied before the journal closes, so recovery can repeat it.
+        if (outcome.Success) identities.Apply(plan.IdentityId, plan.Print, Location.Bank(added!.Id));
         Record(operation with { Status = outcome.Success ? "committed" : outcome.Duplicated ? "conflict" : "aborted", BankId = added?.Id });
         return outcome.Success ? State() : throw new InvalidOperationException(outcome.Message);
     }
@@ -336,7 +381,8 @@ public sealed class AtlasHost : IDisposable
         using var session = plan.Session;
         KeepNative(plan.Data);
         var operation = new Operation(operationId, "withdraw", "prepared", saveId, box, slot, plan.BeforeSha, Hash.Of(plan.Candidate),
-            Hash.Of(plan.Data), plan.Entry.Info.Format, bankId, plan.Entry.Box, plan.Entry.Slot, DateTimeOffset.UtcNow, plan.Entry.Info.Species);
+            Hash.Of(plan.Data), plan.Entry.Info.Format, bankId, plan.Entry.Box, plan.Entry.Slot, DateTimeOffset.UtcNow, plan.Entry.Info.Species,
+            plan.IdentityId, plan.Landed);
         Record(operation);
         var outcome = await BankTransfers.WithdrawAsync(bank, [bankId], Find(saveId).Name,
             async () =>
@@ -349,6 +395,7 @@ public sealed class AtlasHost : IDisposable
                 await access.WriteAtomicallyAsync(saveId, plan.Before.OriginalBytes);
                 return null;
             });
+        if (outcome.Success) identities.Apply(plan.IdentityId, plan.Landed, Location.Save(saveId));
         Record(operation with { Status = outcome.Success ? "committed" : outcome.Duplicated ? "conflict" : "aborted" });
         if (!outcome.Success) throw new InvalidOperationException(outcome.Message);
         session.CommitHistory(); // PKForge's rule: history is recorded only once the save is written.
@@ -381,8 +428,19 @@ public sealed class AtlasHost : IDisposable
                 if (!written && entry is null) { Record(operation with { Status = "conflict" }); continue; }
                 if (written && entry is not null) bank.Remove(entry.Id);
             }
+            if (written && operation.Print is { } print)
+                identities.Apply(operation.IdentityId, print,
+                    operation.Kind == "deposit" ? Location.Bank(entry!.Id) : Location.Save(operation.SaveId));
             Record(operation with { Status = written ? "committed" : "aborted", BankId = operation.BankId ?? entry?.Id });
         }
+    }
+
+    /// <summary>Bank records stored before identities existed get one; nothing about them is changed.</summary>
+    private void AdoptUnidentified()
+    {
+        if (Journal().Any(o => o.Status != "committed" && o.Status != "aborted")) return;
+        foreach (var entry in bank.GetAll().Where(e => identities.InBank(e.Id) is null))
+            identities.Apply(Guid.NewGuid(), Fingerprint.Of(bank.GetData(entry.Id), entry.Info.Format), Location.Bank(entry.Id));
     }
 
     public void Dispose() => gate.Dispose();

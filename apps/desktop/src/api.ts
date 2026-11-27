@@ -8,11 +8,13 @@ export type Pokemon = {
   slot: number; species: number; form: number; gender: number; speciesName: string; nickname: string; level: number; shiny: boolean;
   originalTrainer: string; ivs: number[]; evs: number[]; nature: string; ability: string; item: string; moves: string[];
 };
+export type Journey = { at: string; kind: 'deposit' | 'withdraw'; saveName: string | null };
+export type BankFacts = Pokemon & { atlasId: string | null; journey: Journey[] };
 export type SaveBox = { index: number; name: string; slotCount: number; pokemon: Pokemon[] };
 export type SaveContents = { saveId: string; hash: string; readOnlyReason: string | null; boxes: SaveBox[] };
 export type Backup = { backupId: string; createdUtc: string; changeDescription: string | null };
 type Reviewed = { operationId: string; saveId: string; box: number; slot: number; expectedHash: string; speciesName: string; nickname: string };
-export type DepositPlan = Reviewed & { level: number };
+export type DepositPlan = Reviewed & { level: number; returning: boolean };
 export type WithdrawPlan = Reviewed & { bankId: string; changes: string[]; warnings: string[]; backwards: boolean; legality: string; legalityLines: string[] };
 export type ImportPreview = { token: string; filename: string; duplicate: boolean; review: { gameName: string; trainer: string } };
 export type SpritePack = { configured: boolean; name: string | null };

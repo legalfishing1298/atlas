@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { request, type BankEntry, type Pokemon, type State } from '../api';
+import { request, type BankEntry, type BankFacts, type State } from '../api';
 import { Pager, Sprite } from '../components';
 
 const STATS = ['HP', 'Attack', 'Defense', 'Sp. Atk', 'Sp. Def', 'Speed'];
@@ -8,14 +8,14 @@ export function Collection({ state, move }: { state: State; move: (bankId: strin
   const [box, setBox] = useState(0);
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState<string>();
-  const [detail, setDetail] = useState<{ id: string; data?: Pokemon; error?: string }>();
+  const [detail, setDetail] = useState<{ id: string; data?: BankFacts; error?: string }>();
   const entry = state.bank.entries.find(e => e.id === selected);
 
   useEffect(() => {
     if (!selected) return;
     let live = true;
     setDetail({ id: selected });
-    request<Pokemon>('bank_detail', { bankId: selected })
+    request<BankFacts>('bank_detail', { bankId: selected })
       .then(data => { if (live) setDetail({ id: selected, data }); })
       .catch(e => { if (live) setDetail({ id: selected, error: String(e) }); });
     return () => { live = false; };
@@ -69,6 +69,12 @@ export function Collection({ state, move }: { state: State; move: (bankId: strin
             <td>{data.evs[i]}</td>
           </tr>)}</tbody>
         </table>}
+        {data && data.journey?.length > 0 && <div>
+          <h3>Journey</h3>
+          <ol className="journey">{data.journey.map(step => <li key={step.at}>
+            {step.kind === 'deposit' ? 'From' : 'Into'} {step.saveName ?? 'a save'} <time dateTime={step.at}>{new Date(step.at).toLocaleDateString()}</time>
+          </li>)}</ol>
+        </div>}
         <button className="primary" onClick={() => move(entry.id)}>Move to a save…</button>
       </>}
     </aside>

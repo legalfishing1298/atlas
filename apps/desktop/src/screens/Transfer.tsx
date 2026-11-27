@@ -131,6 +131,7 @@ export function Transfer({ state, setState, initialSave, initialBank }: {
       confirm={error ? 'Retry' : 'Confirm'} onConfirm={apply}>
       <p>{review.plan.nickname && review.plan.nickname.toLowerCase() !== review.plan.speciesName.toLowerCase()
         ? `${review.plan.nickname} · ${review.plan.speciesName}` : review.plan.speciesName}</p>
+      {review.kind === 'deposit' && review.plan.returning && <p>Atlas recognizes this Pokémon. Its history continues.</p>}
       {review.kind === 'withdraw' && <>
         {review.plan.backwards && <p><strong>Backward transfer.</strong> This is not an official route.</p>}
         <ul>{[...review.plan.changes, ...review.plan.warnings].map(line => <li key={line}>{line}</li>)}</ul>

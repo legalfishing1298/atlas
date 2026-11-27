@@ -27,7 +27,7 @@ beforeEach(() => {
     if (method === 'state') return state;
     if (method === 'read_save') return contents;
     if (method === 'backups') return [];
-    if (method === 'bank_detail') return { ...mon, ivs: [31, 1, 2, 3, 4, 5], evs: [0, 0, 0, 0, 0, 0], moves: ['Tackle'], nature: 'Hardy', ability: 'Run Away', item: '', originalTrainer: 'TEST' };
+    if (method === 'bank_detail') return { ...mon, ivs: [31, 1, 2, 3, 4, 5], evs: [0, 0, 0, 0, 0, 0], moves: ['Tackle'], nature: 'Hardy', ability: 'Run Away', item: '', originalTrainer: 'TEST', journey: [{ at: '2026-11-27T00:00:00Z', kind: 'deposit', saveName: 'Hoenn' }] };
     if (method === 'preview_deposit' || method === 'preview_withdraw') return plan;
     if (fail) throw new Error('Response interrupted');
     return state;
@@ -92,6 +92,7 @@ it('shows real stored facts and carries the selection into a transfer', async ()
   fireEvent.click(screen.getByRole('button', { name: 'My Collection' }));
   fireEvent.click(await screen.findByRole('button', { name: 'Eevee, Bank slot 1' }));
   expect(await screen.findByText('Tackle')).toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: 'Journey' })).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Move to a save…' }));
   expect(await screen.findByText('Choose an empty slot for Eevee.')).toBeInTheDocument();
 });

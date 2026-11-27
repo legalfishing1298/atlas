@@ -27,10 +27,15 @@ Not checked: Add Save file dialog and import review in the new layout, choosing 
 
 On macOS a sprite folder inside Documents set without the folder dialog was not readable.
 
+## Permanent identity (done)
+
+`services/Atlas.Sidecar/Identities.cs`: identity survives deposit/withdraw and Gen 3↔4 conversion; duplicates are refused; old Bank records are adopted; journal recovery reapplies it. 12 host tests.
+
+Limits: matching depends on PKForge's soul (PID, EC, trainer, ID) plus IVs and family. Not tested with Gen 1–2, Gen 6+, ROM hacks or real gameplay changes; Gen 1–2 records changed in play would be treated as new. Copies already owned before identities existed cannot be detected retroactively. There is no manual way to resolve a refusal yet (for example after a save is replaced outside Atlas).
+
 ## Known gaps
 
 - Interface gaps: no full Pokémon profile (double-click), multi-select, folders, filters/sorting, LivingDex, game detail pages, or Play. Sprites require a user-chosen folder.
-- Permanent Atlas identity: PKForge assigns a new Bank ID per deposit. History records link trips, but Atlas's identity rule is not yet implemented.
 - Backward conversion can rewrite met location/origin where the older format cannot hold them. PKForge reports it as a warning; decide whether Atlas allows it.
 - PKForge.Engine references Auto Legality Mod. The host exposes none of it, but it ships in the binary.
 - Pinned/noted backups, restore, save export, ROM hacks, LivingDex, item bank, trade evolutions are not wired up.
@@ -39,4 +44,4 @@ On macOS a sprite folder inside Documents set without the folder dialog was not 
 
 ## Next
 
-Foundation hardening per `ROADMAP.md`: permanent identity, save export, backup restore without duplication, backward-transfer decision.
+Foundation hardening per `ROADMAP.md`: save export, backup restore without duplication, backward-transfer decision.

@@ -169,6 +169,7 @@ public sealed class HostTests : IDisposable
         using var reopened = Open();
         var state = J(reopened.State());
         Assert.False(state.GetProperty("needsAttention").GetBoolean(), state.ToString());
+        Assert.All(Bank(reopened).EnumerateArray(), e => Assert.Equal(JsonValueKind.String, e.GetProperty("atlasId").ValueKind));
         Assert.Equal(1, Bank(reopened).GetArrayLength() + Count(reopened, saveId));
     }
 
@@ -189,6 +190,70 @@ public sealed class HostTests : IDisposable
         using var reopened = Open();
         Assert.True(J(reopened.State()).GetProperty("needsAttention").GetBoolean());
         Assert.Throws<InvalidOperationException>(() => reopened.PreviewDeposit(saveId, 0, 0, HashOf(reopened, saveId)));
+    }
+
+    private static string AtlasId(AtlasHost host) => Bank(host)[0].GetProperty("atlasId").GetString()!;
+    private int Identities() => JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "identities.json"))).RootElement.GetArrayLength();
+    private static async Task Withdraw(AtlasHost host, string saveId, int slot) =>
+        await host.WithdrawAsync(NewId(), Bank(host)[0].GetProperty("id").GetGuid(), saveId, 0, slot, HashOf(host, saveId));
+    /// <summary>The same record in a second, different save file.</summary>
+    private static byte[] Variant(byte[] bytes) { var copy = bytes.ToArray(); copy[0x1F800] ^= 0xff; return copy; }
+
+    [Fact] public async Task IdentitySurvivesRoundTripsAndConversion()
+    {
+        using var host = Open();
+        var emerald = Import(host, "emerald", Fixture(GameVersion.E, true));
+        var platinum = Import(host, "platinum", Fixture(GameVersion.Pt, false));
+        await Deposit(host, emerald);
+        var id = AtlasId(host);
+
+        await Withdraw(host, emerald, 0);
+        await Deposit(host, emerald);
+        Assert.Equal(id, AtlasId(host));
+
+        await Withdraw(host, platinum, 0);
+        await Deposit(host, platinum);
+        Assert.Equal(id, AtlasId(host));
+        Assert.Equal(1, Identities());
+        var journey = J(host.BankDetail(Bank(host)[0].GetProperty("id").GetGuid())).GetProperty("journey");
+        Assert.Equal(5, journey.GetArrayLength());
+        Assert.Equal("platinum", journey[4].GetProperty("saveName").GetString());
+    }
+
+    [Fact] public async Task ASecondCopyIsRefusedWhereverTheFirstIs()
+    {
+        using var host = Open();
+        var bytes = Fixture(GameVersion.E, true);
+        var first = Import(host, "first", bytes);
+        var second = Import(host, "second", Variant(bytes));
+        var empty = Import(host, "empty", Fixture(GameVersion.E, false));
+        await Deposit(host, first);
+
+        // Already in the Bank.
+        Assert.Contains("already holds", Assert.Throws<InvalidOperationException>(() => host.PreviewDeposit(second, 0, 0, HashOf(host, second))).Message);
+        // Already present in the destination.
+        Assert.Contains("already appears", (await Assert.ThrowsAsync<InvalidOperationException>(() => Withdraw(host, second, 1))).Message);
+        // Recorded in another save.
+        await Withdraw(host, empty, 0);
+        Assert.Contains("recorded this Pokémon", Assert.Throws<InvalidOperationException>(() => host.PreviewDeposit(second, 0, 0, HashOf(host, second))).Message);
+        Assert.Equal(0, Bank(host).GetArrayLength());
+        Assert.Equal(1, Identities());
+    }
+
+    [Fact] public async Task BankRecordsWithoutAnIdentityAreAdoptedOnce()
+    {
+        string saveId;
+        using (var host = Open())
+        {
+            saveId = Import(host, "emerald", Fixture(GameVersion.E, true));
+            await Deposit(host, saveId);
+        }
+        File.Delete(Path.Combine(root, "identities.json"));
+        string id;
+        using (var host = Open()) id = AtlasId(host);
+        using var again = Open();
+        Assert.Equal(id, AtlasId(again));
+        Assert.Equal(1, Identities());
     }
 
     /// <summary>Writes a generated save for out-of-process checks, only when asked by environment.</summary>
