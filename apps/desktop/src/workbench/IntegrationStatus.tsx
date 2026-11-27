@@ -9,6 +9,7 @@ export function IntegrationStatus({ collection, onNavigate }: {
   const workflows = [
     ['Save inspection', c.saveInspection, 'Managed-copy import and boxed-record inspection.', 'Games'],
     ['Pokémon storage', c.storage, 'Managed-copy deposits, box moves, favorites and protection.', 'Boxes'],
+    ['Transaction recovery', c.recovery, 'Durable deposit plans, startup reconciliation and integrity findings.', 'Settings'],
     ['External save writes', c.nativeWrites, 'Requires format evidence, recovery and safe file replacement.', 'Games'],
     ['Transfers', c.transfers, 'Withdrawals and cross-game routes require verified adapters.', 'Transfers'],
     ['Google Drive synchronization', c.cloud, 'Requires OAuth and verified single-writer coordination.', 'Settings'],
@@ -24,6 +25,13 @@ export function IntegrationStatus({ collection, onNavigate }: {
       </tr>)}</tbody>
     </table>
     <h2>Gameplay validation</h2>
+    <details><summary>Recent deposit transactions</summary>
+      <p>Prepared plans do not transfer ownership. Aborted plans made no committed ownership change. Conflicts block further deposits and require investigation.</p>
+      <table><thead><tr><th>Transaction</th><th>Status</th><th>Prepared</th></tr></thead>
+        <tbody>{(collection.transactions ?? []).map(transaction => <tr key={transaction.id}>
+          <td>{transaction.id}</td><td>{transaction.status}</td><td>{transaction.preparedAt}</td>
+        </tr>)}</tbody></table>
+    </details>
     <p>Atlas does not launch games. Binary fixture tests and successful parsing do not establish gameplay compatibility. Use authorized save copies and record the game version, route and observed result separately.</p>
     <details><summary>Game validation evidence ({collection.compatibility.length} targets)</summary>
       <div className="table-scroll"><table><thead><tr><th>Game</th><th>Read</th><th>Write</th><th>Transfer</th><th>Gameplay</th><th>Evidence / limitations</th></tr></thead>

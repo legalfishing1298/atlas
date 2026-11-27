@@ -127,6 +127,54 @@ public sealed class CollectionTests : IDisposable
         command.CommandText = "SELECT count(*) FROM dex_registrations"; Assert.Equal(1L, command.ExecuteScalar());
         Assert.Throws<InvalidOperationException>(() => store.ExportCollection(Path.Combine(root, "collection.db")));
     }
+    [Fact] public void FailedOwnershipInsertRollsBackSaveAndKeepsAbortedJournal()
+    {
+        var native = SyntheticEmerald();
+        var pokemon = new PK3 { Species = 133, PID = 123456, TID16 = 111, OriginalTrainerName = "TEST" };
+        pokemon.RefreshChecksum(); native.SetBoxSlotAtIndex(pokemon, 0, 0);
+        using var store = Open(); store.ImportSave("Failure", native.Write().ToArray());
+        var initial = Json(store.State()).GetProperty("saves")[0];
+        var id = initial.GetProperty("id").GetString()!;
+        using var connection = new SqliteConnection($"Data Source={Path.Combine(root, "collection.db")}"); connection.Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = "CREATE TRIGGER fail_location BEFORE INSERT ON locations BEGIN SELECT RAISE(ABORT,'Injected failure'); END";
+        command.ExecuteNonQuery();
+        Assert.Throws<SqliteException>(() => store.DepositPokemon(id, 0, 0));
+        var state = Json(store.State());
+        Assert.Equal(initial.GetProperty("hash").GetString(), state.GetProperty("saves")[0].GetProperty("hash").GetString());
+        Assert.Equal(0, state.GetProperty("storedCount").GetInt32());
+        Assert.Empty(state.GetProperty("dexRegistrations").EnumerateArray());
+        Assert.Equal("aborted", Assert.Single(state.GetProperty("transactions").EnumerateArray()).GetProperty("status").GetString());
+        Assert.True(Json(store.Audit()).GetProperty("healthy").GetBoolean());
+    }
+    [Fact] public void StartupAbortsUnappliedPlanOnceWithoutChangingSave()
+    {
+        string hash;
+        using (var store = Open())
+        {
+            store.ImportSave("Interrupted", SyntheticEmerald().Write().ToArray());
+            hash = Json(store.State()).GetProperty("saves")[0].GetProperty("hash").GetString()!;
+        }
+        using (var connection = new SqliteConnection($"Data Source={Path.Combine(root, "collection.db")}"))
+        {
+            connection.Open(); using var command = connection.CreateCommand();
+            command.CommandText = """
+                INSERT INTO transaction_journal
+                SELECT 'interrupted','deposit','prepared',id,hash,'future','entity','planned',0,0,'box-1',0,'{}','now',NULL FROM saves;
+                """;
+            command.ExecuteNonQuery();
+        }
+        for (var reopen = 0; reopen < 2; reopen++)
+        {
+            using var store = Open(); var state = Json(store.State());
+            Assert.Equal(hash, state.GetProperty("saves")[0].GetProperty("hash").GetString());
+            Assert.Equal("aborted", state.GetProperty("transactions")[0].GetProperty("status").GetString());
+            Assert.Equal(0, state.GetProperty("storedCount").GetInt32());
+        }
+        using var db = new SqliteConnection($"Data Source={Path.Combine(root, "collection.db")}"); db.Open();
+        using var count = db.CreateCommand(); count.CommandText = "SELECT count(*) FROM events WHERE kind='recovery'";
+        Assert.Equal(1L, count.ExecuteScalar());
+    }
     [Fact] public void StoredPokemonCanMoveOnlyToAnOpenAtlasSlot()
     {
         var native = SyntheticEmerald();
@@ -250,6 +298,7 @@ public sealed class CollectionTests : IDisposable
             command.CommandText = """
                 DROP TABLE locations;
                 DROP TABLE individuals;
+                DROP TABLE transaction_journal;
                 DROP TABLE dex_registrations;
                 DROP TABLE save_backups;
                 ALTER TABLE saves DROP COLUMN source_filename;

@@ -28,6 +28,7 @@ const empty: Collection = {
   storedCount: 0,
   storedPokemon: [],
   dexRegistrations: [],
+  transactions: [],
   preferences: {
     theme: "light",
     density: "comfortable",
@@ -37,6 +38,7 @@ const empty: Collection = {
   capabilities: {
     saveInspection: true,
     storage: true,
+    recovery: true,
     nativeWrites: false,
     transfers: false,
     cloud: false,

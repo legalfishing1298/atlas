@@ -1,4 +1,6 @@
-# Data schema v5
+# Data schema v6
+
+Version 6 adds `transaction_journal` with prepared/committed/aborted/conflict states, source and result hashes, planned UUID and source/destination positions. Newly deposited individuals reference a unique journal ID. Preparation and pre-deposit backup retention commit before ownership changes. The latter commit atomically with journal completion. Startup reconciliation is serialized against concurrent commits and never replays a transfer. Conflicts block deposits and appear in integrity audits. Existing databases receive an integrity-checked backup before the v6 migration. Earlier schema history below remains applicable.
 
 `boxes`: UUID (initial `box-1`), trimmed name 1–60 characters, unique order. Exactly 30 physical positions in UI.
 

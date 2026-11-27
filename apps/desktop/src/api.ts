@@ -50,6 +50,23 @@ export type DexRegistration = {
   firstObservedAt: string;
   eligibility: "pending" | "official" | "unofficial";
 };
+export type TransactionRecord = {
+  id: string;
+  operation: "deposit";
+  status: "prepared" | "committed" | "aborted" | "conflict";
+  sourceSaveId: string;
+  sourceHash: string;
+  targetHash: string;
+  pokemonHash: string;
+  pokemonId: string;
+  sourceBox: number;
+  sourceSlot: number;
+  targetBoxId: string;
+  targetSlot: number;
+  detail: string;
+  preparedAt: string;
+  completedAt: string | null;
+};
 export type Collection = {
   protocolVersion: 1;
   development: boolean;
@@ -60,9 +77,11 @@ export type Collection = {
   storedCount: number;
   storedPokemon: StoredPokemon[];
   dexRegistrations: DexRegistration[];
+  transactions: TransactionRecord[];
   capabilities: {
     saveInspection: boolean;
     storage: boolean;
+    recovery: boolean;
     nativeWrites: boolean;
     transfers: boolean;
     cloud: boolean;

@@ -1,5 +1,11 @@
 # Progress
 
+## 2026-11-27 — managed deposit journal
+
+Schema v6 adds durable prepared/committed/aborted/conflict deposit records, preserves each pre-deposit managed snapshot as a backup, and links newly deposited individuals to their transaction. Ownership, managed-save mutation and journal completion commit together in SQLite. Startup reconciles unfinished plans without replaying transfers; contradictions become audit findings and block further deposits. The Integration workbench exposes recent transaction states. Migration takes an integrity-checked database backup.
+
+Added tests for injected ownership-insert failure (save and ownership roll back) and repeated startup recovery (one recovery event, unchanged save). This is a managed SQLite-copy protocol, not external-file transaction safety. Actual process-kill/power-loss tests, conflict resolution, identity reconciliation, external writes and gameplay validation remain outstanding. No personal saves used.
+
 ## 2026-11-27 — integration workbench reset
 
 Replaced decorative styles and sidebar with a minimal workflow header and new stylesheet. Removed game-art presentation. Added separately replaceable navigation and integration evidence components, using service-reported capability flags and game registry statuses. Existing import, storage, LivingDex, backup and settings operations retain the typed IPC boundary and unchanged backend. Final interface design remains open; earlier visual/navigation requirements are superseded by INTERFACE_DIRECTION.md. Transfers, gameplay writes and Drive are not newly enabled.
