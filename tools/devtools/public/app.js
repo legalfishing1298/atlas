@@ -122,6 +122,7 @@ async function refreshState() {
   renderSaveList();
   renderBoxes();
   renderDepositSaves();
+  renderWithdrawOptions();
 }
 
 $("refresh-state").addEventListener("click", refreshState);
@@ -471,6 +472,94 @@ async function applyDeposit() {
   renderBoxes();
   renderDepositSaves();
   toast("Deposit committed.", "ok");
+}
+
+/* ---------- withdraw ---------- */
+
+let withdrawDetail = null;
+let stagedWithdraw = null;
+
+function renderWithdrawOptions() {
+  if (!state) return;
+  const pokemon = $("withdraw-pokemon");
+  const previous = pokemon.value;
+  pokemon.replaceChildren(h("option", { value: "", text: "Select a stored Pokémon…" }));
+  for (const p of state.storedPokemon) {
+    pokemon.append(h("option", {
+      value: p.id,
+      text: `${p.speciesName} L${p.level}${p.shiny ? " ★" : ""} — box ${p.boxId.slice(0, 8)}… slot ${p.slot}`,
+    }));
+  }
+  if (previous) pokemon.value = previous;
+
+  const save = $("withdraw-save");
+  const previousSave = save.value;
+  save.replaceChildren(h("option", { value: "", text: "Select a save…" }));
+  for (const s of state.saves) save.append(h("option", { value: s.id, text: `${s.name} (${s.game})` }));
+  if (previousSave) save.value = previousSave;
+}
+
+async function loadWithdrawBoxes() {
+  const id = $("withdraw-save").value;
+  const boxSelect = $("withdraw-target-box");
+  if (!id) {
+    withdrawDetail = null;
+    boxSelect.replaceChildren();
+    return;
+  }
+  withdrawDetail = await guard(() => call("save_detail", { id }));
+  if (!withdrawDetail) return;
+  boxSelect.replaceChildren(
+    ...withdrawDetail.review.boxes.map((box) => h("option", { value: box.index, text: `${box.name} (${box.pokemon.length})` })),
+  );
+}
+
+$("withdraw-save").addEventListener("change", loadWithdrawBoxes);
+
+$("preview-withdraw").addEventListener("click", () =>
+  guard(async () => {
+    const pokemonId = $("withdraw-pokemon").value;
+    const saveId = $("withdraw-save").value;
+    if (!pokemonId) throw new Error("Choose a stored Pokémon.");
+    if (!saveId) throw new Error("Choose a destination save.");
+    if (!withdrawDetail) await loadWithdrawBoxes();
+    if (!withdrawDetail) throw new Error("Reload the destination save.");
+    const plan = await call("preview_withdraw", {
+      pokemonId,
+      saveId,
+      targetBox: Number($("withdraw-target-box").value),
+      targetSlot: Number($("withdraw-target-slot").value),
+      expectedHash: withdrawDetail.review.hash,
+    });
+    stagedWithdraw = plan;
+    $("withdraw-preview").className = "panel";
+    $("withdraw-preview").replaceChildren(
+      h("dl", {},
+        h("dt", { text: "Pokémon" }), h("dd", { text: `${plan.pokemon.speciesName} L${plan.pokemon.level}` }),
+        h("dt", { text: "From Atlas" }), h("dd", { text: `box ${plan.atlasBoxId.slice(0, 8)}… slot ${plan.atlasSlot}` }),
+        h("dt", { text: "To save" }), h("dd", { text: `box ${plan.targetBox}, slot ${plan.targetSlot}` }),
+        h("dt", { text: "Resulting hash" }), h("dd", { text: plan.resultHash }),
+        h("dt", { text: "Warning" }), h("dd", { text: plan.warning }),
+      ),
+      h("button", { class: "primary", text: "Apply withdrawal", onclick: applyWithdrawal }),
+    );
+  }),
+);
+
+async function applyWithdrawal() {
+  if (!stagedWithdraw) return;
+  const plan = stagedWithdraw;
+  const next = await guard(() => call("withdraw_pokemon", plan));
+  if (!next) return;
+  state = next;
+  stagedWithdraw = null;
+  $("withdraw-preview").className = "panel empty";
+  $("withdraw-preview").textContent = "Withdrawal committed. The managed save and Atlas storage were updated together.";
+  renderStatus();
+  renderBoxes();
+  renderDepositSaves();
+  renderWithdrawOptions();
+  toast("Withdrawal committed.", "ok");
 }
 
 /* ---------- diagnostics ---------- */

@@ -103,6 +103,107 @@ public sealed class CollectionTests : IDisposable
         Assert.True(Json(store.PreviewSave(original)).GetProperty("duplicate").GetBoolean());
         Assert.True(Json(store.Audit()).GetProperty("healthy").GetBoolean());
     }
+    [Fact] public void ManagedCopyWithdrawalRestoresTheExactNativeRecordAndIsIdempotent()
+    {
+        var native = SyntheticEmerald(); native.OT = "TEST";
+        var pokemon = new PK3 { Species = 133, PID = 123456, TID16 = 111, SID16 = 222, OriginalTrainerName = "TEST", Nickname = "KEEPER" };
+        pokemon.RefreshChecksum(); native.SetBoxSlotAtIndex(pokemon, 0, 4);
+        var originalRecord = pokemon.Data.ToArray();
+        using var store = Open();
+        store.ImportSave("Round trip", native.Write().ToArray(), "emerald.sav");
+        var state = Json(store.State());
+        var saveId = state.GetProperty("saves")[0].GetProperty("id").GetString()!;
+        var boxId = state.GetProperty("boxes")[0].GetProperty("id").GetString()!;
+        state = Json(store.DepositPokemon(saveId, 0, 4, boxId, 0));
+        var pokemonId = Assert.Single(state.GetProperty("storedPokemon").EnumerateArray()).GetProperty("id").GetString()!;
+        Assert.Equal(0, state.GetProperty("saves")[0].GetProperty("boxed").GetInt32());
+
+        var currentHash = Json(store.SaveDetail(saveId)).GetProperty("review").GetProperty("hash").GetString()!;
+        var beforePreview = Json(store.State());
+        var plan = Json(store.WithdrawPokemon(pokemonId, saveId, 0, 4, currentHash, previewOnly: true));
+        Assert.Equal(pokemonId, plan.GetProperty("pokemonId").GetString());
+        Assert.Equal(133, plan.GetProperty("pokemon").GetProperty("species").GetInt32());
+        Assert.Equal(beforePreview.GetProperty("storedCount").GetInt32(), Json(store.State()).GetProperty("storedCount").GetInt32());
+
+        var withdrawn = Json(store.Dispatch("withdraw_pokemon", plan));
+        Assert.Equal(0, withdrawn.GetProperty("storedCount").GetInt32());
+        Assert.Equal(1, withdrawn.GetProperty("saves")[0].GetProperty("boxed").GetInt32());
+        Assert.Equal("committed", withdrawn.GetProperty("withdrawals")[0].GetProperty("status").GetString());
+        Assert.Equal(withdrawn.GetRawText(), Json(store.Dispatch("withdraw_pokemon", plan)).GetRawText());
+
+        var restored = Assert.Single(Json(store.SaveDetail(saveId)).GetProperty("review").GetProperty("boxes")[0].GetProperty("pokemon").EnumerateArray());
+        Assert.Equal(4, restored.GetProperty("slot").GetInt32());
+        Assert.Equal(133, restored.GetProperty("species").GetInt32());
+        Assert.Equal("KEEPER", restored.GetProperty("nickname").GetString());
+
+        // The preserved record, not a regenerated one, must be written back.
+        using var connection = new SqliteConnection($"Data Source={Path.Combine(root, "collection.db")}");
+        connection.Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT snapshots.data FROM saves JOIN snapshots ON snapshots.hash=saves.hash WHERE saves.id=$id";
+        command.Parameters.AddWithValue("$id", saveId);
+        var managed = SaveUtil.GetSaveFile(((byte[])command.ExecuteScalar()!).AsMemory())!;
+        Assert.Equal(originalRecord, managed.GetBoxSlotAtIndex(0, 4).Data.ToArray());
+        Assert.True(Json(store.Audit()).GetProperty("healthy").GetBoolean());
+    }
+    [Fact] public void WithdrawalRequiresAtlasOwnershipAnUnlockedRecordAndAnEmptySlot()
+    {
+        var native = SyntheticEmerald();
+        var first = new PK3 { Species = 133, PID = 2001, TID16 = 111, OriginalTrainerName = "TEST" }; first.RefreshChecksum();
+        var second = new PK3 { Species = 25, PID = 2002, TID16 = 111, OriginalTrainerName = "TEST" }; second.RefreshChecksum();
+        native.SetBoxSlotAtIndex(first, 0, 0); native.SetBoxSlotAtIndex(second, 0, 1);
+        using var store = Open();
+        store.ImportSave("Guard test", native.Write().ToArray());
+        var state = Json(store.State());
+        var saveId = state.GetProperty("saves")[0].GetProperty("id").GetString()!;
+        var boxId = state.GetProperty("boxes")[0].GetProperty("id").GetString()!;
+        state = Json(store.DepositPokemon(saveId, 0, 0, boxId, 0));
+        var pokemonId = state.GetProperty("storedPokemon")[0].GetProperty("id").GetString()!;
+        var hash = Json(store.SaveDetail(saveId)).GetProperty("review").GetProperty("hash").GetString()!;
+
+        Assert.Throws<InvalidOperationException>(() => store.WithdrawPokemon("missing", saveId, 0, 0, hash, previewOnly: true));
+        // Slot 1 still holds the second native record.
+        Assert.Throws<InvalidOperationException>(() => store.WithdrawPokemon(pokemonId, saveId, 0, 1, hash, previewOnly: true));
+        store.SetPokemonFlags(pokemonId, false, true);
+        var locked = Assert.Throws<InvalidOperationException>(() => store.WithdrawPokemon(pokemonId, saveId, 0, 0, hash, previewOnly: true));
+        Assert.Contains("locked", locked.Message);
+    }
+    [Fact] public void StartupAbortsUnappliedWithdrawalOnceWithoutChangingSave()
+    {
+        string hash, pokemonId;
+        using (var store = Open())
+        {
+            var native = SyntheticEmerald();
+            var pokemon = new PK3 { Species = 133, PID = 3001, TID16 = 111, OriginalTrainerName = "TEST" }; pokemon.RefreshChecksum();
+            native.SetBoxSlotAtIndex(pokemon, 0, 0);
+            store.ImportSave("Interrupted withdrawal", native.Write().ToArray());
+            var state = Json(store.State());
+            var saveId = state.GetProperty("saves")[0].GetProperty("id").GetString()!;
+            var boxId = state.GetProperty("boxes")[0].GetProperty("id").GetString()!;
+            state = Json(store.DepositPokemon(saveId, 0, 0, boxId, 0));
+            pokemonId = state.GetProperty("storedPokemon")[0].GetProperty("id").GetString()!;
+            hash = Json(store.SaveDetail(saveId)).GetProperty("review").GetProperty("hash").GetString()!;
+        }
+        using (var connection = new SqliteConnection($"Data Source={Path.Combine(root, "collection.db")}"))
+        {
+            connection.Open();
+            using var command = connection.CreateCommand();
+            command.CommandText = """
+                INSERT INTO withdraw_journal(id,operation,status,save_id,source_hash,target_hash,pokemon_hash,pokemon_id,target_box,target_slot,atlas_box_id,atlas_slot,detail,prepared_at,completed_at)
+                SELECT 'interrupted-withdraw','withdraw','prepared',id,hash,'future','entity',$pokemon,0,0,'box-1',0,'{}','now',NULL FROM saves;
+                """;
+            command.Parameters.AddWithValue("$pokemon", pokemonId);
+            command.ExecuteNonQuery();
+        }
+        for (var reopen = 0; reopen < 2; reopen++)
+        {
+            using var store = Open();
+            var state = Json(store.State());
+            Assert.Equal(hash, state.GetProperty("saves")[0].GetProperty("hash").GetString());
+            Assert.Equal("aborted", state.GetProperty("withdrawals")[0].GetProperty("status").GetString());
+            Assert.Equal(1, state.GetProperty("storedCount").GetInt32());
+        }
+    }
     [Fact] public void CollectionBackupIsACompleteVerifiedStandaloneDatabase()
     {
         var native = SyntheticEmerald(); native.OT = "BACKUP";
@@ -370,6 +471,7 @@ public sealed class CollectionTests : IDisposable
                 DROP TABLE locations;
                 DROP TABLE individuals;
                 DROP TABLE transaction_journal;
+                DROP TABLE withdraw_journal;
                 DROP TABLE dex_registrations;
                 DROP TABLE save_backups;
                 ALTER TABLE saves DROP COLUMN source_filename;
