@@ -248,6 +248,29 @@ async fn confirm_save_import(
     *pending = None;
     Ok(state)
 }
+/// The frontend names only a managed save; the destination comes from the system dialog.
+#[tauri::command]
+async fn export_save(
+    backend: tauri::State<'_, Backend>,
+    save_id: String,
+    suggested_name: String,
+) -> Result<Option<Value>, String> {
+    let name: String = suggested_name
+        .chars()
+        .filter(|c| !c.is_control() && !matches!(c, '/' | '\\' | ':'))
+        .take(120)
+        .collect();
+    let Some(file) = rfd::AsyncFileDialog::new()
+        .set_title("Export a new save file")
+        .set_file_name(name)
+        .save_file()
+        .await
+    else {
+        return Ok(None);
+    };
+    let path = file.path().to_str().ok_or("That folder name is not supported.")?.to_owned();
+    call(&backend, "export_save", json!({"saveId":save_id,"path":path})).await.map(Some)
+}
 fn sprite_config_path(directory: &Path) -> PathBuf {
     directory.join("device-config").join("sprite-pack.json")
 }
@@ -369,6 +392,7 @@ fn main() {
             prepare_save_import,
             confirm_save_import,
             cancel_save_import,
+            export_save,
             configure_sprite_pack,
             sprite_pack_status,
             pokemon_sprite,
@@ -421,6 +445,7 @@ mod tests {
             "read_file",
             "write_file",
             "generate_pokemon",
+            "export_save",
         ] {
             assert!(!allowed_method(forbidden));
         }

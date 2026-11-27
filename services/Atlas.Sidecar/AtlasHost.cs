@@ -55,6 +55,7 @@ public sealed class AtlasHost : IDisposable
             "withdraw" => await WithdrawAsync(Text("operationId"), p.GetProperty("bankId").GetGuid(), Text("saveId"), Number("box"), Number("slot"), Text("expectedHash")),
             "backups" => await BackupsAsync(Text("saveId")),
             "bank_detail" => BankDetail(p.GetProperty("bankId").GetGuid()),
+            "export_save" => ExportSave(Text("saveId"), Text("path")),
             _ => throw new InvalidOperationException("This operation is unavailable."),
         };
     }
@@ -124,8 +125,11 @@ public sealed class AtlasHost : IDisposable
     {
         var description = Describe(bytes, null);
         var sha = Hash.Of(bytes);
-        return new { review = new { description.GameName, description.Generation, trainer = description.TrainerName, hash = sha }, duplicate = Saves().Any(s => s.OriginalSha256 == sha) };
+        return new { review = new { description.GameName, description.Generation, trainer = description.TrainerName, hash = sha }, duplicate = AlreadyHeld(sha) };
     }
+
+    /// <summary>An imported file, or a copy identical to what Atlas holds now (such as its own export).</summary>
+    private bool AlreadyHeld(string sha) => Saves().Any(s => s.OriginalSha256 == sha || Current(s.Id).Sha256 == sha);
 
     private SaveDescription Describe(byte[] bytes, string? filename)
     {
@@ -143,7 +147,7 @@ public sealed class AtlasHost : IDisposable
         var sha = Hash.Of(bytes);
         var saves = Saves();
         // Importing the same file twice would let one Pokémon be owned twice.
-        if (saves.Any(s => s.OriginalSha256 == sha)) throw new InvalidOperationException("This save is already in Atlas.");
+        if (AlreadyHeld(sha)) throw new InvalidOperationException("This save is already in Atlas.");
         var save = new ManagedSave(Guid.NewGuid().ToString("D"), name, filename, sha, DateTimeOffset.UtcNow);
         AtomicFile.Write(Path.Combine(root, "originals", save.Id + ".sav"), bytes);
         AtomicFile.Write(access.PathFor(save.Id), bytes);
@@ -206,6 +210,39 @@ public sealed class AtlasHost : IDisposable
         Find(saveId);
         return (await backups.ListAsync()).Where(b => b.DocumentId == saveId)
             .Select(b => new { b.BackupId, b.CreatedUtc, b.Sha256, b.ChangeDescription, b.SizeBytes }).ToList();
+    }
+
+    /// <summary>
+    /// Copies Atlas's working save to a new file. Existing files are always refused, so neither
+    /// the imported original nor any other save can be replaced.
+    /// </summary>
+    public object ExportSave(string saveId, string path)
+    {
+        RequireNoConflict();
+        var (bytes, sha) = Current(saveId);
+        if (!engine.Validate(bytes)) throw new InvalidOperationException("Atlas's copy of this save failed validation and was not exported.");
+        if (!Path.IsPathFullyQualified(path)) throw new InvalidOperationException("Choose where to save the exported file.");
+        path = Path.GetFullPath(path);
+        if (path.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("Choose a folder outside Atlas's own data.");
+        if (File.Exists(path) || Directory.Exists(path))
+            throw new InvalidOperationException("That file already exists. Atlas never replaces a file; choose a new name.");
+        var temporary = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        try
+        {
+            using (var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            {
+                stream.Write(bytes);
+                stream.Flush(flushToDisk: true);
+            }
+            if (Hash.Of(File.ReadAllBytes(temporary)) != sha) throw new InvalidOperationException("The exported copy did not verify. Nothing was saved.");
+            File.Move(temporary, path, overwrite: false);
+        }
+        finally
+        {
+            if (File.Exists(temporary)) File.Delete(temporary);
+        }
+        return new { filename = Path.GetFileName(path), sha256 = sha, bytes = bytes.Length };
     }
 
     // ---------- planning ----------

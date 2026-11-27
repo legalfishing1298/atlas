@@ -1,16 +1,16 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { loadSprite, request } from './api';
+import { exportSave, loadSprite, request } from './api';
 import { App } from './App';
 
 vi.mock('./api', () => ({
   request: vi.fn(), prepareImport: vi.fn(), confirmImport: vi.fn(), cancelImport: vi.fn(),
-  spritePackStatus: vi.fn(), chooseSpritePack: vi.fn(), loadSprite: vi.fn(),
+  spritePackStatus: vi.fn(), chooseSpritePack: vi.fn(), loadSprite: vi.fn(), exportSave: vi.fn(),
 }));
 
 const mon = { slot: 0, species: 133, form: 0, gender: 0, speciesName: 'Eevee', nickname: 'EEVEE', level: 20, shiny: false };
 const stored = { ...mon, id: 'b1', box: 0, generation: 3, sourceName: 'Hoenn' };
-const saves = [{ id: 's1', name: 'Hoenn', game: 'Emerald', generation: 3, trainer: 'TEST' }];
+const saves = [{ id: 's1', name: 'Hoenn', filename: 'emerald.sav', game: 'Emerald', generation: 3, trainer: 'TEST' }];
 let state: object;
 const contents = { saveId: 's1', hash: 'abc', readOnlyReason: null, boxes: [{ index: 0, name: 'Box 1', slotCount: 30, pokemon: [mon] }] };
 const plan = { operationId: 'op', saveId: 's1', box: 0, slot: 0, expectedHash: 'abc', speciesName: 'Eevee', nickname: '', level: 20 };
@@ -95,4 +95,19 @@ it('shows real stored facts and carries the selection into a transfer', async ()
   expect(screen.getByRole('heading', { name: 'Journey' })).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Move to a save…' }));
   expect(await screen.findByText('Choose an empty slot for Eevee.')).toBeInTheDocument();
+});
+
+it('exports under a new name and reports only a confirmed file', async () => {
+  vi.mocked(exportSave).mockResolvedValueOnce(null).mockRejectedValueOnce(new Error('That file already exists.')).mockResolvedValueOnce({ filename: 'out.sav' });
+  await openTransfer();
+  const button = screen.getByRole('button', { name: 'Export save…' });
+  fireEvent.click(button);
+  await waitFor(() => expect(button).toBeEnabled());
+  expect(screen.queryByText(/Exported/)).not.toBeInTheDocument();
+  fireEvent.click(button);
+  expect(await screen.findByRole('alert')).toHaveTextContent('already exists');
+  await waitFor(() => expect(button).toBeEnabled());
+  fireEvent.click(button);
+  expect(await screen.findByText(/Exported “out.sav”/)).toBeInTheDocument();
+  expect(exportSave).toHaveBeenCalledWith('s1', 'Hoenn (Atlas).sav');
 });

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { request, type Backup, type DepositPlan, type SaveContents, type State, type WithdrawPlan } from '../api';
+import { exportSave, request, type Backup, type DepositPlan, type SaveContents, type State, type WithdrawPlan } from '../api';
 import { Dialog, Pager, Sprite } from '../components';
 
 type Review = { kind: 'deposit'; plan: DepositPlan } | { kind: 'withdraw'; plan: WithdrawPlan };
@@ -101,6 +101,13 @@ export function Transfer({ state, setState, initialSave, initialBank }: {
           <span>{fromBank ? `Choose an empty slot for ${chosenBank?.speciesName}.` : 'Select or drag a Pokémon.'}</span>
           <button className="primary" disabled={busy || fromSave === undefined} onClick={() => planDeposit(fromSave!)}>Move to Bank…</button>
         </footer>
+        <div className="toolbar"><button className="quiet" disabled={busy || !contents} onClick={() => run(async () => {
+          const save = state.saves.find(s => s.id === saveId)!;
+          setNotice('');
+          const extension = /\.[^.]+$/.exec(save.filename)?.[0] ?? '.sav';
+          const done = await exportSave(saveId, `${save.name} (Atlas)${extension}`);
+          if (done) setNotice(`Exported “${done.filename}”. Back up your game’s current save before replacing it.`);
+        })}>Export save…</button></div>
         {backups.length > 0 && <details><summary>{backups.length} backup{backups.length === 1 ? '' : 's'}</summary>
           <ul>{backups.map(b => <li key={b.backupId}>{new Date(b.createdUtc).toLocaleString()} · {b.changeDescription}</li>)}</ul>
         </details>}

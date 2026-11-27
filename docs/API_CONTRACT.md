@@ -12,6 +12,7 @@ One JSON line `{version:1, method, payload}` → `{version:1, ok, result | error
 | `preview_withdraw` | `{bankId, saveId, box, slot, expectedHash}` → changes, warnings, backwards, legality |
 | `withdraw` | preview fields → state |
 | `backups` | `{saveId}` → list |
+| `export_save` | Native command only: the system dialog picks a path; existing files and Atlas's data folder are refused; the new file is hash-verified |
 | `bank_detail` | `{bankId}` → read-only facts, IVs/EVs, moves, `atlasId`, observed `journey` |
 
 Sprites come from the native `configure_sprite_pack` / `sprite_pack_status` / `pokemon_sprite` commands, reading only the user-chosen folder.

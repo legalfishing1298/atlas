@@ -33,15 +33,21 @@ On macOS a sprite folder inside Documents set without the folder dialog was not 
 
 Limits: matching depends on PKForge's soul (PID, EC, trainer, ID) plus IVs and family. Not tested with Gen 1–2, Gen 6+, ROM hacks or real gameplay changes; Gen 1–2 records changed in play would be treated as new. Copies already owned before identities existed cannot be detected retroactively. There is no manual way to resolve a refusal yet (for example after a save is replaced outside Atlas).
 
+## Save export (done)
+
+"Export save…" on Transfers writes the managed copy to a new, hash-verified file; existing files are always refused; an identical exported copy cannot be re-imported. Tests cover this with a generated save and an independent PKHeX parse. Button checked at 1280×800; the native save dialog itself is not exercised.
+
+Open issues: an exported file is outside Atlas's ownership tracking. There is no way to bring a save back after playing it (a later version imports as a separate save, and identity then refuses deposits of Pokémon recorded in the old one). This "update save from file" step is needed before real play round trips. No exported save has been loaded in an emulator.
+
 ## Known gaps
 
 - Interface gaps: no full Pokémon profile (double-click), multi-select, folders, filters/sorting, LivingDex, game detail pages, or Play. Sprites require a user-chosen folder.
 - Backward conversion can rewrite met location/origin where the older format cannot hold them. PKForge reports it as a warning; decide whether Atlas allows it.
 - PKForge.Engine references Auto Legality Mod. The host exposes none of it, but it ships in the binary.
-- Pinned/noted backups, restore, save export, ROM hacks, LivingDex, item bank, trade evolutions are not wired up.
+- Pinned/noted backups, restore, ROM hacks, LivingDex, item bank, trade evolutions are not wired up.
 - SteamOS packaging not re-tested.
 - Licensing: PKForge is GPL-3.0-or-later. Atlas needs a matching license and source offer before any distribution.
 
 ## Next
 
-Foundation hardening per `ROADMAP.md`: save export, backup restore without duplication, backward-transfer decision.
+User check: load an exported save in an emulator. Then "update save from file", backup restore without duplication, backward-transfer decision.

@@ -256,6 +256,35 @@ public sealed class HostTests : IDisposable
         Assert.Equal(1, Identities());
     }
 
+    [Fact] public async Task ExportWritesAVerifiedNewFileAndNeverReplacesOne()
+    {
+        var outside = Directory.CreateTempSubdirectory("atlas-export-");
+        try
+        {
+            using var host = Open();
+            var original = Fixture(GameVersion.E, true);
+            var saveId = Import(host, "emerald", original);
+            await Deposit(host, saveId);
+            var target = Path.Combine(outside.FullName, "export.sav");
+
+            host.ExportSave(saveId, target);
+            var exported = File.ReadAllBytes(target);
+            Assert.Equal(File.ReadAllBytes(Path.Combine(root, "saves", saveId + ".sav")), exported);
+            // An independent parser reads the file: the deposited Pokémon is gone from it.
+            var parsed = SaveUtil.GetSaveFile(exported.ToArray().AsMemory());
+            Assert.Equal((ushort)0, Assert.IsType<SAV3E>(parsed).GetBoxSlotAtIndex(0, 0).Species);
+
+            File.WriteAllBytes(target, original);
+            Assert.Contains("already exists", Assert.Throws<InvalidOperationException>(() => host.ExportSave(saveId, target)).Message);
+            Assert.Equal(original, File.ReadAllBytes(target));
+            Assert.Throws<InvalidOperationException>(() => host.ExportSave(saveId, Path.Combine(root, "saves", "x.sav")));
+            Assert.Throws<InvalidOperationException>(() => host.ExportSave(saveId, "relative.sav"));
+            Assert.Throws<InvalidOperationException>(() => host.ImportSave("back again", exported, "export.sav"));
+            Assert.Single(Directory.GetFiles(outside.FullName));
+        }
+        finally { outside.Delete(true); }
+    }
+
     /// <summary>Writes a generated save for out-of-process checks, only when asked by environment.</summary>
     [Fact] public void ExportsGeneratedFixtureOnRequest()
     {

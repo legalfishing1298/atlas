@@ -1,6 +1,6 @@
 # Transfer safety gate
 
-Transfers write only Atlas's managed copies, through PKForge's safe writer, after a preview tied to the save hash, with a journal and startup recovery (`API_CONTRACT.md`, `DATA_SCHEMA.md`). External or original save writes remain disabled until a transaction design, interruption tests and in-game validation exist.
+Transfers write only Atlas's managed copies, through PKForge's safe writer, after a preview tied to the save hash, with a journal and startup recovery (`API_CONTRACT.md`, `DATA_SCHEMA.md`). Export writes the working copy to a new file only and never replaces any file. In-place writes to external or original saves remain disabled until a transaction design, interruption tests and in-game validation exist.
 
 ## Product transfer and preservation rules (targets, not implemented unless stated above)
 
