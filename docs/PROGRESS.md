@@ -21,9 +21,11 @@ Working: import a save into a managed copy; read boxes; deposit to the PKForge B
 
 `apps/desktop/src`: sidebar-free home (original SVG landscape, compass, up to three real saves, Collection/Transfer/Activity), Games, Collection with inspector and search, Transfers with drag-to-review, Activity from the journal, Settings (appearance, sprite folder, about). Gamepad module restored from the archive. Fixed a sprite-folder bug (saved and loaded in different formats); removed unused 3D model and export commands.
 
-Verified: `npm run verify`; native app at 1280×800 on generated data — home (dark, light), collection, inspector, transfers, settings, sprites from a local folder. Not checked: dialogs in the new layout, drag-and-drop in the native window, controller, Games and Activity screens, other sizes, Steam Deck.
+Verified: `npm run verify`. Native app at 1280×800 on generated data: home (dark, light), games, collection and inspector, transfers, activity, settings, sprites from a local folder, drag Bank→save (stages, then confirmed and journaled) and save→Bank (stages, cancelled). Layout only, in a browser with stand-in data: 800×600 (fixed Transfers and inspector stacking) and 1920×1080.
 
-On macOS a sprite folder inside Documents set outside the folder dialog was not readable; choosing it through the dialog is untested.
+Not checked: Add Save file dialog and import review in the new layout, choosing a sprite folder through the dialog, controller input, 1440×900, Windows/Linux/Steam Deck, search, gameplay of written saves.
+
+On macOS a sprite folder inside Documents set without the folder dialog was not readable.
 
 ## Known gaps
 
@@ -37,4 +39,4 @@ On macOS a sprite folder inside Documents set outside the folder dialog was not 
 
 ## Next
 
-Check the unverified screens and interactions, then foundation hardening (permanent identity, save export, backup restore, backward-transfer rule) per `ROADMAP.md`.
+Foundation hardening per `ROADMAP.md`: permanent identity, save export, backup restore without duplication, backward-transfer decision.

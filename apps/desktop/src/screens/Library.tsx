@@ -7,7 +7,7 @@ export function Games({ state, openSave, addSave, busy }: { state: State; openSa
     {state.saves.length === 0 && <p className="empty muted">No saves yet. Atlas keeps its own copy and never changes your original file.</p>}
     <div className="cards">{state.saves.map(s =>
       <button key={s.id} className="game-card" data-game={s.game ?? ''} onClick={() => openSave(s.id)}>
-        <strong>{s.game}</strong><small>{s.name} · {s.trainer}</small>
+        <strong>{s.game}</strong><small>{[s.name, s.trainer?.trim()].filter(Boolean).join(' · ')}</small>
       </button>)}</div>
     {state.saves.length > 0 && <p className="muted center">Choose a game to open its boxes. Playing inside Atlas isn’t available yet.</p>}
   </>;
