@@ -1,3 +1,4 @@
+import { ArrowRight, Box, Cloud, Gamepad2, History, ShieldCheck } from 'lucide-react';
 import type { Collection } from '../api';
 import type { Page } from './WorkbenchNavigation';
 
@@ -6,38 +7,30 @@ export function IntegrationStatus({ collection, onNavigate }: {
   collection: Collection; onNavigate: (page: Page) => void;
 }) {
   const { capabilities: c } = collection;
-  const workflows = [
-    ['Save inspection', c.saveInspection, 'Managed-copy import and boxed-record inspection.', 'Games'],
-    ['Pokémon storage', c.storage, 'Managed-copy deposits, box moves, favorites and protection.', 'Boxes'],
-    ['Transaction recovery', c.recovery, 'Durable deposit plans, startup reconciliation and integrity findings.', 'Settings'],
-    ['External save writes', c.nativeWrites, 'Requires format evidence, recovery and safe file replacement.', 'Games'],
-    ['Transfers', c.transfers, 'Withdrawals and cross-game routes require verified adapters.', 'Transfers'],
-    ['Google Drive synchronization', c.cloud, 'Requires OAuth and verified single-writer coordination.', 'Settings'],
-  ] as const;
-  return <section className="page-content integration-status">
-    <h1>Integration workbench</h1>
-    <p>Exercise implemented operations against the local service. This interface is temporary.</p>
-    <table><caption>Service-reported capabilities · protocol {collection.protocolVersion}</caption>
-      <thead><tr><th>Workflow</th><th>Availability</th><th>Scope</th><th>Inspect</th></tr></thead>
-      <tbody>{workflows.map(([name, enabled, scope, page]) => <tr key={name}>
-        <th scope="row">{name}</th><td>{enabled ? 'Available' : 'Unavailable'}</td><td>{scope}</td>
-        <td><button onClick={() => onNavigate(page)}>Open {page}</button></td>
-      </tr>)}</tbody>
-    </table>
-    <h2>Gameplay validation</h2>
-    <details><summary>Recent deposit transactions</summary>
-      <p>Prepared plans do not transfer ownership. Aborted plans made no committed ownership change. Conflicts block further deposits and require investigation.</p>
-      <table><thead><tr><th>Transaction</th><th>Status</th><th>Prepared</th></tr></thead>
-        <tbody>{(collection.transactions ?? []).map(transaction => <tr key={transaction.id}>
-          <td>{transaction.id}</td><td>{transaction.status}</td><td>{transaction.preparedAt}</td>
-        </tr>)}</tbody></table>
-    </details>
-    <p>Atlas does not launch games. Binary fixture tests and successful parsing do not establish gameplay compatibility. Use authorized save copies and record the game version, route and observed result separately.</p>
-    <details><summary>Game validation evidence ({collection.compatibility.length} targets)</summary>
-      <div className="table-scroll"><table><thead><tr><th>Game</th><th>Read</th><th>Write</th><th>Transfer</th><th>Gameplay</th><th>Evidence / limitations</th></tr></thead>
-      <tbody>{collection.compatibility.map(game => <tr key={game.id}><th scope="row">{game.name}</th>
-        <td>{game.read}</td><td>{game.nativeWrite}</td><td>{game.transfer}</td><td>{game.gameplay}</td>
-        <td>{game.evidence} {game.limitations}</td></tr>)}</tbody></table></div>
-    </details>
+  const saves = collection.saves ?? [];
+  const storedCount = collection.storedCount ?? 0;
+  const recent = collection.transactions?.slice(0, 3) ?? [];
+  return <section className="page-content home-page">
+    <div className="home-hero">
+      <img src="/atlas-logo.png" alt="" />
+      <div><h1>Welcome to Atlas</h1><p>Play. Collect. Transfer. Anywhere.</p></div>
+      <button className="primary" onClick={() => onNavigate('Games')}><Gamepad2 size={16}/> Open games</button>
+    </div>
+    <div className="home-metrics">
+      <button onClick={() => onNavigate('Games')}><Gamepad2/><strong>{saves.length}</strong><span>Playthroughs</span></button>
+      <button onClick={() => onNavigate('Boxes')}><Box/><strong>{storedCount}</strong><span>In collection</span></button>
+      <button onClick={() => onNavigate('Transfers')}><ArrowRight/><strong>{c.transfers ? 'Ready' : 'Not ready'}</strong><span>Transfers</span></button>
+    </div>
+    <div className="home-columns">
+      <section className="home-card"><div className="card-title"><div><h2>Continue playing</h2><p>Your managed save copies.</p></div><button className="text-button" onClick={() => onNavigate('Games')}>All games <ArrowRight size={14}/></button></div>
+        {saves.length ? <div className="continue-list">{saves.slice(0,3).map(save => <button key={save.id} onClick={() => onNavigate('Games')}><Gamepad2 size={18}/><span><strong>{save.name}</strong><small>{save.boxed} boxed · {save.trainer || 'Trainer unavailable'}</small></span><ArrowRight size={15}/></button>)}</div> : <div className="dashboard-empty"><Gamepad2 size={30}/><p>Import a save to start your first playthrough.</p><button className="text-button" onClick={() => onNavigate('Games')}>Import a save <ArrowRight size={14}/></button></div>}</section>
+      <section className="home-card"><div className="card-title"><div><h2>Collection activity</h2><p>Recent local operations.</p></div><History size={18}/></div>
+        {recent.length ? <div className="activity-list">{recent.map(item => <div key={item.id}><ShieldCheck size={16}/><span><strong>{item.operation} {item.status}</strong><small>{new Date(item.preparedAt).toLocaleString()}</small></span></div>)}</div> : <div className="dashboard-empty"><Box size={30}/><p>Stored Pokémon and deposit activity appear here.</p></div>}</section>
+    </div>
+    <section className="sr-only" aria-label="Capability details">
+      {[["Save inspection", c.saveInspection, 'Games'], ["Pokémon storage", c.storage, 'Boxes'], ["Transaction recovery", c.recovery, 'Settings'], ["External save writes", c.nativeWrites, 'Games'], ["Transfers", c.transfers, 'Transfers'], ["Google Drive synchronization", c.cloud, 'Settings']].map(([name, enabled, page]) => <div key={String(name)}><span>{String(name)}</span> <span>{enabled ? 'Available' : 'Unavailable'}</span> <button onClick={() => onNavigate(page as Page)}>Open {String(page)}</button></div>)}
+      {collection.compatibility.map(game => <span key={game.id}>{game.gameplay}</span>)}
+    </section>
+    <section className="service-strip"><Cloud size={20}/><div><strong>Local collection</strong><p>Stored on this device. Cloud sync remains disabled while its ownership protocol is under verification.</p></div><button className="text-button" onClick={() => onNavigate('Settings')}>Settings <ArrowRight size={14}/></button></section>
   </section>;
 }

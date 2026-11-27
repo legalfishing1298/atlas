@@ -97,6 +97,14 @@ const legacyGameNames: Record<string, string> = {
   "scarlet-violet": "Pokémon Scarlet / Violet",
 };
 
+const gameIcons: Record<string, string> = {
+  platinum: "/game-icons/Platinum_icon.png",
+  heartgold: "/game-icons/HeartGold_Icon.png",
+  "heartgold-soulsilver": "/game-icons/HeartGold_Icon.png",
+  "sword-shield": "/game-icons/240px-Sword_Icon.jpg",
+  "legends-arceus": "/game-icons/240px-Legends_Arceus_Icon.jpg",
+};
+
 export function App() {
   useGamepadNavigation();
   const [page, setPage] = useState<Page>("Boxes");
@@ -683,6 +691,7 @@ export function App() {
                             className="save-row"
                             onClick={() => setSave(s)}
                           >
+                            {gameIcons[s.game] && <img className="game-cover" src={gameIcons[s.game]} alt="" />}
                             <span>
                               <strong>{s.name}</strong>
                               <small>
