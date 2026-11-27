@@ -1,11 +1,11 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { exportSave, loadSprite, request } from './api';
+import { confirmUpdate, exportSave, loadSprite, prepareUpdate, request } from './api';
 import { App } from './App';
 
 vi.mock('./api', () => ({
   request: vi.fn(), prepareImport: vi.fn(), confirmImport: vi.fn(), cancelImport: vi.fn(),
-  spritePackStatus: vi.fn(), chooseSpritePack: vi.fn(), loadSprite: vi.fn(), exportSave: vi.fn(),
+  spritePackStatus: vi.fn(), chooseSpritePack: vi.fn(), loadSprite: vi.fn(), exportSave: vi.fn(), prepareUpdate: vi.fn(), confirmUpdate: vi.fn(),
 }));
 
 const mon = { slot: 0, species: 133, form: 0, gender: 0, speciesName: 'Eevee', nickname: 'EEVEE', level: 20, shiny: false };
@@ -110,4 +110,19 @@ it('exports under a new name and reports only a confirmed file', async () => {
   fireEvent.click(button);
   expect(await screen.findByText(/Exported “out.sav”/)).toBeInTheDocument();
   expect(exportSave).toHaveBeenCalledWith('s1', 'Hoenn (Atlas).sav');
+});
+
+it('replaces a save only after the review is confirmed', async () => {
+  vi.mocked(prepareUpdate).mockResolvedValue({ token: 't1', filename: 'played.sav', missing: ['Eevee'], boxedBefore: 2, boxedAfter: 1 });
+  vi.mocked(confirmUpdate).mockRejectedValueOnce(new Error('Response interrupted')).mockResolvedValueOnce(state as never);
+  await openTransfer();
+  fireEvent.click(screen.getByRole('button', { name: 'Update from file…' }));
+  expect(await screen.findByText(/Not found in this file/)).toBeInTheDocument();
+  expect(confirmUpdate).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Replace' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Response interrupted');
+  expect(screen.queryByText('Save updated.')).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Replace' }));
+  expect(await screen.findByText('Save updated.')).toBeInTheDocument();
+  expect(confirmUpdate).toHaveBeenNthCalledWith(2, 't1');
 });

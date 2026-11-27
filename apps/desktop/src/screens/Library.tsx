@@ -17,7 +17,7 @@ export function ActivityLog({ state }: { state: State }) {
   const label = { committed: '', prepared: ' · unfinished', aborted: ' · not completed', conflict: ' · needs attention' };
   if (state.operations.length === 0) return <p className="empty muted">Transfers you make will appear here.</p>;
   return <ul className="list">{state.operations.map(o => <li key={o.id}>
-    <span>{o.speciesName} {o.kind === 'deposit' ? 'moved to the Bank from' : 'moved into'} {o.saveName ?? 'a save'}{label[o.status]}</span>
+    <span>{o.kind === 'update' ? `${o.saveName ?? 'A save'} updated from a file` : `${o.speciesName} ${o.kind === 'deposit' ? 'moved to the Bank from' : 'moved into'} ${o.saveName ?? 'a save'}`}{label[o.status]}</span>
     <time dateTime={o.at}>{new Date(o.at).toLocaleString()}</time>
   </li>)}</ul>;
 }

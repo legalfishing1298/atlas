@@ -285,6 +285,110 @@ public sealed class HostTests : IDisposable
         finally { outside.Delete(true); }
     }
 
+    private byte[] CopyOf(string saveId) => File.ReadAllBytes(Path.Combine(root, "saves", saveId + ".sav"));
+    private static SAV3E Parse(byte[] bytes) => Assert.IsType<SAV3E>(SaveUtil.GetSaveFile(bytes.ToArray().AsMemory()));
+    /// <summary>Stands in for gameplay: edits an exported file outside Atlas.</summary>
+    private static byte[] Played(byte[] bytes, Action<SAV3E> change) { var save = Parse(bytes); change(save); return save.Write().ToArray(); }
+
+    [Fact] public async Task UpdatingFromAPlayedFileKeepsIdentityAndBacksUpTheOldCopy()
+    {
+        using var host = Open();
+        var saveId = Import(host, "emerald", Fixture(GameVersion.E, true));
+        await Deposit(host, saveId);
+        var id = AtlasId(host);
+        await Withdraw(host, saveId, 0);
+
+        var played = Played(CopyOf(saveId), save =>
+        {
+            var pk = save.GetBoxSlotAtIndex(0, 0); pk.CurrentLevel = 45; pk.RefreshChecksum();
+            save.SetBoxSlotAtIndex(pk, 0, 5, EntityImportSettings.None);
+            save.SetBoxSlotAtIndex(save.BlankPKM, 0, 0, EntityImportSettings.None);
+        });
+        var preview = J(host.PreviewUpdate(saveId, played));
+        Assert.Empty(preview.GetProperty("missing").EnumerateArray());
+        var hash = preview.GetProperty("expectedHash").GetString()!;
+        await Assert.ThrowsAsync<InvalidOperationException>(() => host.UpdateSaveAsync(saveId, played, new string('0', 64)));
+        var backupsBefore = J(await host.BackupsAsync(saveId)).GetArrayLength();
+        await host.UpdateSaveAsync(saveId, played, hash);
+        await host.UpdateSaveAsync(saveId, played, hash);
+        Assert.Equal(played, CopyOf(saveId));
+        Assert.Equal(backupsBefore + 1, J(await host.BackupsAsync(saveId)).GetArrayLength());
+
+        await host.DepositAsync(NewId(), saveId, 0, 5, HashOf(host, saveId));
+        Assert.Equal(id, AtlasId(host));
+        Assert.Equal(1, Identities());
+    }
+
+    [Fact] public async Task AnOlderFileCannotBringBackABankedPokemon()
+    {
+        using var host = Open();
+        var original = Fixture(GameVersion.E, true);
+        var saveId = Import(host, "emerald", original);
+        await Deposit(host, saveId);
+        var held = CopyOf(saveId);
+        // Same trainer and game; the banked record sits in a box, or in the party.
+        var older = Variant(original);
+        Assert.Contains("Atlas Bank", Assert.Throws<InvalidOperationException>(() => host.PreviewUpdate(saveId, older)).Message);
+        var inParty = Played(original, save =>
+        {
+            var pk = save.GetBoxSlotAtIndex(0, 0);
+            save.SetBoxSlotAtIndex(save.BlankPKM, 0, 0, EntityImportSettings.None);
+            save.SetPartySlotAtIndex(pk, 0, EntityImportSettings.None);
+        });
+        Assert.Contains("Atlas Bank", Assert.Throws<InvalidOperationException>(() => host.PreviewUpdate(saveId, inParty)).Message);
+        Assert.Equal(held, CopyOf(saveId));
+    }
+
+    [Fact] public async Task TradesAreAcceptedOnlyAfterTheSourceNoLongerHoldsThePokemon()
+    {
+        using var host = Open();
+        var source = Import(host, "source", Fixture(GameVersion.E, true));
+        var otherBytes = Variant(Fixture(GameVersion.E, false));
+        var other = Import(host, "other", otherBytes);
+        await Deposit(host, source);
+        await Withdraw(host, source, 0);
+        var record = Parse(CopyOf(source)).GetBoxSlotAtIndex(0, 0);
+        var received = Played(otherBytes, save => save.SetBoxSlotAtIndex(record, 0, 0, EntityImportSettings.None));
+
+        Assert.Contains("also in", Assert.Throws<InvalidOperationException>(() => host.PreviewUpdate(other, received)).Message);
+
+        var sent = Played(CopyOf(source), save => save.SetBoxSlotAtIndex(save.BlankPKM, 0, 0, EntityImportSettings.None));
+        var preview = J(host.PreviewUpdate(source, sent));
+        Assert.Equal("Eevee", preview.GetProperty("missing")[0].GetString());
+        await host.UpdateSaveAsync(source, sent, preview.GetProperty("expectedHash").GetString()!);
+        await host.UpdateSaveAsync(other, received, HashOf(host, other));
+        await host.DepositAsync(NewId(), other, 0, 0, HashOf(host, other));
+        Assert.Equal(1, Identities());
+    }
+
+    [Theory, InlineData(true), InlineData(false)]
+    public async Task AnInterruptedUpdateSettlesFromTheSaveOnDisk(bool written)
+    {
+        string saveId;
+        byte[] before, played;
+        using (var host = Open())
+        {
+            saveId = Import(host, "emerald", Fixture(GameVersion.E, true));
+            before = CopyOf(saveId);
+            played = Played(before, save => save.SetBoxSlotAtIndex(save.BlankPKM, 0, 0, EntityImportSettings.None));
+            await host.UpdateSaveAsync(saveId, played, HashOf(host, saveId));
+        }
+        var journal = Directory.GetFiles(Path.Combine(root, "journal")).Single();
+        File.WriteAllText(journal, File.ReadAllText(journal).Replace("\"committed\"", "\"prepared\""));
+        if (!written) File.WriteAllBytes(Path.Combine(root, "saves", saveId + ".sav"), before);
+        using var reopened = Open();
+        var operation = J(reopened.State()).GetProperty("operations")[0];
+        Assert.Equal(written ? "committed" : "aborted", operation.GetProperty("status").GetString());
+        Assert.False(J(reopened.State()).GetProperty("needsAttention").GetBoolean());
+    }
+
+    [Fact] public void AnotherGameCannotReplaceASave()
+    {
+        using var host = Open();
+        var saveId = Import(host, "emerald", Fixture(GameVersion.E, true));
+        Assert.Contains("different game", Assert.Throws<InvalidOperationException>(() => host.PreviewUpdate(saveId, Fixture(GameVersion.Pt, false))).Message);
+    }
+
     /// <summary>Writes a generated save for out-of-process checks, only when asked by environment.</summary>
     [Fact] public void ExportsGeneratedFixtureOnRequest()
     {

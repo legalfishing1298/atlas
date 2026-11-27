@@ -14,7 +14,7 @@ export function Home({ state, go, openSave, addSave, busy }: {
   const shortcuts = [
     { to: 'collection' as const, icon: Box, label: 'My Collection', note: `${stored} Pokémon stored` },
     { to: 'transfer' as const, icon: ArrowLeftRight, label: 'Transfer', note: 'Move Pokémon between saves' },
-    { to: 'activity' as const, icon: Activity, label: 'Activity', note: last ? `${last.speciesName} ${last.kind === 'deposit' ? 'moved to the Bank' : 'moved into a save'}${last.status === 'committed' ? '' : ' (not completed)'}` : 'Nothing yet' },
+    { to: 'activity' as const, icon: Activity, label: 'Activity', note: last ? `${last.kind === 'update' ? 'A save was updated' : `${last.speciesName} ${last.kind === 'deposit' ? 'moved to the Bank' : 'moved into a save'}`}${last.status === 'committed' ? '' : ' (not completed)'}` : 'Nothing yet' },
   ];
   return <div className="home">
     <nav className="home-tools" aria-label="Status and settings">

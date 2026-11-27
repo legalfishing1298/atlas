@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { exportSave, request, type Backup, type DepositPlan, type SaveContents, type State, type WithdrawPlan } from '../api';
+import { cancelImport, confirmUpdate, exportSave, prepareUpdate, request, type UpdatePreview, type Backup, type DepositPlan, type SaveContents, type State, type WithdrawPlan } from '../api';
 import { Dialog, Pager, Sprite } from '../components';
 
 type Review = { kind: 'deposit'; plan: DepositPlan } | { kind: 'withdraw'; plan: WithdrawPlan };
@@ -16,6 +16,7 @@ export function Transfer({ state, setState, initialSave, initialBank }: {
   const [fromSave, setFromSave] = useState<number>();
   const [fromBank, setFromBank] = useState(initialBank);
   const [review, setReview] = useState<Review>();
+  const [update, setUpdate] = useState<UpdatePreview>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -71,7 +72,7 @@ export function Transfer({ state, setState, initialSave, initialBank }: {
   if (state.saves.length === 0) return <p className="empty muted">Add a save in Games before moving Pokémon.</p>;
 
   return <>
-    {error && !review && <p role="alert" className="error">{error}</p>}
+    {error && !review && !update && <p role="alert" className="error">{error}</p>}
     {notice && <p role="status" className="muted center">{notice}</p>}
     {contents?.readOnlyReason && <p className="error">{contents.readOnlyReason}</p>}
     <div className="columns">
@@ -107,7 +108,11 @@ export function Transfer({ state, setState, initialSave, initialBank }: {
           const extension = /\.[^.]+$/.exec(save.filename)?.[0] ?? '.sav';
           const done = await exportSave(saveId, `${save.name} (Atlas)${extension}`);
           if (done) setNotice(`Exported “${done.filename}”. Back up your game’s current save before replacing it.`);
-        })}>Export save…</button></div>
+        })}>Export save…</button>
+          <button className="quiet" disabled={busy || !contents} onClick={() => run(async () => {
+            setNotice('');
+            setUpdate(await prepareUpdate(saveId) ?? undefined);
+          })}>Update from file…</button></div>
         {backups.length > 0 && <details><summary>{backups.length} backup{backups.length === 1 ? '' : 's'}</summary>
           <ul>{backups.map(b => <li key={b.backupId}>{new Date(b.createdUtc).toLocaleString()} · {b.changeDescription}</li>)}</ul>
         </details>}
@@ -133,6 +138,19 @@ export function Transfer({ state, setState, initialSave, initialBank }: {
         <footer><span>{chosenBank ? `${chosenBank.speciesName} · from ${chosenBank.sourceName}` : `${state.bank.entries.length} stored`}</span></footer>
       </section>
     </div>
+
+    {update && <Dialog title="Update save" busy={busy} confirm="Replace" onClose={() => { void cancelImport(update.token); setUpdate(undefined); setError(''); }}
+      onConfirm={() => run(async () => {
+        setState(await confirmUpdate(update.token));
+        setUpdate(undefined); setFromBank(undefined);
+        setNotice('Save updated.');
+        await load(saveId);
+      })}>
+      <p>Replace Atlas’s copy with “{update.filename}”. Boxed Pokémon: {update.boxedBefore} now, {update.boxedAfter} in the new file.</p>
+      {update.missing.length > 0 && <p><strong>Not found in this file:</strong> {update.missing.join(', ')}. Atlas moved {update.missing.length === 1 ? 'it' : 'them'} into this save earlier. If you didn’t release or trade {update.missing.length === 1 ? 'it' : 'them'}, this may be the wrong file.</p>}
+      <p className="muted">The current copy is backed up first. The file you chose is not changed.</p>
+      {error && <p role="alert" className="error">{error}</p>}
+    </Dialog>}
 
     {review && <Dialog title={review.kind === 'deposit' ? 'Move to Bank' : 'Move into save'} onClose={closeReview} busy={busy}
       confirm={error ? 'Retry' : 'Confirm'} onConfirm={apply}>

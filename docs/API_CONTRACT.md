@@ -12,6 +12,7 @@ One JSON line `{version:1, method, payload}` → `{version:1, ok, result | error
 | `preview_withdraw` | `{bankId, saveId, box, slot, expectedHash}` → changes, warnings, backwards, legality |
 | `withdraw` | preview fields → state |
 | `backups` | `{saveId}` → list |
+| `preview_update` / `update_save` | Native commands only: replace a managed copy with a chosen played file after review (`prepare_save_update`, `confirm_save_update`) |
 | `export_save` | Native command only: the system dialog picks a path; existing files and Atlas's data folder are refused; the new file is hash-verified |
 | `bank_detail` | `{bankId}` → read-only facts, IVs/EVs, moves, `atlasId`, observed `journey` |
 

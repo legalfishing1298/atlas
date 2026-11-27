@@ -37,7 +37,11 @@ Limits: matching depends on PKForge's soul (PID, EC, trainer, ID) plus IVs and f
 
 "Export save…" on Transfers writes the managed copy to a new, hash-verified file; existing files are always refused; an identical exported copy cannot be re-imported. Tests cover this with a generated save and an independent PKHeX parse. Button checked at 1280×800; the native save dialog itself is not exercised.
 
-Open issues: an exported file is outside Atlas's ownership tracking. There is no way to bring a save back after playing it (a later version imports as a separate save, and identity then refuses deposits of Pokémon recorded in the old one). This "update save from file" step is needed before real play round trips. No exported save has been loaded in an emulator.
+## Update from file (done)
+
+"Update from file…" replaces the managed copy with a played one after the checks in `TRANSFER_RULES.md`, with a PKForge backup, journal recovery and a review dialog. Verified with generated saves (19 host tests, 9 interface tests). The native file dialog and review have not been exercised on screen, and no real play cycle has been tested.
+
+Limits: daycare and other special storage are not scanned for second copies; Gen 1–2 records changed in play are not recognised; the file's trainer ID check cannot tell two playthroughs with identical name and ID apart; there is no override for a wrong refusal and no restore from backup.
 
 ## Known gaps
 
@@ -50,4 +54,4 @@ Open issues: an exported file is outside Atlas's ownership tracking. There is no
 
 ## Next
 
-User check: load an exported save in an emulator. Then "update save from file", backup restore without duplication, backward-transfer decision.
+User check: load an exported save in an emulator. Then backup restore without duplication, backward-transfer decision.

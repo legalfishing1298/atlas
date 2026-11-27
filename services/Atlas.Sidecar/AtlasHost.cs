@@ -56,6 +56,8 @@ public sealed class AtlasHost : IDisposable
             "backups" => await BackupsAsync(Text("saveId")),
             "bank_detail" => BankDetail(p.GetProperty("bankId").GetGuid()),
             "export_save" => ExportSave(Text("saveId"), Text("path")),
+            "preview_update" => PreviewUpdate(Text("saveId"), p.GetProperty("bytes").GetBytesFromBase64()),
+            "update_save" => await UpdateSaveAsync(Text("saveId"), p.GetProperty("bytes").GetBytesFromBase64(), Text("expectedHash")),
             _ => throw new InvalidOperationException("This operation is unavailable."),
         };
     }
@@ -243,6 +245,104 @@ public sealed class AtlasHost : IDisposable
             if (File.Exists(temporary)) File.Delete(temporary);
         }
         return new { filename = Path.GetFileName(path), sha256 = sha, bytes = bytes.Length };
+    }
+
+    // ---------- updating from a played file ----------
+
+    /// <summary>
+    /// Every record the file holds in boxes or party. Party records are read only to detect a
+    /// second copy; they are never returned, shown or moved.
+    /// </summary>
+    private List<(int Box, int Species, Fingerprint Print)> Records(byte[] bytes, string filename)
+    {
+        using var session = engine.OpenSession(bytes, filename);
+        return session.Snapshot.Slots.Where(s => s.Species is > 0).Select(s =>
+        {
+            var record = session.ExportSlot(s.Box, s.Slot);
+            return (s.Box, s.Species!.Value, Fingerprint.Of(record.Data, record.Format));
+        }).ToList();
+    }
+
+    private sealed record UpdatePlan(SaveSnapshot Before, string BeforeSha, string AfterSha, List<string> Missing, int BoxedBefore, int BoxedAfter);
+
+    private UpdatePlan PlanUpdate(string saveId, byte[] bytes)
+    {
+        RequireNoConflict();
+        var save = Find(saveId);
+        var (current, currentSha) = Current(saveId);
+        var incoming = Describe(bytes, save.Filename);
+        var held = Describe(current, save.Filename);
+        if (incoming.GameName != held.GameName || incoming.Generation != held.Generation ||
+            incoming.TrainerName != held.TrainerName || incoming.TrainerId != held.TrainerId)
+            throw new InvalidOperationException("This file is from a different game or trainer. Add it as a new save instead.");
+        var sha = Hash.Of(bytes);
+        if (sha == currentSha) throw new InvalidOperationException("Atlas already has exactly this save.");
+        if (Saves().Any(s => s.Id != saveId && (s.OriginalSha256 == sha || Current(s.Id).Sha256 == sha)))
+            throw new InvalidOperationException("Atlas already holds this file as another save.");
+
+        var records = Records(bytes, save.Filename);
+        var elsewhere = new Dictionary<string, List<(int Box, int Species, Fingerprint Print)>>();
+        foreach (var identity in identities.All())
+        {
+            var found = records.FirstOrDefault(r => identity.Prints.Any(p => p.Matches(r.Print)));
+            if (found.Print is null) continue;
+            if (identity.Location.Kind == "bank")
+                throw new InvalidOperationException($"{SpeciesName(found.Species)} is in the Atlas Bank but also in this file. It looks like an older save, so nothing was changed.");
+            var other = identity.Location.SaveId!;
+            if (other == saveId) continue;
+            // A trade is believable only when the save it was recorded in no longer holds it.
+            if (!elsewhere.TryGetValue(other, out var theirs)) elsewhere[other] = theirs = Records(Current(other).Bytes, Find(other).Filename);
+            if (theirs.Any(r => identity.Prints.Any(p => p.Matches(r.Print))))
+                throw new InvalidOperationException($"{SpeciesName(found.Species)} is also in “{Find(other).Name}”. Nothing was changed, to avoid owning it twice.");
+        }
+
+        var before = Records(current, save.Filename);
+        var missing = identities.All()
+            .Where(i => i.Location.Kind == "save" && i.Location.SaveId == saveId)
+            .Where(i => !records.Any(r => i.Prints.Any(p => p.Matches(r.Print))))
+            .Select(i => before.FirstOrDefault(r => i.Prints.Any(p => p.Matches(r.Print))))
+            .Where(r => r.Print is not null).Select(r => SpeciesName(r.Species)).ToList();
+        using var session = engine.OpenSession(current, save.Filename);
+        return new UpdatePlan(session.Snapshot, currentSha, sha, missing, before.Count(r => r.Box >= 0), records.Count(r => r.Box >= 0));
+    }
+
+    public object PreviewUpdate(string saveId, byte[] bytes)
+    {
+        var plan = PlanUpdate(saveId, bytes);
+        return new { saveId, expectedHash = plan.BeforeSha, plan.Missing, plan.BoxedBefore, plan.BoxedAfter };
+    }
+
+    public async Task<object> UpdateSaveAsync(string saveId, byte[] bytes, string expectedHash)
+    {
+        // A retry after a lost response finds the file already in place.
+        if (Current(saveId).Sha256 == Hash.Of(bytes)) return State();
+        var plan = PlanUpdate(saveId, bytes);
+        if (plan.BeforeSha != expectedHash) throw new InvalidOperationException("The save changed after you looked at it. Review the update again.");
+        var operation = new Operation(Guid.NewGuid().ToString("D"), "update", "prepared", saveId, -1, -1, plan.BeforeSha, plan.AfterSha,
+            plan.AfterSha, null, null, -1, -1, DateTimeOffset.UtcNow);
+        Record(operation);
+        try
+        {
+            // PKForge's whole-file path: validate, back up the current copy, write atomically.
+            await writer.WriteScopedAsync(saveId, plan.Before, bytes, WriteScope.Everything, "Before update from file");
+        }
+        catch
+        {
+            if (Current(saveId).Sha256 == plan.BeforeSha) Record(operation with { Status = "aborted" });
+            throw;
+        }
+        Observe(saveId);
+        Record(operation with { Status = "committed" });
+        return State();
+    }
+
+    /// <summary>Records where known Pokémon now are, and how they look after being played. Repeatable.</summary>
+    private void Observe(string saveId)
+    {
+        var records = Records(Current(saveId).Bytes, Find(saveId).Filename);
+        foreach (var identity in identities.All().Where(i => i.Location.Kind == "save"))
+            if (records.FirstOrDefault(r => identity.Prints.Any(p => p.Matches(r.Print))).Print is { } print)
+                identities.Apply(identity.Id, print, Location.Save(saveId));
     }
 
     // ---------- planning ----------
@@ -455,6 +555,12 @@ public sealed class AtlasHost : IDisposable
                 && Hash.Of(bank.GetData(e.Id)) == operation.PokemonSha256);
             var written = sha == operation.AfterSha256;
             if (!written && sha != operation.BeforeSha256) { Record(operation with { Status = "conflict" }); continue; }
+            if (operation.Kind == "update")
+            {
+                if (written) Observe(operation.SaveId);
+                Record(operation with { Status = written ? "committed" : "aborted" });
+                continue;
+            }
             if (operation.Kind == "deposit")
             {
                 if (written && entry is null) { Record(operation with { Status = "conflict" }); continue; }

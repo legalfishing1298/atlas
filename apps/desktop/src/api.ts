@@ -2,7 +2,7 @@ import { invoke, isTauri } from '@tauri-apps/api/core';
 
 export type Save = { id: string; name: string; filename: string; game: string | null; generation: number | null; trainer: string | null };
 export type BankEntry = { id: string; box: number; slot: number; species: number; form: number; gender: number; speciesName: string; nickname: string; level: number; shiny: boolean; generation: number; sourceName: string; addedUtc: string };
-export type Operation = { id: string; kind: 'deposit' | 'withdraw'; status: 'prepared' | 'committed' | 'aborted' | 'conflict'; at: string; speciesName: string; saveName: string | null };
+export type Operation = { id: string; kind: 'deposit' | 'withdraw' | 'update'; status: 'prepared' | 'committed' | 'aborted' | 'conflict'; at: string; speciesName: string; saveName: string | null };
 export type State = { saves: Save[]; bank: { boxCount: number; entries: BankEntry[] }; operations: Operation[]; needsAttention: boolean };
 export type Pokemon = {
   slot: number; species: number; form: number; gender: number; speciesName: string; nickname: string; level: number; shiny: boolean;
@@ -28,6 +28,9 @@ export const confirmImport = (token: string, name: string) => invoke<State>('con
 export const cancelImport = (token: string) => invoke<void>('cancel_save_import', { token });
 export const exportSave = (saveId: string, suggestedName: string) =>
   invoke<{ filename: string } | null>('export_save', { saveId, suggestedName });
+export type UpdatePreview = { token: string; filename: string; missing: string[]; boxedBefore: number; boxedAfter: number };
+export const prepareUpdate = (saveId: string) => invoke<UpdatePreview | null>('prepare_save_update', { saveId });
+export const confirmUpdate = (token: string) => invoke<State>('confirm_save_update', { token });
 export const spritePackStatus = () => invoke<SpritePack>('sprite_pack_status');
 export const chooseSpritePack = () => invoke<SpritePack | null>('configure_sprite_pack');
 export const loadSprite = (look: { species: number; form: number; shiny: boolean; gender: number }) =>

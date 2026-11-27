@@ -19,6 +19,8 @@ struct Backend {
     next_token: AtomicU64,
 }
 struct PendingImport {
+    /// Set when the file replaces an existing managed save: its id and the reviewed hash.
+    update: Option<(String, String)>,
     token: String,
     path: PathBuf,
     filename: String,
@@ -207,6 +209,7 @@ async fn prepare_save_import(backend: tauri::State<'_, Backend>) -> Result<Optio
         .collect();
     let result = json!({"token":token,"filename":filename,"review":preview["review"],"duplicate":preview["duplicate"]});
     *pending = Some(PendingImport {
+        update: None,
         token,
         path,
         filename,
@@ -237,7 +240,7 @@ async fn confirm_save_import(
     let mut pending = backend.pending.lock().await;
     let prepared = pending
         .as_ref()
-        .filter(|p| p.token == token)
+        .filter(|p| p.token == token && p.update.is_none())
         .ok_or("This import review expired. Choose the save again.")?;
     let path = prepared.path.clone();
     let current = tauri::async_runtime::spawn_blocking(move || read_stable(&path))
@@ -245,6 +248,66 @@ async fn confirm_save_import(
         .map_err(|e| e.to_string())??;
     unchanged(&prepared.bytes, &current)?;
     let state = call(&backend, "import_save", json!({"name":name,"filename":prepared.filename,"bytes":base64::engine::general_purpose::STANDARD.encode(&prepared.bytes)})).await?;
+    *pending = None;
+    Ok(state)
+}
+/// Choose a played copy of a managed save and ask the host what replacing it would change.
+#[tauri::command]
+async fn prepare_save_update(
+    backend: tauri::State<'_, Backend>,
+    save_id: String,
+) -> Result<Option<Value>, String> {
+    let mut pending = backend.pending.lock().await;
+    *pending = None;
+    let Some(file) = rfd::AsyncFileDialog::new()
+        .set_title("Choose the newer copy of this save")
+        .pick_file()
+        .await
+    else {
+        return Ok(None);
+    };
+    let path = file.path().to_path_buf();
+    reject_non_game_container(&path)?;
+    let read_path = path.clone();
+    let bytes = tauri::async_runtime::spawn_blocking(move || read_stable(&read_path))
+        .await
+        .map_err(|e| e.to_string())??;
+    let preview = call(
+        &backend,
+        "preview_update",
+        json!({"saveId":save_id,"bytes":base64::engine::general_purpose::STANDARD.encode(&bytes)}),
+    )
+    .await?;
+    let expected = preview["expectedHash"].as_str().ok_or("The update review was incomplete.")?.to_owned();
+    let token = backend.next_token.fetch_add(1, Ordering::Relaxed).to_string();
+    let filename: String = file.file_name().chars().filter(|c| !c.is_control()).take(255).collect();
+    let result = json!({"token":token,"filename":filename,"missing":preview["missing"],"boxedBefore":preview["boxedBefore"],"boxedAfter":preview["boxedAfter"]});
+    *pending = Some(PendingImport {
+        update: Some((save_id, expected)),
+        token,
+        path,
+        filename,
+        bytes,
+    });
+    Ok(Some(result))
+}
+#[tauri::command]
+async fn confirm_save_update(
+    backend: tauri::State<'_, Backend>,
+    token: String,
+) -> Result<Value, String> {
+    let mut pending = backend.pending.lock().await;
+    let prepared = pending
+        .as_ref()
+        .filter(|p| p.token == token)
+        .ok_or("This update review expired. Choose the file again.")?;
+    let (save_id, expected) = prepared.update.clone().ok_or("This update review expired. Choose the file again.")?;
+    let path = prepared.path.clone();
+    let current = tauri::async_runtime::spawn_blocking(move || read_stable(&path))
+        .await
+        .map_err(|e| e.to_string())??;
+    unchanged(&prepared.bytes, &current)?;
+    let state = call(&backend, "update_save", json!({"saveId":save_id,"expectedHash":expected,"bytes":base64::engine::general_purpose::STANDARD.encode(&prepared.bytes)})).await?;
     *pending = None;
     Ok(state)
 }
@@ -393,6 +456,8 @@ fn main() {
             confirm_save_import,
             cancel_save_import,
             export_save,
+            prepare_save_update,
+            confirm_save_update,
             configure_sprite_pack,
             sprite_pack_status,
             pokemon_sprite,
@@ -446,6 +511,8 @@ mod tests {
             "write_file",
             "generate_pokemon",
             "export_save",
+            "preview_update",
+            "update_save",
         ] {
             assert!(!allowed_method(forbidden));
         }
