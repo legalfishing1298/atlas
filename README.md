@@ -4,9 +4,13 @@
 
 Atlas is a local-first, cross-platform Pokémon gameplay, collection, transfer, and preservation application under active development. It is not yet a production save-transfer tool.
 
-The current committed foundation is a Tauri/React desktop workbench backed by a C#/.NET sidecar and SQLite collection. It can import exact managed copies of supported native saves for read-only inspection, manage 30-slot Atlas boxes, deposit a boxed Pokémon from a generated Emerald managed copy through a reviewed journaled transaction, compare backups, track basic current/lifetime LivingDex registration, and export a verified collection backup. Original files and party Pokémon remain untouched.
+Atlas is built on [PKForge](https://github.com/sofianeelhor/PKForge) (GPL-3.0-or-later). It imports a managed copy of a save, shows its boxes, moves Pokémon to and from a Bank with conversion previews, and keeps backups. Original files are never written. See [progress](docs/PROGRESS.md).
 
-A stored Pokémon can also be returned to a managed Emerald copy through the same kind of reviewed, journaled transaction, keeping its Atlas identity. This has generated-fixture coverage only and does not write original or external saves. See [progress](docs/PROGRESS.md).
+## Get the code
+
+```sh
+git clone --recurse-submodules https://github.com/legalfishing1298/atlas.git
+```
 
 ## Develop
 
@@ -18,7 +22,7 @@ npm run dev
 npm run verify
 ```
 
-Development data and dependency caches live under ignored `.local/`. The browser preview cannot access the native database. `npm run devtools` launches the development-only real-backend harness; it is not the production UI.
+Development data and dependency caches live under ignored `.local/`. The browser preview cannot access the native database.
 
 ## Git workflow
 

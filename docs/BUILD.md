@@ -11,3 +11,5 @@ On a native Linux x64 build host, `npm run build:steamos` publishes the self-con
 `npm run verify` runs the UI suite, frontend production build, C# suite and Rust suite using workspace-local dependency caches. The C# test runner may need permission to open a loopback socket. Save tests use temporary databases and generated native bytes only; they never scan or modify personal saves.
 
 Verification runs UI, platform-script, frontend build, C#, real sidecar IPC and Rust suites. `npm run test:ipc` invokes a test-only synthetic fixture generator and runs requests through separate compiled sidecar processes in a uniquely allocated temporary directory, then removes that test directory. It exercises managed import, nonmutating review, commit, exact retry, rejection and audit without accessing personal saves. Computer Use checks are performed separately against the native debug bundle. Linux packaging and Steam Deck hardware remain unverified until run on their native target.
+
+PKForge is a submodule: clone with `--recurse-submodules`, or run `git submodule update --init --recursive` after checkout.

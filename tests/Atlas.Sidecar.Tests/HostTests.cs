@@ -1,0 +1,212 @@
+using System.Text.Json;
+using Atlas.Sidecar;
+using PKHeX.Core;
+using Xunit;
+
+namespace Atlas.Sidecar.Tests;
+
+/// <summary>Disposable generated saves only. None of this is gameplay evidence.</summary>
+public sealed class HostTests : IDisposable
+{
+    private readonly string root = Directory.CreateTempSubdirectory("atlas-host-").FullName;
+    private AtlasHost Open() => new(root);
+    private static JsonElement J(object value) => JsonSerializer.SerializeToElement(value, new JsonSerializerOptions(JsonSerializerDefaults.Web));
+    public void Dispose() => Directory.Delete(root, true);
+
+    /// <summary>Synthetic Emerald sector layout; never a gameplay or legality fixture.</summary>
+    private static SAV3E BlankEmerald()
+    {
+        var data = new byte[0x20000];
+        for (var group = 0; group < 2; group++)
+            for (var sector = 0; sector < 14; sector++)
+            {
+                var offset = group * 0xE000 + sector * 0x1000;
+                System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(offset + 0xFF4), (ushort)sector);
+                System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(offset + 0xFF8), 0x08012025);
+            }
+        data[6] = data[7] = 0xff;
+        var save = new SAV3E(data.AsMemory());
+        save.Small[0xAC] = 2;
+        save.Small[0x890] = 1;
+        return save;
+    }
+
+    /// <summary>Synthetic Platinum partitions with just enough footer to be recognised.</summary>
+    private static SAV4Pt BlankPlatinum()
+    {
+        var data = new byte[0x80000];
+        foreach (var partition in new[] { 0, 0x40000 })
+            foreach (var (offset, length) in new[] { (partition, 0xCF2C), (partition + 0xCF2C, 0x121E4) })
+            {
+                System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(offset + length - 0xC), (uint)length);
+                System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(offset + length - 0x8), 0x20060623);
+            }
+        return new SAV4Pt(data) { Language = (int)LanguageID.English, OT = "TEST" };
+    }
+
+    private static byte[] Fixture(GameVersion version, bool withEevee)
+    {
+        SaveFile save = version == GameVersion.E ? BlankEmerald() : BlankPlatinum();
+        if (withEevee)
+        {
+            var pk = save.BlankPKM;
+            pk.Species = (ushort)Species.Eevee;
+            pk.PID = 123456; pk.TID16 = 111; pk.SID16 = 222;
+            pk.OriginalTrainerName = "TEST"; pk.Nickname = "EEVEE"; pk.Language = (int)LanguageID.English;
+            pk.Version = version; pk.CurrentLevel = 20; pk.Move1 = (ushort)Move.Tackle; pk.Move1_PP = 35; pk.Ball = 4;
+            pk.RefreshChecksum();
+            save.SetBoxSlotAtIndex(pk, 0, 0, EntityImportSettings.None);
+        }
+        return save.Write().ToArray();
+    }
+
+    private static string Import(AtlasHost host, string name, byte[] bytes)
+    {
+        var state = J(host.ImportSave(name, bytes, name + ".sav"));
+        return state.GetProperty("saves").EnumerateArray().Single(s => s.GetProperty("name").GetString() == name).GetProperty("id").GetString()!;
+    }
+
+    private static string HashOf(AtlasHost host, string saveId) => J(host.ReadSave(saveId)).GetProperty("hash").GetString()!;
+    private static int Count(AtlasHost host, string saveId) => J(host.ReadSave(saveId)).GetProperty("boxes").EnumerateArray().Sum(b => b.GetProperty("pokemon").GetArrayLength());
+    private static JsonElement Bank(AtlasHost host) => J(host.State()).GetProperty("bank").GetProperty("entries");
+    private static string NewId() => Guid.NewGuid().ToString("D");
+
+    private static async Task<Guid> Deposit(AtlasHost host, string saveId)
+    {
+        await host.DepositAsync(NewId(), saveId, 0, 0, HashOf(host, saveId));
+        return Bank(host)[0].GetProperty("id").GetGuid();
+    }
+
+    [Fact] public async Task DepositAndWithdrawMoveOneRecordWithBackupsAndRetries()
+    {
+        using var host = Open();
+        var saveId = Import(host, "emerald", Fixture(GameVersion.E, true));
+        var hash = HashOf(host, saveId);
+        var plan = J(host.PreviewDeposit(saveId, 0, 0, hash));
+        Assert.Equal(0, Bank(host).GetArrayLength());
+        Assert.Equal(hash, HashOf(host, saveId));
+
+        var operation = plan.GetProperty("operationId").GetString()!;
+        await host.DepositAsync(operation, saveId, 0, 0, hash);
+        await host.DepositAsync(operation, saveId, 0, 0, hash);
+        Assert.Equal(1, Bank(host).GetArrayLength());
+        Assert.Equal(0, Count(host, saveId));
+
+        var bankId = Bank(host)[0].GetProperty("id").GetGuid();
+        var before = HashOf(host, saveId);
+        host.PreviewWithdraw(bankId, saveId, 0, 0, before);
+        Assert.Equal(before, HashOf(host, saveId));
+        await host.WithdrawAsync(NewId(), bankId, saveId, 0, 0, before);
+        Assert.Equal(0, Bank(host).GetArrayLength());
+        Assert.Equal(1, Count(host, saveId));
+        Assert.Equal(2, J(await host.BackupsAsync(saveId)).GetArrayLength());
+    }
+
+    [Fact] public async Task StaleDuplicateAndOccupiedRequestsAreRejected()
+    {
+        using var host = Open();
+        var bytes = Fixture(GameVersion.E, true);
+        var saveId = Import(host, "emerald", bytes);
+        Assert.Throws<InvalidOperationException>(() => host.ImportSave("again", bytes, "again.sav"));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => host.DepositAsync(NewId(), saveId, 0, 0, new string('0', 64)));
+        Assert.Throws<InvalidOperationException>(() => host.PreviewDeposit(saveId, -1, 0, HashOf(host, saveId)));
+        Assert.Throws<InvalidOperationException>(() => host.PreviewDeposit(saveId, 0, 1, HashOf(host, saveId)));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => host.DispatchAsync("edit_pokemon", J(new { })));
+        Assert.Equal(0, Bank(host).GetArrayLength());
+    }
+
+    [Fact] public async Task ForwardTransferThenReturnRestoresThroughPKForgeHistory()
+    {
+        using var host = Open();
+        var emerald = Import(host, "emerald", Fixture(GameVersion.E, true));
+        var platinum = Import(host, "platinum", Fixture(GameVersion.Pt, false));
+        var bankId = await Deposit(host, emerald);
+
+        var preview = J(host.PreviewWithdraw(bankId, platinum, 0, 0, HashOf(host, platinum)));
+        Assert.False(preview.GetProperty("backwards").GetBoolean());
+        await host.WithdrawAsync(NewId(), bankId, platinum, 0, 0, HashOf(host, platinum));
+        Assert.Equal(1, Count(host, platinum));
+
+        var returned = await Deposit(host, platinum);
+        var back = J(host.PreviewWithdraw(returned, emerald, 0, 0, HashOf(host, emerald)));
+        await host.WithdrawAsync(NewId(), returned, emerald, 0, 0, HashOf(host, emerald));
+        var eevee = J(host.ReadSave(emerald)).GetProperty("boxes")[0].GetProperty("pokemon")[0];
+        Assert.Equal((int)Species.Eevee, eevee.GetProperty("species").GetInt32());
+        Assert.Equal("TEST", eevee.GetProperty("originalTrainer").GetString());
+        Assert.True(Directory.GetFiles(Path.Combine(root, "pokemon-history")).Length > 0, back.ToString());
+    }
+
+    [Theory]
+    [InlineData("deposit", true), InlineData("deposit", false), InlineData("withdraw", true), InlineData("withdraw", false)]
+    public async Task InterruptedOperationsEndWithExactlyOneCopy(string kind, bool saveWasWritten)
+    {
+        string saveId, operationId = NewId();
+        byte[] before;
+        using (var host = Open())
+        {
+            saveId = Import(host, "emerald", Fixture(GameVersion.E, true));
+            if (kind == "withdraw") await Deposit(host, saveId);
+            before = File.ReadAllBytes(Path.Combine(root, "saves", saveId + ".sav"));
+            if (kind == "deposit") await host.DepositAsync(operationId, saveId, 0, 0, HashOf(host, saveId));
+            else await host.WithdrawAsync(operationId, Bank(host)[0].GetProperty("id").GetGuid(), saveId, 0, 0, HashOf(host, saveId));
+        }
+        // Rewind to a crash: journal still "prepared", and the Bank holds the record (both copies
+        // for a written deposit or unwritten withdrawal; a leftover copy otherwise).
+        var journal = Path.Combine(root, "journal", operationId + ".json");
+        File.WriteAllText(journal, File.ReadAllText(journal).Replace("\"committed\"", "\"prepared\""));
+        var savePath = Path.Combine(root, "saves", saveId + ".sav");
+        if (!saveWasWritten) File.WriteAllBytes(savePath, before);
+        var native = File.ReadAllBytes(Directory.GetFiles(Path.Combine(root, "native"))[0]);
+        using (var bankOnly = new BankProbe(root))
+        {
+            if (bankOnly.Bank.Count == 0) bankOnly.Restore(journal, native);
+        }
+        using var reopened = Open();
+        var state = J(reopened.State());
+        Assert.False(state.GetProperty("needsAttention").GetBoolean(), state.ToString());
+        Assert.Equal(1, Bank(reopened).GetArrayLength() + Count(reopened, saveId));
+    }
+
+    [Fact] public async Task UnexplainedSaveChangeBecomesAConflictAndPausesTransfers()
+    {
+        string saveId, operationId = NewId();
+        using (var host = Open())
+        {
+            saveId = Import(host, "emerald", Fixture(GameVersion.E, true));
+            await host.DepositAsync(operationId, saveId, 0, 0, HashOf(host, saveId));
+        }
+        var journal = Path.Combine(root, "journal", operationId + ".json");
+        File.WriteAllText(journal, File.ReadAllText(journal).Replace("\"committed\"", "\"prepared\""));
+        // Neither the planned result nor the starting bytes: one byte past the save sectors.
+        var changed = File.ReadAllBytes(Path.Combine(root, "saves", saveId + ".sav"));
+        changed[0x1F800] ^= 0xff;
+        File.WriteAllBytes(Path.Combine(root, "saves", saveId + ".sav"), changed);
+        using var reopened = Open();
+        Assert.True(J(reopened.State()).GetProperty("needsAttention").GetBoolean());
+        Assert.Throws<InvalidOperationException>(() => reopened.PreviewDeposit(saveId, 0, 0, HashOf(reopened, saveId)));
+    }
+
+    /// <summary>Writes a generated save for out-of-process checks, only when asked by environment.</summary>
+    [Fact] public void ExportsGeneratedFixtureOnRequest()
+    {
+        var target = Environment.GetEnvironmentVariable("ATLAS_TEST_FIXTURE_OUTPUT");
+        var bytes = Fixture(GameVersion.E, true);
+        if (!string.IsNullOrEmpty(target)) File.WriteAllBytes(target, bytes);
+        Assert.Equal(0x20000, bytes.Length);
+    }
+
+    /// <summary>Puts a record back where a crash would have left it.</summary>
+    private sealed class BankProbe(string root) : IDisposable
+    {
+        public PKForge.Infrastructure.FileBankService Bank { get; } = new(Path.Combine(root, "bank"));
+        public void Restore(string journal, byte[] data)
+        {
+            var operation = JsonDocument.Parse(File.ReadAllText(journal)).RootElement;
+            var entry = Bank.AddMany([new PKForge.Domain.BankDeposit(data, new((int)Species.Eevee, 0, false, "EEVEE", 20, 3, "emerald"),
+                operation.GetProperty("bankBox").GetInt32(), operation.GetProperty("bankSlot").GetInt32())])[0];
+            if (operation.GetProperty("kind").GetString() == "withdraw")
+                File.WriteAllText(journal, File.ReadAllText(journal).Replace(operation.GetProperty("bankId").GetString()!, entry.Id.ToString("D")));
+        }
+        public void Dispose() { }
+    }
+}

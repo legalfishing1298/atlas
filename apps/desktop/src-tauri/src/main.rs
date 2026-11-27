@@ -38,19 +38,12 @@ struct VisualAsset {
 }
 const METHODS: &[&str] = &[
     "state",
-    "create_box",
-    "rename_box",
-    "delete_box",
-    "preferences",
-    "audit",
-    "save_detail",
-    "compare_save_backup",
+    "read_save",
     "preview_deposit",
-    "deposit_pokemon",
+    "deposit",
     "preview_withdraw",
-    "withdraw_pokemon",
-    "move_pokemon",
-    "set_pokemon_flags",
+    "withdraw",
+    "backups",
 ];
 fn allowed_method(method: &str) -> bool {
     METHODS.contains(&method)
@@ -614,13 +607,12 @@ mod tests {
             assert!(!allowed_method(forbidden));
         }
         assert!(allowed_method("state"));
-        assert!(allowed_method("audit"));
-        assert!(allowed_method("deposit_pokemon"));
+        assert!(allowed_method("read_save"));
         assert!(allowed_method("preview_deposit"));
+        assert!(allowed_method("deposit"));
         assert!(allowed_method("preview_withdraw"));
-        assert!(allowed_method("withdraw_pokemon"));
-        assert!(allowed_method("move_pokemon"));
-        assert!(allowed_method("set_pokemon_flags"));
+        assert!(allowed_method("withdraw"));
+        assert!(allowed_method("backups"));
     }
     #[test]
     fn sprite_lookup_marks_base_artwork_used_for_an_unmapped_form() {

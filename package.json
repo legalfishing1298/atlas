@@ -13,8 +13,6 @@
     "test": "npm run test --workspace apps/desktop",
     "test:sidecar": "dotnet test tests/Atlas.Sidecar.Tests",
     "sidecar": "node scripts/desktop.mjs sidecar",
-    "devtools": "node tools/devtools/server.mjs",
-    "devtools:smoke": "node tools/devtools/smoke.mjs",
     "build:debug": "node scripts/desktop.mjs build --debug",
     "build:steamos": "node scripts/steamos.mjs",
     "test:platform": "node --test tests/platform.test.mjs",

@@ -10,8 +10,9 @@ try
     if (line.Length > 24_000_000) throw new InvalidOperationException("Request exceeds the size limit.");
     var request = JsonSerializer.Deserialize<Request>(line, options) ?? throw new InvalidOperationException("Invalid request.");
     if (request.Version != 1) throw new InvalidOperationException("Unsupported protocol version.");
-    using var store = new CollectionStore(root);
-    var result = store.Dispatch(request.Method, request.Payload);
+    // A separate folder: the previous Atlas collection is never opened or migrated.
+    using var host = new AtlasHost(Path.Combine(root, "core"));
+    var result = await host.DispatchAsync(request.Method, request.Payload);
     Console.WriteLine(JsonSerializer.Serialize(new { version = 1, ok = true, result }, options));
 }
 catch (Exception error)

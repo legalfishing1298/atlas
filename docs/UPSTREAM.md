@@ -4,14 +4,13 @@ Record exact revision, license, relevant source locations, tests, integration me
 
 ## Adopted
 
-### PKHeX.Core
+### PKForge (Atlas Core)
 
-- Source: `https://github.com/kwsch/PKHeX`
-- Atlas dependency: NuGet `PKHeX.Core` `26.10.18`, locked in both sidecar projects.
-- Used by: `services/Atlas.Sidecar/SaveReader.cs`, `GameCompatibility.cs`, and managed Emerald deposit/withdrawal logic in `CollectionStore.cs`.
-- Verified locally: explicit save-type registry; generated Emerald read/deposit fixtures; managed-copy reserialization and hash checks; package compiles on .NET 11.
-- Limitations: parser support is broader than fixture evidence. Only Emerald managed-copy mutation is enabled. No gameplay or external-file write certification. PKForge may require a different pinned fork/version.
-- License: reported GPL-3.0-or-later; release compliance remains a gate.
+- `https://github.com/sofianeelhor/PKForge` at `c1d12b6` (v3.2.0), submodule `upstream/PKForge`; GPL-3.0-or-later.
+- Its submodules: `PKForge-PKHeX` `0ef324a7` (GPLv3), `PKHeX-Plugins` `8e80759a` (MIT).
+- Method: project references to Domain, Engine, Infrastructure; no local modifications. Android `App` and `Chrome` not built.
+- Tests: see `PROGRESS.md`. Desktop gaps filled by Atlas: save file access, crash recovery.
+- Upstream app orchestration to consult before writing similar code: `src/PKForge.App/Services/TransferService.cs`, `MauiProgram.cs` (service wiring).
 
 ## Local research clones
 
@@ -27,17 +26,6 @@ Isolated under ignored `.local/upstream/` (a fresh clone of Atlas does not have 
 | Delta | `8d768919b1fb` | AGPLv3 |
 
 ## Priority candidates
-
-### PKForge / PKForge-PKHeX
-
-- Sources: `https://github.com/sofianeelhor/PKForge`, `https://github.com/sofianeelhor/PKForge-PKHeX`
-- Intended use: authoritative Pokémon domain, storage, native processing, conversions, transfers, backups, LivingDex, item bank, ROM-hack adapters.
-- Investigation target: `PKForge.Domain`, `PKForge.Engine`, `PKForge.Infrastructure`, tests, submodules, and pinned PKHeX fork; isolate portable code from MAUI/Android services.
-- Layout: `src/` has `PKForge.Domain`, `Engine`, `Infrastructure`, `App`, `Chrome`, `AutoMod`; `tests/` has Domain and Engine tests. Target frameworks seen: `net10.0` and `net10.0-android` (Atlas uses .NET 11).
-- Submodules (not initialized): `external/PKHeX` → `sofianeelhor/PKForge-PKHeX` (pinned `0ef324a7`), `external/PKHeX-Plugins` → `santacrab2/PKHeX-Plugins` (pinned `8e80759a`).
-- **Policy conflict to design around:** PKForge ships Auto Legality Mod and editing ("HaX") features. Atlas must exclude `AutoMod`/editing paths and enforce restrictions in its own backend; evaluate PKForge's "Hardcore" mode as input only.
-- Docs: `https://github.com/sofianeelhor/PKForge/wiki`; video reference `https://www.youtube.com/watch?v=WDF9JV2Vye0` (not watched).
-- Status: cloned only; not built, tested, or integrated.
 
 ### FullDex
 

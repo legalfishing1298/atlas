@@ -1,45 +1,32 @@
 # Progress
 
-Last updated: 2026-11-27. Current branch: `main`, published to `origin`.
+Last updated: 2026-11-27. Branch: `rebuild/pkforge-foundation` (not merged into `main`). Previous implementation: `archive/atlas-v1`, tag `atlas-v1-final`.
 
-## Managed-copy withdrawal — 2026-11-27
+## PKForge foundation (done)
 
-Done: reviewed Emerald withdrawal in the production app (`workbench/WithdrawReview.tsx`, inspector button "Return to a save"), Tauri allowlist and types, schema v8, audit and startup recovery, smoke coverage. Fixed prototype defects: withdrawal deleted the identity record; an aborted withdrawal blocked retries; the record was written with default import settings. Main files: `services/Atlas.Sidecar/CollectionStore.cs`, its tests, `apps/desktop/src`, `tools/devtools`.
+Decision: reuse PKForge's Domain, Engine and Infrastructure; new desktop host and interface. A full fork was rejected because `PKForge.App` is MAUI `net10.0-android`/`android-arm64` and MAUI has no Linux target. Keeping the old Atlas backend would have meant two ownership systems and two PKHeX versions.
 
-Verified: `npm run verify` (32 frontend, 2 platform, 34 .NET, 1 IPC, 9 Rust) and `npm run devtools:smoke`. **Not verified:** the native app and new dialog were not launched or viewed; no gameplay; no external write. Launching it migrates the local collection to v8 (a backup is made first).
+Files: `upstream/PKForge` (submodule `c1d12b6`), `services/Atlas.Sidecar/{AtlasHost,Storage,Program}.cs`, `tests/Atlas.Sidecar.Tests/HostTests.cs`, `apps/desktop/src/{App.tsx,api.ts,styles.css}`.
 
-Outstanding: depositing from a second imported save that holds a byte-identical record still creates a second identity (pre-existing; should be rejected). Records withdrawn by the old prototype in local test databases had their identity deleted and are not restored. Error codes and progress events are undefined.
+Working: import a save into a managed copy; read boxes; deposit to the PKForge Bank; withdraw into a save with a conversion preview; same-generation and Emerald→Platinum→Emerald; PKForge backups and Pokémon History; interruption recovery.
 
-## Recovery checkpoint — 2026-11-27 (verified in this checkout)
+## Evidence (2026-11-27)
 
-- Authoritative project: `~/Developer/Atlas`. Older copy `~/Documents/Codex/atlas/pkatlas` (HEAD `a288edb`) has the same source apart from older docs. `~/Documents/GitHub/pkatlas` holds only an initial commit. Nothing was deleted. The outer `~/Documents/Codex/atlas` also holds ignored `.local` data not compared or migrated.
-- `npm run verify` passed (29 frontend, 2 platform, 29 .NET, 1 IPC, 9 Rust), as did `npm run devtools:smoke` and `npm run build:debug`. The native app was not launched or visually checked.
-- GitHub verified: account `legalfishing1298`, private repository `https://github.com/legalfishing1298/atlas` with admin permission; fetch and push work. This repository commits with that account's `noreply` address.
-- History: no save/ROM/key extensions or common token patterns found by name/pattern scan. Older commits carry the `BenDoesStuff` name; history includes UI mockups showing Pokémon artwork, so keep the repository private until rights are reviewed.
-- Visual references are indexed in `docs/references/README.md`; the layout overview is still local only.
-- Product, UI, transfer, upstream, parity and contributor docs were reconciled with the user's full directive; PKForge is cloned but not built, and its AutoMod/editing features conflict with Atlas restrictions.
-- Production UI still contains 3D model viewer code and the `three` dependency.
+- Upstream, unmodified on macOS with SDK 11 (`DOTNET_ROLL_FORWARD=Major`): Domain 1436/1436; Engine 1741/1741 in Release (19 PKHeX `Debug.Fail` failures in Debug). Android app not built (no workload).
+- Atlas: `npm run verify` passed (9 host, 2 interface, 2 platform, 1 process, 9 Rust). Rerun after the final label fix is part of the commit step.
+- Real save: a user-supplied FireRed save was recognised and read (14 boxes, no boxed Pokémon). On a temporary copy it received a generated Eevee and released it again; the original was unchanged. The copy was deleted. Do not use the user's save again without asking.
+- Native app: opened on generated data; one deposit done through the interface. Import dialog, withdrawal dialog and light mode not visually checked. No gameplay check of any written save.
 
-## Phase 2 — permanent context
+## Known gaps
 
-Permanent project documentation has been consolidated into `AGENTS.md` and the focused documents linked from the README. The earlier monolithic specification and temporary interface override are now historical pointers; current product, UI, architecture, safety, upstream, test, and roadmap requirements have one primary home.
+- Interface is a plain functional screen: no homepage, hero, sprites, game library, drag-and-drop or controller support.
+- Permanent Atlas identity: PKForge assigns a new Bank ID per deposit. History records link trips, but Atlas's identity rule is not yet implemented.
+- Backward conversion can rewrite met location/origin where the older format cannot hold them. PKForge reports it as a warning; decide whether Atlas allows it.
+- PKForge.Engine references Auto Legality Mod. The host exposes none of it, but it ships in the binary.
+- Pinned/noted backups, restore, save export, ROM hacks, LivingDex, item bank, trade evolutions are not wired up.
+- Rust still contains unused sprite/model/export commands from the old app. SteamOS packaging not re-tested.
+- Licensing: PKForge is GPL-3.0-or-later. Atlas needs a matching license and source offer before any distribution.
 
-Project location is `/Users/benjaminstilwell/Developer/Atlas`. `origin` is the new private repository; `old-origin` preserves the previous `BenDoesStuff/pkatlas` reference. The only listed worktree is this checkout.
+## Next
 
-## Committed working foundation
-
-- Tauri/React native desktop shell and replaceable integration workbench.
-- C# sidecar using PKHeX.Core `26.10.18` and SQLite.
-- Explicit official-game read registry with honest per-format evidence; only generated Emerald has managed mutation fixtures.
-- Stable reviewed import of one native file into an exact managed copy; original path is not retained and source is not modified.
-- Persistent 30-slot boxes, moves, favorites, backend-enforced locks, and basic current/lifetime LivingDex registration.
-- Reviewed/idempotent Emerald managed deposit with schema v6 journal, pre-change backup, startup reconciliation, and no party exposure.
-- Save/backup comparison, integrity audit, and verified standalone `.atlas` collection export.
-- Development-only real-sidecar DevTools and subprocess IPC smoke coverage.
-- Prepared SteamOS x64 build/controller layout; no Steam Deck hardware verification.
-
-Last committed full baseline recorded by `a288edb`: 29 frontend, 2 platform, 26 .NET, 1 IPC, and 9 Rust tests passed. No personal save was accessed.
-
-## Known gaps and next task
-
-Next: launch the app to check the withdrawal dialog and decide on the duplicate-record rule, then the Phase 3 production UI foundation. PKForge, FullDex, emulator adapters, external native writes, cross-generation transfers, Drive, collection restore, and real gameplay remain unintegrated or unverified. `codex/recovery-withdrawal-prototype` is the superseded original prototype, kept until the user approves removal.
+Connect permanent identity and the withdrawal path's visual check, then build the Atlas interface (homepage, collection with licensed 2D sprites, transfer view) on this backend.
