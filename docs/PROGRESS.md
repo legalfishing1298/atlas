@@ -1,12 +1,22 @@
 # Progress
 
-Last updated: 2026-11-27. Current branch: `main`; Phase 2 documentation is committed locally, with the preserved withdrawal prototype still uncommitted.
+Last updated: 2026-11-27. Current branch: `main`, published to `origin`; the withdrawal prototype is still uncommitted on `main` and backed up on `codex/recovery-withdrawal-prototype`.
+
+## Recovery checkpoint — 2026-11-27 (verified in this checkout)
+
+- Authoritative project: `~/Developer/Atlas`. Older copy `~/Documents/Codex/atlas/pkatlas` (HEAD `a288edb`) has the same source apart from older docs. `~/Documents/GitHub/pkatlas` holds only an initial commit. Nothing was deleted. The outer `~/Documents/Codex/atlas` also holds ignored `.local` data not compared or migrated.
+- `npm run verify` passed (29 frontend, 2 platform, 29 .NET, 1 IPC, 9 Rust), as did `npm run devtools:smoke` and `npm run build:debug`. The native app was not launched or visually checked.
+- GitHub verified: account `legalfishing1298`, private repository `https://github.com/legalfishing1298/atlas` with admin permission; fetch and push work. This repository commits with that account's `noreply` address.
+- History: no save/ROM/key extensions or common token patterns found by name/pattern scan. Older commits carry the `BenDoesStuff` name; history includes UI mockups showing Pokémon artwork, so keep the repository private until rights are reviewed.
+- Current visual references are the untracked `assets/` images (compass, layout overview). `docs/references/01–04` show the obsolete A logo and 3D models despite `UI_DESIGN.md` pointing at them. A standalone homepage reference was not found.
+- Production UI still contains 3D model viewer code and the `three` dependency.
+- Upstream clones exist under `.local/upstream` (PKForge `c1d12b6`, submodules not initialized; PKHeX, PKVault, OpenHome, FullDex, Delta), so "not cloned" statements in `UPSTREAM.md` are stale. None is built or integrated.
 
 ## Phase 2 — permanent context
 
 Permanent project documentation has been consolidated into `AGENTS.md` and the focused documents linked from the README. The earlier monolithic specification and temporary interface override are now historical pointers; current product, UI, architecture, safety, upstream, test, and roadmap requirements have one primary home.
 
-Project location is `/Users/benjaminstilwell/Developer/Atlas`. `origin` points to `https://github.com/legalfishing1298/atlas.git`; the remote remains at `a288edb` because publication of the local documentation commit was not authorized by the environment. `old-origin` preserves the previous `BenDoesStuff/pkatlas` reference. The only listed worktree is this checkout.
+Project location is `/Users/benjaminstilwell/Developer/Atlas`. `origin` is the new private repository; `old-origin` preserves the previous `BenDoesStuff/pkatlas` reference. The only listed worktree is this checkout.
 
 ## Preserved withdrawal prototype
 
