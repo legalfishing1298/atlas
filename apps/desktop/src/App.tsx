@@ -362,7 +362,7 @@ export function App() {
         )}
         {!data ? (
           <div className="center-state">
-            <img className="welcome-icon" src="/atlas-icon.png" alt="Atlas" />
+            <img className="welcome-icon" src="/atlas-logo.png" alt="Atlas" />
             <h1>
               {busy ? "Opening your collection" : "Your collection is local"}
             </h1>
@@ -996,7 +996,7 @@ export function App() {
                   <span className="muted small">Unverified</span>
                 </Setting>
                 <div className="about">
-                  <img src="/atlas-icon.png" alt="" />
+                  <img src="/atlas-logo.png" alt="" />
                   <div>
                     <strong>
                       Atlas <span>0.1.0 · Development</span>
