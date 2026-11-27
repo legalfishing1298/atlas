@@ -10,7 +10,7 @@ This is an investigation queue, not a claim that PKForge or Atlas currently supp
 | Forward/backward transfers | P0 | Pending inspection | Pending | No cross-generation route. |
 | Historical attribute preservation/restoration | P0 | Pending inspection | Pending | Original native record retained; broader profiles absent. |
 | Conversion preview and compatibility | P0 | Pending inspection | Pending | Same-format Emerald managed previews only. |
-| Duplicate/ownership prevention and recovery | P0 | Pending inspection | Pending | Deposit journal exists; withdrawal prototype uncommitted. |
+| Duplicate/ownership prevention and recovery | P0 | Pending inspection | Pending | Deposit and withdrawal journals for Emerald managed copies. |
 | Item Bank / held-item escrow | P1 | Pending inspection | Pending | Not modeled. |
 | Trade evolutions | P1 | Pending inspection | Pending | Not implemented. |
 | LivingDex / autopilot | P1 | Pending inspection | Pending | Basic current/lifetime registration only. |

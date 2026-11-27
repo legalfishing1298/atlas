@@ -1,6 +1,6 @@
 # Compatibility evidence
 
-Managed-copy evidence (2026-11-27): only Emerald `SAV3E` is enabled, with synthetic fixture coverage and no gameplay certification. Committed code supports reviewed in-database deposits. A preserved uncommitted prototype adds same-format managed-copy withdrawals and focused generated-fixture tests, but it is not exposed through the production Tauri contract and does not write original/external saves. The table's Deposit/withdrawal column refers to external transfers, which remain disabled for every format.
+Managed-copy evidence (2026-11-27): only Emerald `SAV3E` is enabled, with synthetic fixture coverage and no gameplay certification. Reviewed in-database deposits and same-format withdrawals are supported. Neither writes original or external saves.
 
 Atlas now maintains an executable target registry rather than an Emerald-only allowlist. Detection is based on PKHeX.Core's decoded `SaveFile` runtime type plus its `GameVersion`, never on filename or extension alone. A registered official format is eligible only for exact-copy, read-only inspection after parser acceptance, PKHeX internal version validation, checksum validation, and bounded box-layout validation. Party slots are never enumerated.
 

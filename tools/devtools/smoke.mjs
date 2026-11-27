@@ -2,7 +2,7 @@
 //
 // Spawns the DevTools bridge on an isolated port and data directory, then drives
 // the real sidecar through the same HTTP surface the browser uses:
-//   fixture -> import -> inspect -> preview -> apply -> audit -> idempotent retry
+//   fixture -> import -> inspect -> preview -> apply -> retry -> withdraw -> redeposit -> audit
 //
 // Run with: npm run devtools:smoke
 
@@ -107,6 +107,34 @@ try {
   }
   assert.equal(rejected, true, "a mismatched retry must fail closed");
   console.log("reuse guard       ok (mismatched operation rejected)");
+
+  const identity = committed.storedPokemon[0].id;
+  const emptied = await call("save_detail", { id: save.id });
+  const withdrawPlan = await call("preview_withdraw", {
+    pokemonId: identity,
+    saveId: save.id,
+    targetBox: 0,
+    targetSlot: 0,
+    expectedHash: emptied.review.hash,
+  });
+  assert.equal((await call("state")).storedCount, 1, "withdraw preview must not mutate");
+  const withdrawn = await call("withdraw_pokemon", withdrawPlan);
+  assert.equal(withdrawn.storedCount, 0);
+  assert.equal(withdrawn.saves[0].boxed, 1);
+  assert.equal(withdrawn.withdrawals[0].status, "committed");
+  assert.deepEqual(await call("withdraw_pokemon", withdrawPlan), withdrawn, "withdraw retry must be idempotent");
+  console.log("withdraw          ok (preview, apply, retry)");
+
+  const refilled = await call("save_detail", { id: save.id });
+  const redeposit = await call("preview_deposit", {
+    saveId: save.id,
+    sourceBox: 0,
+    sourceSlot: 0,
+    expectedHash: refilled.review.hash,
+  });
+  const returned = await call("deposit_pokemon", redeposit);
+  assert.equal(returned.storedPokemon[0].id, identity, "identity must survive the round trip");
+  console.log("round trip        ok (same Atlas identity)");
 
   const audit = await call("audit");
   assert.equal(audit.healthy, true, audit.findings.join("; "));

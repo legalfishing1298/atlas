@@ -1,6 +1,14 @@
 # Progress
 
-Last updated: 2026-11-27. Current branch: `main`, published to `origin`; the withdrawal prototype is still uncommitted on `main` and backed up on `codex/recovery-withdrawal-prototype`.
+Last updated: 2026-11-27. Current branch: `main`, published to `origin`.
+
+## Managed-copy withdrawal — 2026-11-27
+
+Done: reviewed Emerald withdrawal in the production app (`workbench/WithdrawReview.tsx`, inspector button "Return to a save"), Tauri allowlist and types, schema v8, audit and startup recovery, smoke coverage. Fixed prototype defects: withdrawal deleted the identity record; an aborted withdrawal blocked retries; the record was written with default import settings. Main files: `services/Atlas.Sidecar/CollectionStore.cs`, its tests, `apps/desktop/src`, `tools/devtools`.
+
+Verified: `npm run verify` (32 frontend, 2 platform, 34 .NET, 1 IPC, 9 Rust) and `npm run devtools:smoke`. **Not verified:** the native app and new dialog were not launched or viewed; no gameplay; no external write. Launching it migrates the local collection to v8 (a backup is made first).
+
+Outstanding: depositing from a second imported save that holds a byte-identical record still creates a second identity (pre-existing; should be rejected). Records withdrawn by the old prototype in local test databases had their identity deleted and are not restored. Error codes and progress events are undefined.
 
 ## Recovery checkpoint — 2026-11-27 (verified in this checkout)
 
@@ -18,26 +26,6 @@ Permanent project documentation has been consolidated into `AGENTS.md` and the f
 
 Project location is `/Users/benjaminstilwell/Developer/Atlas`. `origin` is the new private repository; `old-origin` preserves the previous `BenDoesStuff/pkatlas` reference. The only listed worktree is this checkout.
 
-## Preserved withdrawal prototype
-
-The prototype remains uncommitted on `main` in exactly these pre-existing paths:
-
-- `services/Atlas.Sidecar/CollectionStore.cs`
-- `tests/Atlas.Sidecar.Tests/CollectionTests.cs`
-- `tools/devtools/public/app.js`
-- `tools/devtools/public/index.html`
-
-An independent recovery branch, `codex/recovery-withdrawal-prototype` at `617ebf3`, contains the same tracked four-file diff relative to `main`. Untracked user-supplied visual references remain under `assets/` and were not added to a commit.
-
-The prototype adds schema v7 `withdraw_journal`, same-format Emerald managed-copy preview/commit, lock/occupied-slot/stale-hash checks, ownership deletion in the same database transaction, idempotent operation IDs, startup reconciliation, focused tests, and a DevTools evaluation surface. It does **not** enter the production Tauri allowlist or TypeScript types, does not write an original/external save, and leaves `nativeWrites`/`transfers` capabilities false. Audit currently checks deposit journals but not withdrawal journal states; that is a hardening item.
-
-Verification with the preserved prototype on 2026-11-27:
-
-- `npm run test:sidecar`: 29 passed, 0 failed.
-- `npm run devtools:smoke`: passed existing fixture/import/deposit/retry/audit flow.
-- NuGet vulnerability lookup warned because the service index was unavailable; package restore/test execution still completed.
-- The smoke script does not yet execute the withdrawal flow.
-
 ## Committed working foundation
 
 - Tauri/React native desktop shell and replaceable integration workbench.
@@ -54,4 +42,4 @@ Last committed full baseline recorded by `a288edb`: 29 frontend, 2 platform, 26 
 
 ## Known gaps and next task
 
-Immediate next task is withdrawal prototype hardening described in `ROADMAP.md`: audit coverage, a withdrawal step in the smoke test, recovery/conflict and migration tests, production typed contract/review UI, full `npm run verify`, and a promotion decision. Phase 3 production UI foundation follows. PKForge, FullDex, emulator adapters, external native writes, cross-generation transfers, Drive, collection restore, and real gameplay remain unintegrated or unverified.
+Next: launch the app to check the withdrawal dialog and decide on the duplicate-record rule, then the Phase 3 production UI foundation. PKForge, FullDex, emulator adapters, external native writes, cross-generation transfers, Drive, collection restore, and real gameplay remain unintegrated or unverified. `codex/recovery-withdrawal-prototype` is the superseded original prototype, kept until the user approves removal.

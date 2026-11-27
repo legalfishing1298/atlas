@@ -67,6 +67,23 @@ export type TransactionRecord = {
   preparedAt: string;
   completedAt: string | null;
 };
+export type WithdrawalRecord = {
+  id: string;
+  operation: "withdraw";
+  status: "prepared" | "committed" | "aborted" | "conflict";
+  saveId: string;
+  sourceHash: string;
+  targetHash: string;
+  pokemonHash: string;
+  pokemonId: string;
+  targetBox: number;
+  targetSlot: number;
+  atlasBoxId: string;
+  atlasSlot: number;
+  detail: string;
+  preparedAt: string;
+  completedAt: string | null;
+};
 export type Collection = {
   protocolVersion: 1;
   development: boolean;
@@ -78,6 +95,7 @@ export type Collection = {
   storedPokemon: StoredPokemon[];
   dexRegistrations: DexRegistration[];
   transactions: TransactionRecord[];
+  withdrawals: WithdrawalRecord[];
   capabilities: {
     saveInspection: boolean;
     storage: boolean;
@@ -167,6 +185,20 @@ export type DepositPreview = {
   boxId: string;
   slot: number;
   boxName: string;
+  pokemon: BoxedPokemon;
+  resultHash: string;
+  warning: string;
+};
+export type WithdrawPreview = {
+  operationId: string;
+  pokemonId: string;
+  saveId: string;
+  saveName: string;
+  atlasBoxId: string;
+  atlasSlot: number;
+  targetBox: number;
+  targetSlot: number;
+  expectedHash: string;
   pokemon: BoxedPokemon;
   resultHash: string;
   warning: string;

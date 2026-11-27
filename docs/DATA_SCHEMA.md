@@ -1,6 +1,6 @@
 # Data schema
 
-Committed schema is v6. The preserved uncommitted withdrawal prototype migrates to v7. Every existing nonzero database receives an integrity-checked `before-vN-<uuid>.db` copy before relevant migrations; newer schemas are refused.
+Current schema is v8. Every existing nonzero database receives an integrity-checked `before-vN-<uuid>.db` copy before relevant migrations; newer schemas are refused.
 
 ## Core tables
 
@@ -18,7 +18,9 @@ Committed schema is v6. The preserved uncommitted withdrawal prototype migrates 
 
 Schema v6 `transaction_journal` records Emerald managed deposits with prepared/committed/aborted/conflict state, source/result hashes, exact locations, Pokémon hash/UUID, detail, and timestamps. Preparation retains the pre-deposit backup. Startup never replays a prepared transfer; it marks safely untouched evidence aborted and contradictory evidence conflict.
 
-Prototype schema v7 adds a separate `withdraw_journal` because the committed deposit table constrains operation type and is referenced by individuals. It records managed save, source/result hashes, Pokémon/native hash, destination slot, former Atlas slot, and status. The prototype deletes the individual/location after inserting the verified updated save snapshot in the same SQLite transaction. It does not write external files.
+Schema v7 adds a separate `withdraw_journal` (the deposit table constrains operation type and is referenced by individuals). It records managed save, source/result hashes, Pokémon/native hash, destination slot, former Atlas slot, and status. A committed withdrawal keeps the individual and moves its location to `kind='save'`. It does not write external files.
+
+Schema v8 drops the unique journal-by-Pokémon indexes and the unique source-position index, so one identity can be withdrawn, redeposited, or retried after an abort.
 
 ## Not yet modeled
 

@@ -5,7 +5,7 @@ Move reusable findings into `UPSTREAM.md`, `PKFORGE_PARITY.md`, `COMPATIBILITY.m
 Verified foundation facts:
 
 - Tauri desktop builds on the current Apple Silicon macOS host with installed Command Line Tools.
-- PKHeX.Core `26.10.18` compiles with .NET 11 and supports the current explicit read registry; generated Emerald fixtures exercise managed deposit and the preserved withdrawal prototype.
+- PKHeX.Core `26.10.18` compiles with .NET 11 and supports the current explicit read registry; generated Emerald fixtures exercise managed deposit and withdrawal.
 - Tauri protocol v1 uses a narrow command surface and no packaged HTTP API.
 - Google Drive OAuth, writer coordination, and conflict semantics have not been implemented or verified.
 - SteamOS packaging logic exists but has not been built/run on a native Linux x64 host or Steam Deck.

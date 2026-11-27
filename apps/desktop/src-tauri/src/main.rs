@@ -47,6 +47,8 @@ const METHODS: &[&str] = &[
     "compare_save_backup",
     "preview_deposit",
     "deposit_pokemon",
+    "preview_withdraw",
+    "withdraw_pokemon",
     "move_pokemon",
     "set_pokemon_flags",
 ];
@@ -615,6 +617,8 @@ mod tests {
         assert!(allowed_method("audit"));
         assert!(allowed_method("deposit_pokemon"));
         assert!(allowed_method("preview_deposit"));
+        assert!(allowed_method("preview_withdraw"));
+        assert!(allowed_method("withdraw_pokemon"));
         assert!(allowed_method("move_pokemon"));
         assert!(allowed_method("set_pokemon_flags"));
     }

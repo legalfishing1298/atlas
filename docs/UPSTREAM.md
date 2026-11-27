@@ -8,7 +8,7 @@ Record exact revision, license, relevant source locations, tests, integration me
 
 - Source: `https://github.com/kwsch/PKHeX`
 - Atlas dependency: NuGet `PKHeX.Core` `26.10.18`, locked in both sidecar projects.
-- Used by: `services/Atlas.Sidecar/SaveReader.cs`, `GameCompatibility.cs`, and managed Emerald deposit/withdrawal prototype logic in `CollectionStore.cs`.
+- Used by: `services/Atlas.Sidecar/SaveReader.cs`, `GameCompatibility.cs`, and managed Emerald deposit/withdrawal logic in `CollectionStore.cs`.
 - Verified locally: explicit save-type registry; generated Emerald read/deposit fixtures; managed-copy reserialization and hash checks; package compiles on .NET 11.
 - Limitations: parser support is broader than fixture evidence. Only Emerald managed-copy mutation is enabled. No gameplay or external-file write certification. PKForge may require a different pinned fork/version.
 - License: reported GPL-3.0-or-later; release compliance remains a gate.

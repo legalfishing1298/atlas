@@ -17,15 +17,15 @@ The development-only DevTools bridge invokes the same sidecar protocol against a
 | `save_detail`, `compare_save_backup` | Read a managed save and compare it with a stored backup. |
 | `preview_deposit` | Build a nonmutating Emerald managed-copy plan tied to a source hash and exact slot. |
 | `deposit_pokemon` | Commit the reviewed deposit idempotently through its operation ID. |
+| `preview_withdraw` | `{pokemonId, saveId, targetBox, targetSlot, expectedHash}` → nonmutating `WithdrawPreview` with `operationId` and result hash. |
+| `withdraw_pokemon` | `{operationId, pokemonId, saveId, targetBox, targetSlot, expectedHash}` → collection; idempotent by operation ID. |
 | `move_pokemon`, `set_pokemon_flags` | Organize a stored Pokémon; backend enforces locks. |
 
 Native commands outside the generic allowlist own stable save import, collection-backup export, and local visual-asset folder selection. See `SECURITY.md`.
 
-## Uncommitted withdrawal prototype
+## Withdrawal behavior
 
-The preserved Phase 2 work adds sidecar-only `preview_withdraw` and `withdraw_pokemon` methods plus a `withdrawals` state collection and schema v7 journal. It writes only the in-database managed save copy, requires same native format and an empty destination slot, deletes Atlas ownership only inside the verified commit, and is idempotent by operation ID. It is exposed by DevTools for evaluation but is not in the Tauri allowlist or production TypeScript contract. Capability flags remain `nativeWrites:false` and `transfers:false`.
-
-Do not promote it until the production contract has typed request/response definitions, audit covers withdrawal journals, recovery/conflict behavior is complete, UI confirmation is accessible, and broader verification passes.
+Emerald managed copies only: same native format, empty unprotected slot, unlocked Pokémon, and a written record byte-identical to the preserved original (no import adaptation). The Pokémon's identity, provenance and flags remain; its one logical location moves to that managed save. Depositing the identical record from that save reconnects the same identity; more than one candidate is rejected. `state.withdrawals` exposes the journal. Types are in `apps/desktop/src/api.ts`. Capability flags remain `nativeWrites:false` and `transfers:false`.
 
 ## Contract rules
 

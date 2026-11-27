@@ -56,7 +56,7 @@ audit reports findings.
 - Create, rename, and delete empty boxes
 - Move, favorite, lock, and unlock stored Pokémon
 - Preview and apply an Emerald managed deposit
-- Preview and apply an Emerald managed-copy withdrawal when the preserved prototype is present
+- Preview and apply an Emerald managed-copy withdrawal
 - Export a standalone `.atlas` collection backup
 - Run the SQLite integrity audit
 - Generate a disposable synthetic Emerald fixture from the test assembly
@@ -67,7 +67,7 @@ audit reports findings.
 These are not implemented in the backend yet, so the harness shows them as
 unavailable rather than faking success:
 
-- Withdrawals to original or external game saves (the prototype changes only Atlas's managed copy)
+- Withdrawals to original or external game saves (only Atlas's managed copy changes)
 - Writes to external or original save files
 - Cross-generation transfers
 - Emulator detection, installation, configuration, or launching

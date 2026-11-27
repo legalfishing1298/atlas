@@ -6,7 +6,7 @@ Atlas is a local-first, cross-platform Pokémon gameplay, collection, transfer, 
 
 The current committed foundation is a Tauri/React desktop workbench backed by a C#/.NET sidecar and SQLite collection. It can import exact managed copies of supported native saves for read-only inspection, manage 30-slot Atlas boxes, deposit a boxed Pokémon from a generated Emerald managed copy through a reviewed journaled transaction, compare backups, track basic current/lifetime LivingDex registration, and export a verified collection backup. Original files and party Pokémon remain untouched.
 
-An uncommitted withdrawal prototype is intentionally preserved in the checkout and on `codex/recovery-withdrawal-prototype`. It has focused unit tests and a DevTools evaluation UI, but it is not exposed by the production Tauri/TypeScript contract and does not write original or external saves. See [progress](docs/PROGRESS.md).
+A stored Pokémon can also be returned to a managed Emerald copy through the same kind of reviewed, journaled transaction, keeping its Atlas identity. This has generated-fixture coverage only and does not write original or external saves. See [progress](docs/PROGRESS.md).
 
 ## Develop
 

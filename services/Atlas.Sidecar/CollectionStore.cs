@@ -17,7 +17,7 @@ public sealed class CollectionStore : IDisposable
         db.Open();
         Execute("PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA busy_timeout=5000;");
         var version = Convert.ToInt32(Scalar("PRAGMA user_version"));
-        if (version > 6) throw new InvalidOperationException("This collection requires a newer Atlas version.");
+        if (version > 8) throw new InvalidOperationException("This collection requires a newer Atlas version.");
         if (version == 0)
         {
             using var tx = db.BeginTransaction();
@@ -152,7 +152,69 @@ public sealed class CollectionStore : IDisposable
                 """, tx);
             tx.Commit();
         }
+        if (version < 7)
+        {
+            // Withdrawals get their own journal rather than rebuilding
+            // transaction_journal, whose CHECK constraint only allows deposits and
+            // which is referenced by individuals.transaction_id. Rebuilding that
+            // table under foreign keys would either fail or orphan the link.
+            if (version > 0)
+            {
+                var backupPath = Path.Combine(directory, "before-v7-" + Guid.NewGuid().ToString("N") + ".db");
+                using var backup = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = backupPath, Pooling = false }.ToString());
+                backup.Open(); db.BackupDatabase(backup);
+                using var check = backup.CreateCommand(); check.CommandText = "PRAGMA integrity_check";
+                if (Convert.ToString(check.ExecuteScalar()) != "ok") throw new InvalidOperationException("Migration backup verification failed.");
+            }
+            using var tx = db.BeginTransaction();
+            Execute("""
+                CREATE TABLE withdraw_journal(
+                    id TEXT PRIMARY KEY,
+                    operation TEXT NOT NULL DEFAULT 'withdraw' CHECK(operation='withdraw'),
+                    status TEXT NOT NULL CHECK(status IN ('prepared','committed','aborted','conflict')),
+                    save_id TEXT NOT NULL REFERENCES saves(id),
+                    source_hash TEXT NOT NULL REFERENCES snapshots(hash),
+                    target_hash TEXT NOT NULL,
+                    pokemon_hash TEXT NOT NULL,
+                    pokemon_id TEXT NOT NULL,
+                    target_box INTEGER NOT NULL CHECK(target_box BETWEEN 0 AND 63),
+                    target_slot INTEGER NOT NULL CHECK(target_slot BETWEEN 0 AND 999),
+                    atlas_box_id TEXT NOT NULL,
+                    atlas_slot INTEGER NOT NULL CHECK(atlas_slot BETWEEN 0 AND 29),
+                    detail TEXT NOT NULL,
+                    prepared_at TEXT NOT NULL,
+                    completed_at TEXT,
+                    CHECK((status='prepared' AND completed_at IS NULL) OR (status<>'prepared' AND completed_at IS NOT NULL))
+                );
+                CREATE UNIQUE INDEX withdraw_journal_pokemon ON withdraw_journal(pokemon_id);
+                CREATE TRIGGER withdraw_journal_no_delete BEFORE DELETE ON withdraw_journal BEGIN SELECT RAISE(ABORT,'Transaction journals cannot be deleted'); END;
+                PRAGMA user_version=7;
+                """, tx);
+            tx.Commit();
+        }
+        if (version < 8)
+        {
+            // An identity now survives withdrawal, so it can appear in several
+            // journals and be deposited from a previously used source slot.
+            if (version > 0)
+            {
+                var backupPath = Path.Combine(directory, "before-v8-" + Guid.NewGuid().ToString("N") + ".db");
+                using var backup = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = backupPath, Pooling = false }.ToString());
+                backup.Open(); db.BackupDatabase(backup);
+                using var check = backup.CreateCommand(); check.CommandText = "PRAGMA integrity_check";
+                if (Convert.ToString(check.ExecuteScalar()) != "ok") throw new InvalidOperationException("Migration backup verification failed.");
+            }
+            using var tx = db.BeginTransaction();
+            Execute("""
+                DROP INDEX IF EXISTS withdraw_journal_pokemon;
+                DROP INDEX IF EXISTS transaction_journal_pokemon;
+                DROP INDEX IF EXISTS individuals_source_position;
+                PRAGMA user_version=8;
+                """, tx);
+            tx.Commit();
+        }
         RecoverPreparedTransactions();
+        RecoverPreparedWithdrawals();
     }
 
     public object Dispatch(string method, JsonElement p) => method switch
@@ -176,6 +238,13 @@ public sealed class CollectionStore : IDisposable
             p.TryGetProperty("slot", out var slot) ? slot.GetInt32() : null,
             RequiredHash(p), previewOnly: true),
         "deposit_pokemon" => CommitReviewedDeposit(p),
+        "preview_withdraw" => WithdrawPokemon(
+            p.GetProperty("pokemonId").GetString() ?? "",
+            p.GetProperty("saveId").GetString() ?? "",
+            p.GetProperty("targetBox").GetInt32(),
+            p.GetProperty("targetSlot").GetInt32(),
+            RequiredHash(p), previewOnly: true),
+        "withdraw_pokemon" => CommitReviewedWithdraw(p),
         "move_pokemon" => MovePokemon(p.GetProperty("id").GetString() ?? "", p.GetProperty("boxId").GetString() ?? "", p.GetProperty("slot").GetInt32()),
         "set_pokemon_flags" => SetPokemonFlags(
             p.GetProperty("id").GetString() ?? "",
@@ -214,6 +283,12 @@ public sealed class CollectionStore : IDisposable
                    source_box AS sourceBox,source_slot AS sourceSlot,target_box_id AS targetBoxId,
                    target_slot AS targetSlot,detail,prepared_at AS preparedAt,completed_at AS completedAt
             FROM transaction_journal ORDER BY prepared_at DESC LIMIT 100
+            """),
+        withdrawals = Rows("""
+            SELECT id,operation,status,save_id AS saveId,source_hash AS sourceHash,target_hash AS targetHash,
+                   pokemon_hash AS pokemonHash,pokemon_id AS pokemonId,target_box AS targetBox,target_slot AS targetSlot,
+                   atlas_box_id AS atlasBoxId,atlas_slot AS atlasSlot,detail,prepared_at AS preparedAt,completed_at AS completedAt
+            FROM withdraw_journal ORDER BY prepared_at DESC LIMIT 100
             """),
         capabilities = new { saveInspection = true, storage = true, recovery = true, nativeWrites = false, transfers = false, cloud = false },
     };
@@ -382,7 +457,8 @@ public sealed class CollectionStore : IDisposable
     public object DepositPokemon(string saveId, int sourceBox, int sourceSlot, string? requestedBoxId = null, int? requestedSlot = null,
         string? expectedHash = null, string? operationId = null, bool previewOnly = false)
     {
-        if (Convert.ToInt32(Scalar("SELECT count(*) FROM transaction_journal WHERE status='conflict'")) != 0)
+        if (Convert.ToInt32(Scalar("SELECT count(*) FROM transaction_journal WHERE status='conflict'")) != 0 ||
+            Convert.ToInt32(Scalar("SELECT count(*) FROM withdraw_journal WHERE status='conflict'")) != 0)
             throw new InvalidOperationException("Resolve transaction recovery conflicts before depositing Pokémon.");
         byte[] currentBytes;
         string currentHash;
@@ -418,7 +494,17 @@ public sealed class CollectionStore : IDisposable
         var updatedHash = Convert.ToHexStringLower(SHA256.HashData(updatedBytes));
         var now = DateTimeOffset.UtcNow.ToString("O");
         var transactionId = operationId ?? Guid.NewGuid().ToString();
-        var pokemonId = Guid.NewGuid().ToString();
+        var returning = new List<string>();
+        using (var cmd = Command("""
+            SELECT individuals.id FROM individuals JOIN locations ON locations.pokemon_id=individuals.id
+            WHERE locations.kind='save' AND locations.save_id=$save AND individuals.original_hash=$hash
+            """, null, ("$save", saveId), ("$hash", entityHash)))
+        using (var reader = cmd.ExecuteReader())
+            while (reader.Read()) returning.Add(reader.GetString(0));
+        if (returning.Count > 1)
+            throw new InvalidOperationException("Atlas cannot tell which identity this record belongs to. Nothing was changed.");
+        var isReturning = returning.Count == 1;
+        var pokemonId = isReturning ? returning[0] : Guid.NewGuid().ToString();
         var target = PlanTargetSlot(requestedBoxId, requestedSlot);
         if (previewOnly)
         {
@@ -476,16 +562,28 @@ public sealed class CollectionStore : IDisposable
                 ("$hash", updatedHash), ("$boxed", after.Boxed), ("$id", saveId), ("$old", currentHash));
             if (Convert.ToInt32(Scalar("SELECT changes()", tx)) != 1)
                 throw new InvalidOperationException("The managed save changed while the deposit was being prepared. Nothing was committed.");
-            Execute("""
-                INSERT INTO individuals(id,original_hash,provenance,quarantined,species,species_name,nickname,level,form,shiny,gender,is_egg,checksum_valid,native_format,source_save_id,source_box,source_slot,deposited_at,transaction_id)
-                VALUES($id,$hash,'unknown',0,$species,$speciesName,$nickname,$level,$form,$shiny,$gender,$egg,1,$format,$save,$sourceBox,$sourceSlot,$now,$transaction)
-                """, tx,
-                ("$id", pokemonId), ("$hash", entityHash), ("$species", summary.Species), ("$speciesName", summary.SpeciesName),
-                ("$nickname", summary.Nickname), ("$level", summary.Level), ("$form", summary.Form), ("$shiny", summary.Shiny ? 1 : 0),
-                ("$gender", summary.Gender), ("$egg", summary.IsEgg ? 1 : 0), ("$format", before.Format), ("$save", saveId),
-                ("$sourceBox", sourceBox), ("$sourceSlot", sourceSlot), ("$now", now), ("$transaction", transactionId));
-            Execute("INSERT INTO locations(pokemon_id,kind,box_id,slot,save_id) VALUES($id,'atlas',$box,$slot,NULL)", tx,
-                ("$id", pokemonId), ("$box", target.BoxId), ("$slot", target.Slot));
+            if (isReturning)
+            {
+                // Identity, provenance, original record and user flags are kept.
+                Execute("UPDATE individuals SET source_save_id=$save,source_box=$sourceBox,source_slot=$sourceSlot,deposited_at=$now,transaction_id=$transaction WHERE id=$id", tx,
+                    ("$save", saveId), ("$sourceBox", sourceBox), ("$sourceSlot", sourceSlot), ("$now", now), ("$transaction", transactionId), ("$id", pokemonId));
+                if (Execute("UPDATE locations SET kind='atlas',box_id=$box,slot=$slot,save_id=NULL WHERE pokemon_id=$id AND kind='save' AND save_id=$save", tx,
+                        ("$box", target.BoxId), ("$slot", target.Slot), ("$id", pokemonId), ("$save", saveId)) != 1)
+                    throw new InvalidOperationException("The recorded location changed while the deposit was being prepared. Nothing was committed.");
+            }
+            else
+            {
+                Execute("""
+                    INSERT INTO individuals(id,original_hash,provenance,quarantined,species,species_name,nickname,level,form,shiny,gender,is_egg,checksum_valid,native_format,source_save_id,source_box,source_slot,deposited_at,transaction_id)
+                    VALUES($id,$hash,'unknown',0,$species,$speciesName,$nickname,$level,$form,$shiny,$gender,$egg,1,$format,$save,$sourceBox,$sourceSlot,$now,$transaction)
+                    """, tx,
+                    ("$id", pokemonId), ("$hash", entityHash), ("$species", summary.Species), ("$speciesName", summary.SpeciesName),
+                    ("$nickname", summary.Nickname), ("$level", summary.Level), ("$form", summary.Form), ("$shiny", summary.Shiny ? 1 : 0),
+                    ("$gender", summary.Gender), ("$egg", summary.IsEgg ? 1 : 0), ("$format", before.Format), ("$save", saveId),
+                    ("$sourceBox", sourceBox), ("$sourceSlot", sourceSlot), ("$now", now), ("$transaction", transactionId));
+                Execute("INSERT INTO locations(pokemon_id,kind,box_id,slot,save_id) VALUES($id,'atlas',$box,$slot,NULL)", tx,
+                    ("$id", pokemonId), ("$box", target.BoxId), ("$slot", target.Slot));
+            }
             Execute("""
                 INSERT OR IGNORE INTO dex_registrations(species,form,species_name,first_pokemon_id,first_observed_at,eligibility)
                 VALUES($species,$form,$speciesName,$id,$now,'pending')
@@ -502,6 +600,202 @@ public sealed class CollectionStore : IDisposable
             throw;
         }
         return State();
+    }
+    private object CommitReviewedWithdraw(JsonElement p)
+    {
+        var hash = RequiredHash(p);
+        if (!p.TryGetProperty("operationId", out var operation) || !Guid.TryParse(operation.GetString(), out var id))
+            throw new InvalidOperationException("A reviewed operation ID is required.");
+        var pokemonId = p.GetProperty("pokemonId").GetString() ?? "";
+        var saveId = p.GetProperty("saveId").GetString() ?? "";
+        var targetBox = p.GetProperty("targetBox").GetInt32();
+        var targetSlot = p.GetProperty("targetSlot").GetInt32();
+        using (var cmd = Command("SELECT pokemon_id,save_id,source_hash,target_box,target_slot,status FROM withdraw_journal WHERE id=$id", null, ("$id", id.ToString())))
+        using (var reader = cmd.ExecuteReader())
+        {
+            if (reader.Read())
+            {
+                if (reader.GetString(0) != pokemonId || reader.GetString(1) != saveId || reader.GetString(2) != hash ||
+                    reader.GetInt32(3) != targetBox || reader.GetInt32(4) != targetSlot)
+                    throw new InvalidOperationException("This operation ID belongs to a different withdrawal. Review again.");
+                if (reader.GetString(5) != "committed")
+                    throw new InvalidOperationException("This operation did not commit. Check recovery status and review again.");
+                reader.Close();
+                return State();
+            }
+        }
+        return WithdrawPokemon(pokemonId, saveId, targetBox, targetSlot, hash, id.ToString());
+    }
+    public object WithdrawPokemon(string pokemonId, string saveId, int targetBox, int targetSlot,
+        string? expectedHash = null, string? operationId = null, bool previewOnly = false)
+    {
+        if (Convert.ToInt32(Scalar("SELECT count(*) FROM transaction_journal WHERE status='conflict'")) != 0 ||
+            Convert.ToInt32(Scalar("SELECT count(*) FROM withdraw_journal WHERE status='conflict'")) != 0)
+            throw new InvalidOperationException("Resolve transaction recovery conflicts before withdrawing Pokémon.");
+
+        string originalHash, nativeFormat, atlasBoxId, speciesName, nickname;
+        int atlasSlot, species, level, form, gender, shiny, isEgg;
+        using (var cmd = Command("""
+            SELECT individuals.original_hash, individuals.native_format, locations.box_id, locations.slot,
+                   individuals.species, individuals.species_name, individuals.nickname, individuals.level,
+                   individuals.form, individuals.shiny, individuals.gender, individuals.is_egg, individuals.locked
+            FROM individuals JOIN locations ON locations.pokemon_id=individuals.id
+            WHERE individuals.id=$id AND locations.kind='atlas'
+            """, null, ("$id", pokemonId)))
+        using (var reader = cmd.ExecuteReader())
+        {
+            if (!reader.Read()) throw new InvalidOperationException("That Pokémon is not in Atlas storage.");
+            originalHash = reader.GetString(0); nativeFormat = reader.GetString(1);
+            atlasBoxId = reader.GetString(2); atlasSlot = reader.GetInt32(3);
+            species = reader.GetInt32(4); speciesName = reader.GetString(5); nickname = reader.GetString(6);
+            level = reader.GetInt32(7); form = reader.GetInt32(8); shiny = reader.GetInt32(9);
+            gender = reader.GetInt32(10); isEgg = reader.GetInt32(11);
+            if (reader.GetInt32(12) != 0) throw new InvalidOperationException("This Pokémon is locked. Unlock it in Atlas before withdrawing.");
+        }
+
+        byte[] entityBytes;
+        using (var cmd = Command("SELECT data FROM snapshots WHERE hash=$hash", null, ("$hash", originalHash)))
+        using (var reader = cmd.ExecuteReader())
+        {
+            if (!reader.Read()) throw new InvalidOperationException("The preserved native record is missing. Nothing was changed.");
+            entityBytes = (byte[])reader[0];
+        }
+        if (Convert.ToHexStringLower(SHA256.HashData(entityBytes)) != originalHash)
+            throw new InvalidOperationException("The preserved native record failed its integrity check. Nothing was changed.");
+
+        byte[] currentBytes;
+        string currentHash;
+        using (var cmd = Command("SELECT snapshots.data,saves.hash FROM saves JOIN snapshots ON snapshots.hash=saves.hash WHERE saves.id=$id", null, ("$id", saveId)))
+        using (var reader = cmd.ExecuteReader())
+        {
+            if (!reader.Read()) throw new InvalidOperationException("The managed save copy no longer exists.");
+            currentBytes = (byte[])reader[0]; currentHash = reader.GetString(1);
+        }
+        if (Convert.ToHexStringLower(SHA256.HashData(currentBytes)) != currentHash)
+            throw new InvalidOperationException("The managed save copy failed its integrity check. Nothing was changed.");
+        if (expectedHash != null && expectedHash != currentHash)
+            throw new InvalidOperationException("The managed save changed after inspection. Reload it and review the withdrawal again.");
+
+        var before = SaveReader.Read(currentBytes);
+        var saveName = Convert.ToString(Scalar("SELECT name FROM saves WHERE id=$id", null, ("$id", saveId)))!;
+        if (before.Format != nativeFormat)
+            throw new InvalidOperationException($"Cross-format withdrawal is not implemented. This Pokémon is {nativeFormat}; the destination save is {before.Format}. Read-only inspection remains available.");
+        if (targetBox < 0 || targetBox >= before.BoxCount || targetSlot < 0 || targetSlot >= before.SlotsPerBox)
+            throw new InvalidOperationException("The selected destination slot is outside this save's storage layout.");
+        if (before.Boxes[targetBox].Pokemon.Any(p => p.Slot == targetSlot))
+            throw new InvalidOperationException("That save slot is already occupied.");
+
+        var editable = SaveReader.OpenManagedCopy(currentBytes);
+        if (editable.IsBoxSlotLocked(targetBox, targetSlot) || editable.IsBoxSlotOverwriteProtected(targetBox, targetSlot))
+            throw new InvalidOperationException("This game marks the destination slot as protected. Atlas did not change it.");
+        var pk = EntityFormat.GetFromBytes(entityBytes.AsMemory(), editable.Context)
+            ?? throw new InvalidOperationException("The preserved native record could not be decoded for this save.");
+        // No import adaptation: the preserved record must not be rewritten.
+        editable.SetBoxSlotAtIndex(pk, targetBox, targetSlot, EntityImportSettings.None);
+        var updatedBytes = editable.Write().ToArray();
+        var after = SaveReader.Read(updatedBytes);
+        if (after.Game != before.Game || after.Boxed != before.Boxed + 1 ||
+            !after.Boxes[targetBox].Pokemon.Any(p => p.Slot == targetSlot))
+            throw new InvalidOperationException("Atlas could not verify a one-slot managed-copy withdrawal. Nothing was changed.");
+        if (!SaveReader.OpenManagedCopy(updatedBytes).GetBoxSlotAtIndex(targetBox, targetSlot).Data.ToArray().AsSpan().SequenceEqual(entityBytes))
+            throw new InvalidOperationException("The written record would differ from the preserved original. Nothing was changed.");
+        var updatedHash = Convert.ToHexStringLower(SHA256.HashData(updatedBytes));
+        var now = DateTimeOffset.UtcNow.ToString("O");
+        var transactionId = operationId ?? Guid.NewGuid().ToString();
+        var summary = new BoxedPokemon(targetSlot, species, speciesName, nickname, level, form, shiny != 0, gender, isEgg != 0, true);
+        if (previewOnly)
+        {
+            return new
+            {
+                operationId = transactionId, pokemonId, saveId, saveName, atlasBoxId, atlasSlot, targetBox, targetSlot,
+                expectedHash = currentHash, pokemon = summary, resultHash = updatedHash,
+                warning = "Managed copy only. Original file unchanged. Structural validation is not gameplay or legitimacy evidence.",
+            };
+        }
+        var journalDetail = JsonSerializer.Serialize(new
+        {
+            transactionId, pokemonId, saveId, atlasBoxId, atlasSlot, targetBox, targetSlot,
+            sourceHash = currentHash, targetHash = updatedHash, pokemonHash = originalHash,
+        });
+
+        using (var prepare = db.BeginTransaction())
+        {
+            Execute("INSERT OR IGNORE INTO save_backups VALUES($id,$save,$hash,'Before withdrawal',$now)", prepare,
+                ("$id", Guid.NewGuid().ToString()), ("$save", saveId), ("$hash", currentHash), ("$now", now));
+            Execute("""
+                INSERT INTO withdraw_journal(
+                    id,operation,status,save_id,source_hash,target_hash,pokemon_hash,pokemon_id,
+                    target_box,target_slot,atlas_box_id,atlas_slot,detail,prepared_at,completed_at)
+                VALUES($id,'withdraw','prepared',$save,$sourceHash,$targetHash,$pokemonHash,$pokemonId,
+                       $targetBox,$targetSlot,$atlasBox,$atlasSlot,$detail,$now,NULL)
+                """, prepare,
+                ("$id", transactionId), ("$save", saveId), ("$sourceHash", currentHash), ("$targetHash", updatedHash),
+                ("$pokemonHash", originalHash), ("$pokemonId", pokemonId), ("$targetBox", targetBox),
+                ("$targetSlot", targetSlot), ("$atlasBox", atlasBoxId), ("$atlasSlot", atlasSlot),
+                ("$detail", journalDetail), ("$now", now));
+            prepare.Commit();
+        }
+
+        try
+        {
+            using var tx = db.BeginTransaction();
+            if (Convert.ToInt32(Scalar("""
+                SELECT count(*) FROM individuals JOIN locations ON locations.pokemon_id=individuals.id
+                WHERE individuals.id=$id AND individuals.locked=0 AND locations.kind='atlas' AND locations.box_id=$box AND locations.slot=$slot
+                """, tx, ("$id", pokemonId), ("$box", atlasBoxId), ("$slot", atlasSlot))) != 1)
+                throw new InvalidOperationException("The Atlas location changed while the withdrawal was being prepared. Nothing was committed.");
+            Execute("INSERT OR IGNORE INTO snapshots VALUES($hash,$data,$now)", tx, ("$hash", updatedHash), ("$data", updatedBytes), ("$now", now));
+            Execute("UPDATE saves SET hash=$hash,boxed=$boxed WHERE id=$id AND hash=$old", tx,
+                ("$hash", updatedHash), ("$boxed", after.Boxed), ("$id", saveId), ("$old", currentHash));
+            if (Convert.ToInt32(Scalar("SELECT changes()", tx)) != 1)
+                throw new InvalidOperationException("The managed save changed while the withdrawal was being prepared. Nothing was committed.");
+            // The identity stays; only its one logical location moves.
+            if (Execute("UPDATE locations SET kind='save',box_id=NULL,slot=NULL,save_id=$save WHERE pokemon_id=$id AND kind='atlas'", tx,
+                    ("$save", saveId), ("$id", pokemonId)) != 1)
+                throw new InvalidOperationException("The Atlas location changed while the withdrawal was being prepared. Nothing was committed.");
+            Execute("INSERT INTO events(kind,detail,created_at) VALUES('withdraw',$detail,$now)", tx, ("$detail", journalDetail), ("$now", now));
+            if (Execute("UPDATE withdraw_journal SET status='committed',completed_at=$now WHERE id=$id AND status='prepared'", tx,
+                    ("$now", now), ("$id", transactionId)) != 1)
+                throw new InvalidOperationException("The withdrawal journal is unavailable. Nothing was committed.");
+            tx.Commit();
+        }
+        catch
+        {
+            CompletePreparedWithdrawal(transactionId, "aborted", "Withdrawal preparation failed before the ownership change committed.");
+            throw;
+        }
+        return State();
+    }
+    private void CompletePreparedWithdrawal(string id, string status, string recoveryNote)
+    {
+        var now = DateTimeOffset.UtcNow.ToString("O");
+        using var tx = db.BeginTransaction();
+        if (Execute("UPDATE withdraw_journal SET status=$status,completed_at=$now WHERE id=$id AND status='prepared'", tx,
+                ("$status", status), ("$now", now), ("$id", id)) == 1)
+            Execute("INSERT INTO events(kind,detail,created_at) VALUES('recovery',$detail,$now)", tx,
+                ("$detail", JsonSerializer.Serialize(new { transactionId = id, status, recoveryNote })), ("$now", now));
+        tx.Commit();
+    }
+    private void RecoverPreparedWithdrawals()
+    {
+        var pending = new List<(string Id, string SaveId, string SourceHash, string PokemonId)>();
+        using (var cmd = Command("SELECT id,save_id,source_hash,pokemon_id FROM withdraw_journal WHERE status='prepared'", null))
+        using (var reader = cmd.ExecuteReader())
+            while (reader.Read()) pending.Add((reader.GetString(0), reader.GetString(1), reader.GetString(2), reader.GetString(3)));
+        foreach (var operation in pending)
+        {
+            using var tx = db.BeginTransaction();
+            var currentHash = Convert.ToString(Scalar("SELECT hash FROM saves WHERE id=$id", tx, ("$id", operation.SaveId)));
+            var stillStored = Convert.ToInt32(Scalar("SELECT count(*) FROM locations WHERE pokemon_id=$id AND kind='atlas'", tx, ("$id", operation.PokemonId))) != 0;
+            // Unchanged save plus an Atlas location means nothing happened.
+            var status = currentHash == operation.SourceHash && stillStored ? "aborted" : "conflict";
+            var now = DateTimeOffset.UtcNow.ToString("O");
+            if (Execute("UPDATE withdraw_journal SET status=$status,completed_at=$now WHERE id=$id AND status='prepared'", tx,
+                ("$status", status), ("$now", now), ("$id", operation.Id)) == 1)
+                Execute("INSERT INTO events(kind,detail,created_at) VALUES('recovery',$detail,$now)", tx,
+                    ("$detail", JsonSerializer.Serialize(new { transactionId = operation.Id, status, recoveryNote = "Startup reconciliation; conflicting evidence requires manual review." })), ("$now", now));
+            tx.Commit();
+        }
     }
     public object MovePokemon(string id, string boxId, int slot)
     {
@@ -605,6 +899,10 @@ public sealed class CollectionStore : IDisposable
         if (pendingTransactions > 0) findings.Add($"Unfinished transaction journals: {pendingTransactions}.");
         var transactionConflicts = Convert.ToInt32(Scalar("SELECT count(*) FROM transaction_journal WHERE status='conflict'"));
         if (transactionConflicts > 0) findings.Add($"Transaction recovery conflicts requiring review: {transactionConflicts}.");
+        var pendingWithdrawals = Convert.ToInt32(Scalar("SELECT count(*) FROM withdraw_journal WHERE status='prepared'"));
+        if (pendingWithdrawals > 0) findings.Add($"Unfinished withdrawal journals: {pendingWithdrawals}.");
+        var withdrawalConflicts = Convert.ToInt32(Scalar("SELECT count(*) FROM withdraw_journal WHERE status='conflict'"));
+        if (withdrawalConflicts > 0) findings.Add($"Withdrawal recovery conflicts requiring review: {withdrawalConflicts}.");
         using var command = db.CreateCommand(); command.CommandText = "SELECT hash,data FROM snapshots";
         using var reader = command.ExecuteReader();
         var checkedSnapshots = 0;

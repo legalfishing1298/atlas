@@ -29,6 +29,7 @@ const empty: Collection = {
   storedPokemon: [],
   dexRegistrations: [],
   transactions: [],
+  withdrawals: [],
   preferences: {
     theme: "light",
     density: "comfortable",

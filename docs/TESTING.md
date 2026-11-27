@@ -37,4 +37,4 @@ Each format records separate `unsupported`, `experimental`, `gameplay verified`,
 
 ## Current verified baseline
 
-On 2026-11-27, with the withdrawal prototype present, `npm run test:sidecar` passed 29 tests and `npm run devtools:smoke` passed its existing deposit flow. This does not exercise withdrawal through the smoke script or establish gameplay/external-write support. The last committed full baseline before the prototype is recorded in `PROGRESS.md`.
+On 2026-11-27 `npm run verify` passed (32 frontend, 2 platform, 34 .NET, 1 IPC, 9 Rust). `npm run devtools:smoke` passed deposit, withdrawal, retry and identity-preserving redeposit. None of this establishes gameplay or external-write support.

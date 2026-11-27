@@ -68,6 +68,7 @@ import { useGamepadNavigation } from "./gamepad";
 
 import { WorkbenchNavigation, type Page } from "./workbench/WorkbenchNavigation";
 import { IntegrationStatus } from "./workbench/IntegrationStatus";
+import { WithdrawReview } from "./workbench/WithdrawReview";
 
 const legacyGameNames: Record<string, string> = {
   E: "Pokémon Emerald",
@@ -121,6 +122,7 @@ export function App() {
   const [name, setName] = useState("");
   const [moveBoxId, setMoveBoxId] = useState("");
   const [moveSlot, setMoveSlot] = useState(0);
+  const [withdrawing, setWithdrawing] = useState<StoredPokemon>();
   const [dexMode, setDexMode] = useState<"current" | "lifetime">("current");
   const [audit, setAudit] = useState<Audit>();
   const [save, setSave] = useState<Save>();
@@ -601,6 +603,7 @@ export function App() {
                         setMoveSlot(selectedPokemon.slot);
                         setModal("move");
                       }}
+                      onWithdraw={() => setWithdrawing(selectedPokemon)}
                       onOpenAssets={() => navigate("Settings")}
                     />
                   ) : (
@@ -1147,6 +1150,23 @@ export function App() {
           </form>
         </Dialog>
       )}
+      {withdrawing && data && (
+        <WithdrawReview
+          pokemon={withdrawing}
+          saves={data.saves}
+          onClose={() => {
+            setWithdrawing(undefined);
+            // An unconfirmed apply may still have committed; reload to show it.
+            void action(async () => setData(await request<Collection>("state")));
+          }}
+          onDone={(next) => {
+            setData(next);
+            setWithdrawing(undefined);
+            setSelectedSlot(null);
+            setNotice("Returned to the managed save. Original file untouched.");
+          }}
+        />
+      )}
       {importPreview && (
         <ImportReviewDialog
           preview={importPreview}
@@ -1168,10 +1188,12 @@ function StoredPokemonInspector({
   onMove,
   onFavorite,
   onLock,
+  onWithdraw,
   onOpenAssets,
   performanceMode,
 }: {
   pokemon: StoredPokemon;
+  onWithdraw: () => void;
   onMove: () => void;
   onFavorite: () => void;
   onLock: () => void;
@@ -1231,6 +1253,10 @@ function StoredPokemonInspector({
       <button onClick={onMove} disabled={!!pokemon.locked}>
         <ArrowLeftRight size={15} />
         {pokemon.locked ? "Unlock to move" : "Move to another slot"}
+      </button>
+      <button onClick={onWithdraw} disabled={!!pokemon.locked}>
+        <ArrowLeftRight size={15} />
+        {pokemon.locked ? "Unlock to return" : "Return to a save"}
       </button>
     </div>
   );

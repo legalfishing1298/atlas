@@ -19,6 +19,7 @@
       <button data-tab="saves">Saves</button>
       <button data-tab="boxes">Boxes</button>
       <button data-tab="deposit">Deposit</button>
+      <button data-tab="withdraw">Withdraw</button>
       <button data-tab="diagnostics">Diagnostics</button>
     </nav>
 
@@ -108,6 +109,33 @@
         <div id="deposit-preview" class="panel empty">No deposit staged.</div>
       </section>
 
+      <section id="tab-withdraw" hidden>
+        <p class="note">
+          Managed withdrawals are enabled for Emerald only. Preview is non-mutating; Apply sends the
+          reviewed hash and operation ID. The preserved native record is written back unchanged, and
+          the Pokémon leaves Atlas storage in the same transaction.
+        </p>
+        <div class="split">
+          <div>
+            <h2>1. Atlas source</h2>
+            <div class="panel">
+              <label>Stored Pokémon <select id="withdraw-pokemon"></select></label>
+            </div>
+          </div>
+          <div>
+            <h2>2. Destination save</h2>
+            <div class="panel">
+              <label>Save <select id="withdraw-save"></select></label>
+              <label>Box <select id="withdraw-target-box"></select></label>
+              <label>Slot <input type="number" id="withdraw-target-slot" min="0" max="29" value="0" /></label>
+              <button id="preview-withdraw">Preview withdrawal</button>
+            </div>
+          </div>
+        </div>
+        <h2>3. Review and apply</h2>
+        <div id="withdraw-preview" class="panel empty">No withdrawal staged.</div>
+      </section>
+
       <section id="tab-diagnostics" hidden>
         <div class="row">
           <button id="refresh-log">Refresh log</button>
@@ -117,7 +145,6 @@
         <h2>Unavailable in this backend</h2>
         <div class="panel">
           <ul class="muted-list">
-            <li>Withdrawals (Atlas → game)</li>
             <li>Writes to external or original save files</li>
             <li>Cross-generation transfers</li>
             <li>Emulator detection, installation, launching</li>
