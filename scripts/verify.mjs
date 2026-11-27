@@ -14,6 +14,12 @@ const environment = {
 
 mkdirSync(environment.DOTNET_CLI_HOME, { recursive: true });
 
+// tauri.conf.json declares `sidecar/` as a bundled resource. That directory is a
+// gitignored publish artifact, so a clean clone or worktree has no such path and
+// tauri-build fails with "resource path `sidecar` doesn't exist" before any Rust
+// test runs. Tests do not execute the sidecar, so an empty placeholder is enough.
+mkdirSync(resolve(root, "apps/desktop/src-tauri/sidecar"), { recursive: true });
+
 function run(command, args) {
   const result = spawnSync(command, args, {
     cwd: root,
