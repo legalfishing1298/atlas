@@ -1,0 +1,13 @@
+# Data schema v5
+
+`boxes`: UUID (initial `box-1`), trimmed name 1–60 characters, unique order. Exactly 30 physical positions in UI.
+
+`preferences`: whitelisted theme, density, slot size and 3D performance mode. `snapshots`: SHA-256 key, exact save or native Pokémon bytes, UTC capture time; updates prohibited. Stored in the same SQLite DB for transactional import and storage. `saves`: UUID, display name, detected game, trainer, unique current managed-copy snapshot FK, boxed count, source filename and UTC import time. These are not active emulator playthroughs. `save_backups`: backup record linked to a save and immutable snapshot. The initial record retains the exact imported bytes after managed-copy deposits; it is not a second physical or disaster-recovery copy.
+
+`individuals`: permanent UUID, immutable native-record snapshot FK, origin classification, quarantine state, display metadata, native format, source managed-save position, deposit time, favorite flag and protection lock. `locations`: one row per individual, constrained location kinds, mutually exclusive box/save context, 0–29 slot range and unique occupied slot. A managed-copy deposit transaction serializes and reparses a one-slot removal, stores the lossless native record, updates the managed copy, inserts the individual and assigns its Atlas location atomically. In-Atlas moves update only the location row and append an event; protected individuals cannot move until explicitly unlocked.
+
+`dex_registrations`: lifetime first-observed species/form registration created only by a successful Atlas deposit. It stores the first UUID and observation time plus a conservative eligibility classification. Current LivingDex membership is derived from active `atlas` locations; historical registrations are not owned duplicates and do not create Pokémon.
+
+`events`: append-only inspection, deposit, move and metadata-change events, no update/delete. `PRAGMA user_version=5`. The v1-to-v2 migration creates and verifies an online SQLite backup before adding source filenames and initial backup records; v3 adds storage metadata and source-position uniqueness; v4 adds and backfills lifetime LivingDex registration from existing valid deposited individuals; v5 adds the balanced 3D-performance default. New databases apply the same transactional migrations. A newer schema is refused.
+
+Not yet modeled: full identity fingerprints/reconciliation, external-save transfer journals, escrow, tags/teams/awards/representatives, collection-backup restore/import, sync. Manual export creates an online, integrity-checked standalone copy of the complete database without changing schema or live state. External save writes, withdrawals and cross-game transfers remain disabled.

@@ -1,0 +1,7 @@
+# Transfer safety gate
+
+External-save transfer commands fail closed in this milestone. UI Apply Transfers is disabled. Native file writes, withdrawal, generation and arbitrary filesystem commands are not exposed. A narrowly scoped local-storage deposit is available: it removes one validated boxed record from Atlas's in-database managed working copy, reparses the serialized result, retains the immutable imported backup and native record, then creates one Atlas UUID/location in the same SQLite transaction. It never writes to the user's original file and is not evidence that emulator/console writes are safe.
+
+Before implementing a first real route: obtain authorized fixture copies; record checksums, version and provenance; prove party/unrelated-byte preservation; implement nonmutating plans, stale-file/access/game-closure validation, protected identity fields, durable backups/journal, temp serialization/reparse, verified replacement, DB reconciliation, interruption recovery and idempotency. No multi-resource atomicity claim based on SQLite alone.
+
+Maintain immutable original bytes, one active logical location, conservative identity matching, game profiles and archived fields. Reject ambiguous/duplicate identity rather than silently claiming copies. Preserve shininess/gender; no improvements, arbitrary editing, manual awards or generated production Pokémon. Import alone does not deposit; a user must explicitly choose Store in Atlas. Transfer staging does not write. These are implementation requirements, not claims of external transfer compatibility.

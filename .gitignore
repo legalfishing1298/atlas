@@ -1,0 +1,18 @@
+node_modules/
+dist/
+**/target/
+**/bin/
+**/obj/
+**/publish/
+.local/
+.environment-check/
+apps/desktop/src-tauri/sidecar/
+playwright-report/
+test-results/
+*.db
+*.db-shm
+*.db-wal
+.DS_Store
+*.tsbuildinfo
+# Unused third-party game artwork; rights not verified for redistribution.
+apps/desktop/public/game-icons/

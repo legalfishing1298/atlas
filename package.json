@@ -1,0 +1,21 @@
+{
+  "name": "atlas",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "apps/desktop"
+  ],
+  "scripts": {
+    "dev": "node scripts/desktop.mjs dev",
+    "build": "node scripts/desktop.mjs build",
+    "build:web": "npm run build --workspace apps/desktop",
+    "test": "npm run test --workspace apps/desktop",
+    "test:sidecar": "dotnet test tests/Atlas.Sidecar.Tests",
+    "sidecar": "node scripts/desktop.mjs sidecar",
+    "build:debug": "node scripts/desktop.mjs build --debug",
+    "build:steamos": "node scripts/steamos.mjs",
+    "test:platform": "node --test tests/platform.test.mjs",
+    "verify": "node scripts/verify.mjs"
+  }
+}
