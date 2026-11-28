@@ -6,8 +6,9 @@ This file is a working compliance index, not legal advice and not yet a distribu
 
 | Component | Purpose | Version/source | License status |
 |---|---|---|---|
-| PKHeX.Core | Native save/Pokémon parsing and current managed-copy mutation | NuGet `26.10.18`; upstream `kwsch/PKHeX` | Reported GPL-3.0-or-later; final combined-work/source-distribution review required. |
-| Microsoft.Data.Sqlite / SQLitePCLRaw / SQLite | Persistence | Locked package graph in sidecar | Include applicable package notices and SQLite public-domain statement. |
+| PKForge (Domain, Engine, Infrastructure) | Pokémon processing, bank, transfers, backups | submodule `c1d12b6` | GPL-3.0-or-later; Atlas distribution must comply. |
+| PKForge-PKHeX | Native formats | submodule `0ef324a7` | GPLv3. |
+| PKHeX-Plugins (compiled via PKForge.AutoMod) | Referenced by PKForge.Engine; not exposed | submodule `8e80759a` | MIT. |
 | Tauri | Desktop shell | Cargo lockfile | Include exact locked crates and licenses in generated release inventory. |
 | React, Vite, Vitest and JS dependencies | UI/build/test | `package-lock.json` | Generate exact production dependency notice inventory before release. |
 | Lucide React | Interface icons | `package-lock.json` | Preserve package license/attribution. |
@@ -18,4 +19,4 @@ PKForge, PKForge-PKHeX, FullDex, OpenHome, PKVault, PkManager, OpenHomeNX, EmuDe
 
 ## Artwork and game data
 
-Pokémon sprites, models, game artwork, logos, sounds, ROMs, firmware, BIOS files, and keys have rights independent of software source licenses. Atlas currently bundles only user-supplied Atlas branding. The production direction is 2D-only; no Pokémon 3D model pack may be downloaded or bundled for Atlas. User-selected local assets remain device-local and are not evidence of redistribution rights.
+Pokémon sprites, models, game artwork, logos, sounds, ROMs, firmware, BIOS files, and keys have rights independent of software source licenses. Atlas bundles its own branding and, by owner decision for private use only, Pokémon artwork in `art/` (rights unverified; see `art/README.md`). The production direction is 2D-only; no Pokémon 3D model pack may be downloaded or bundled for Atlas. User-selected local assets remain device-local and are not evidence of redistribution rights.

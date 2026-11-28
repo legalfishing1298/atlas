@@ -1,0 +1,594 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-28T13:00:00+00:00",
+  "title": "Design System: Atlas",
+  "extensions": {
+    "colorMeta": {
+      "atomic-purple": {
+        "role": "primary",
+        "displayName": "Atomic Purple",
+        "canonical": "#6b4fa3",
+        "tonalRamp": [
+          "color-mix(in oklch, #6b4fa3 30%, black)",
+          "color-mix(in oklch, #6b4fa3 50%, black)",
+          "color-mix(in oklch, #6b4fa3 70%, black)",
+          "color-mix(in oklch, #6b4fa3 85%, black)",
+          "color-mix(in oklch, #6b4fa3 100%, white)",
+          "color-mix(in oklch, #6b4fa3 65%, white)",
+          "color-mix(in oklch, #6b4fa3 35%, white)",
+          "color-mix(in oklch, #6b4fa3 12%, white)"
+        ]
+      },
+      "power-led": {
+        "role": "secondary",
+        "displayName": "Power LED",
+        "canonical": "#e0303a",
+        "tonalRamp": [
+          "color-mix(in oklch, #e0303a 30%, black)",
+          "color-mix(in oklch, #e0303a 50%, black)",
+          "color-mix(in oklch, #e0303a 70%, black)",
+          "color-mix(in oklch, #e0303a 85%, black)",
+          "color-mix(in oklch, #e0303a 100%, white)",
+          "color-mix(in oklch, #e0303a 65%, white)",
+          "color-mix(in oklch, #e0303a 35%, white)",
+          "color-mix(in oklch, #e0303a 12%, white)"
+        ]
+      },
+      "shiny-gold": {
+        "role": "tertiary",
+        "displayName": "Shiny Gold",
+        "canonical": "#d9a300",
+        "tonalRamp": [
+          "color-mix(in oklch, #d9a300 30%, black)",
+          "color-mix(in oklch, #d9a300 50%, black)",
+          "color-mix(in oklch, #d9a300 70%, black)",
+          "color-mix(in oklch, #d9a300 85%, black)",
+          "color-mix(in oklch, #d9a300 100%, white)",
+          "color-mix(in oklch, #d9a300 65%, white)",
+          "color-mix(in oklch, #d9a300 35%, white)",
+          "color-mix(in oklch, #d9a300 12%, white)"
+        ]
+      },
+      "ground": {
+        "role": "neutral",
+        "displayName": "Ground",
+        "canonical": "#f2f2f5",
+        "tonalRamp": [
+          "color-mix(in oklch, #f2f2f5 30%, black)",
+          "color-mix(in oklch, #f2f2f5 50%, black)",
+          "color-mix(in oklch, #f2f2f5 70%, black)",
+          "color-mix(in oklch, #f2f2f5 85%, black)",
+          "color-mix(in oklch, #f2f2f5 100%, white)",
+          "color-mix(in oklch, #f2f2f5 65%, white)",
+          "color-mix(in oklch, #f2f2f5 35%, white)",
+          "color-mix(in oklch, #f2f2f5 12%, white)"
+        ]
+      },
+      "surface": {
+        "role": "neutral",
+        "displayName": "Surface",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "color-mix(in oklch, #ffffff 30%, black)",
+          "color-mix(in oklch, #ffffff 50%, black)",
+          "color-mix(in oklch, #ffffff 70%, black)",
+          "color-mix(in oklch, #ffffff 85%, black)",
+          "color-mix(in oklch, #ffffff 100%, white)",
+          "color-mix(in oklch, #ffffff 65%, white)",
+          "color-mix(in oklch, #ffffff 35%, white)",
+          "color-mix(in oklch, #ffffff 12%, white)"
+        ]
+      },
+      "fill": {
+        "role": "neutral",
+        "displayName": "Fill",
+        "canonical": "#e6e6eb",
+        "tonalRamp": [
+          "color-mix(in oklch, #e6e6eb 30%, black)",
+          "color-mix(in oklch, #e6e6eb 50%, black)",
+          "color-mix(in oklch, #e6e6eb 70%, black)",
+          "color-mix(in oklch, #e6e6eb 85%, black)",
+          "color-mix(in oklch, #e6e6eb 100%, white)",
+          "color-mix(in oklch, #e6e6eb 65%, white)",
+          "color-mix(in oklch, #e6e6eb 35%, white)",
+          "color-mix(in oklch, #e6e6eb 12%, white)"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "canonical": "#1a1b22",
+        "tonalRamp": [
+          "color-mix(in oklch, #1a1b22 30%, black)",
+          "color-mix(in oklch, #1a1b22 50%, black)",
+          "color-mix(in oklch, #1a1b22 70%, black)",
+          "color-mix(in oklch, #1a1b22 85%, black)",
+          "color-mix(in oklch, #1a1b22 100%, white)",
+          "color-mix(in oklch, #1a1b22 65%, white)",
+          "color-mix(in oklch, #1a1b22 35%, white)",
+          "color-mix(in oklch, #1a1b22 12%, white)"
+        ]
+      },
+      "muted": {
+        "role": "neutral",
+        "displayName": "Muted",
+        "canonical": "#686a73",
+        "tonalRamp": [
+          "color-mix(in oklch, #686a73 30%, black)",
+          "color-mix(in oklch, #686a73 50%, black)",
+          "color-mix(in oklch, #686a73 70%, black)",
+          "color-mix(in oklch, #686a73 85%, black)",
+          "color-mix(in oklch, #686a73 100%, white)",
+          "color-mix(in oklch, #686a73 65%, white)",
+          "color-mix(in oklch, #686a73 35%, white)",
+          "color-mix(in oklch, #686a73 12%, white)"
+        ]
+      },
+      "line": {
+        "role": "neutral",
+        "displayName": "Line",
+        "canonical": "#dcdce3",
+        "tonalRamp": [
+          "color-mix(in oklch, #dcdce3 30%, black)",
+          "color-mix(in oklch, #dcdce3 50%, black)",
+          "color-mix(in oklch, #dcdce3 70%, black)",
+          "color-mix(in oklch, #dcdce3 85%, black)",
+          "color-mix(in oklch, #dcdce3 100%, white)",
+          "color-mix(in oklch, #dcdce3 65%, white)",
+          "color-mix(in oklch, #dcdce3 35%, white)",
+          "color-mix(in oklch, #dcdce3 12%, white)"
+        ]
+      },
+      "blank-plastic": {
+        "role": "neutral",
+        "displayName": "Blank Plastic",
+        "canonical": "#c9c9cf",
+        "tonalRamp": [
+          "color-mix(in oklch, #c9c9cf 30%, black)",
+          "color-mix(in oklch, #c9c9cf 50%, black)",
+          "color-mix(in oklch, #c9c9cf 70%, black)",
+          "color-mix(in oklch, #c9c9cf 85%, black)",
+          "color-mix(in oklch, #c9c9cf 100%, white)",
+          "color-mix(in oklch, #c9c9cf 65%, white)",
+          "color-mix(in oklch, #c9c9cf 35%, white)",
+          "color-mix(in oklch, #c9c9cf 12%, white)"
+        ]
+      },
+      "label-paper": {
+        "role": "neutral",
+        "displayName": "Label Paper",
+        "canonical": "#f4f4f6",
+        "tonalRamp": [
+          "color-mix(in oklch, #f4f4f6 30%, black)",
+          "color-mix(in oklch, #f4f4f6 50%, black)",
+          "color-mix(in oklch, #f4f4f6 70%, black)",
+          "color-mix(in oklch, #f4f4f6 85%, black)",
+          "color-mix(in oklch, #f4f4f6 100%, white)",
+          "color-mix(in oklch, #f4f4f6 65%, white)",
+          "color-mix(in oklch, #f4f4f6 35%, white)",
+          "color-mix(in oklch, #f4f4f6 12%, white)"
+        ]
+      },
+      "danger": {
+        "role": "neutral",
+        "displayName": "Danger",
+        "canonical": "#d70015",
+        "tonalRamp": [
+          "color-mix(in oklch, #d70015 30%, black)",
+          "color-mix(in oklch, #d70015 50%, black)",
+          "color-mix(in oklch, #d70015 70%, black)",
+          "color-mix(in oklch, #d70015 85%, black)",
+          "color-mix(in oklch, #d70015 100%, white)",
+          "color-mix(in oklch, #d70015 65%, white)",
+          "color-mix(in oklch, #d70015 35%, white)",
+          "color-mix(in oklch, #d70015 12%, white)"
+        ]
+      },
+      "atomic-purple-dark": {
+        "role": "primary",
+        "displayName": "Atomic Purple (dark)",
+        "canonical": "#a58cf0",
+        "tonalRamp": [
+          "color-mix(in oklch, #a58cf0 30%, black)",
+          "color-mix(in oklch, #a58cf0 50%, black)",
+          "color-mix(in oklch, #a58cf0 70%, black)",
+          "color-mix(in oklch, #a58cf0 85%, black)",
+          "color-mix(in oklch, #a58cf0 100%, white)",
+          "color-mix(in oklch, #a58cf0 65%, white)",
+          "color-mix(in oklch, #a58cf0 35%, white)",
+          "color-mix(in oklch, #a58cf0 12%, white)"
+        ]
+      },
+      "power-led-dark": {
+        "role": "secondary",
+        "displayName": "Power LED (dark)",
+        "canonical": "#ff4a50",
+        "tonalRamp": [
+          "color-mix(in oklch, #ff4a50 30%, black)",
+          "color-mix(in oklch, #ff4a50 50%, black)",
+          "color-mix(in oklch, #ff4a50 70%, black)",
+          "color-mix(in oklch, #ff4a50 85%, black)",
+          "color-mix(in oklch, #ff4a50 100%, white)",
+          "color-mix(in oklch, #ff4a50 65%, white)",
+          "color-mix(in oklch, #ff4a50 35%, white)",
+          "color-mix(in oklch, #ff4a50 12%, white)"
+        ]
+      },
+      "ground-dark": {
+        "role": "neutral",
+        "displayName": "Ground (dark)",
+        "canonical": "#141519",
+        "tonalRamp": [
+          "color-mix(in oklch, #141519 30%, black)",
+          "color-mix(in oklch, #141519 50%, black)",
+          "color-mix(in oklch, #141519 70%, black)",
+          "color-mix(in oklch, #141519 85%, black)",
+          "color-mix(in oklch, #141519 100%, white)",
+          "color-mix(in oklch, #141519 65%, white)",
+          "color-mix(in oklch, #141519 35%, white)",
+          "color-mix(in oklch, #141519 12%, white)"
+        ]
+      },
+      "surface-dark": {
+        "role": "neutral",
+        "displayName": "Surface (dark)",
+        "canonical": "#1d1e24",
+        "tonalRamp": [
+          "color-mix(in oklch, #1d1e24 30%, black)",
+          "color-mix(in oklch, #1d1e24 50%, black)",
+          "color-mix(in oklch, #1d1e24 70%, black)",
+          "color-mix(in oklch, #1d1e24 85%, black)",
+          "color-mix(in oklch, #1d1e24 100%, white)",
+          "color-mix(in oklch, #1d1e24 65%, white)",
+          "color-mix(in oklch, #1d1e24 35%, white)",
+          "color-mix(in oklch, #1d1e24 12%, white)"
+        ]
+      },
+      "fill-dark": {
+        "role": "neutral",
+        "displayName": "Fill (dark)",
+        "canonical": "#2a2b32",
+        "tonalRamp": [
+          "color-mix(in oklch, #2a2b32 30%, black)",
+          "color-mix(in oklch, #2a2b32 50%, black)",
+          "color-mix(in oklch, #2a2b32 70%, black)",
+          "color-mix(in oklch, #2a2b32 85%, black)",
+          "color-mix(in oklch, #2a2b32 100%, white)",
+          "color-mix(in oklch, #2a2b32 65%, white)",
+          "color-mix(in oklch, #2a2b32 35%, white)",
+          "color-mix(in oklch, #2a2b32 12%, white)"
+        ]
+      },
+      "ink-dark": {
+        "role": "neutral",
+        "displayName": "Ink (dark)",
+        "canonical": "#f3f3f6",
+        "tonalRamp": [
+          "color-mix(in oklch, #f3f3f6 30%, black)",
+          "color-mix(in oklch, #f3f3f6 50%, black)",
+          "color-mix(in oklch, #f3f3f6 70%, black)",
+          "color-mix(in oklch, #f3f3f6 85%, black)",
+          "color-mix(in oklch, #f3f3f6 100%, white)",
+          "color-mix(in oklch, #f3f3f6 65%, white)",
+          "color-mix(in oklch, #f3f3f6 35%, white)",
+          "color-mix(in oklch, #f3f3f6 12%, white)"
+        ]
+      },
+      "muted-dark": {
+        "role": "neutral",
+        "displayName": "Muted (dark)",
+        "canonical": "#a3a4ad",
+        "tonalRamp": [
+          "color-mix(in oklch, #a3a4ad 30%, black)",
+          "color-mix(in oklch, #a3a4ad 50%, black)",
+          "color-mix(in oklch, #a3a4ad 70%, black)",
+          "color-mix(in oklch, #a3a4ad 85%, black)",
+          "color-mix(in oklch, #a3a4ad 100%, white)",
+          "color-mix(in oklch, #a3a4ad 65%, white)",
+          "color-mix(in oklch, #a3a4ad 35%, white)",
+          "color-mix(in oklch, #a3a4ad 12%, white)"
+        ]
+      },
+      "line-dark": {
+        "role": "neutral",
+        "displayName": "Line (dark)",
+        "canonical": "#30313a",
+        "tonalRamp": [
+          "color-mix(in oklch, #30313a 30%, black)",
+          "color-mix(in oklch, #30313a 50%, black)",
+          "color-mix(in oklch, #30313a 70%, black)",
+          "color-mix(in oklch, #30313a 85%, black)",
+          "color-mix(in oklch, #30313a 100%, white)",
+          "color-mix(in oklch, #30313a 65%, white)",
+          "color-mix(in oklch, #30313a 35%, white)",
+          "color-mix(in oklch, #30313a 12%, white)"
+        ]
+      },
+      "blank-plastic-dark": {
+        "role": "neutral",
+        "displayName": "Blank Plastic (dark)",
+        "canonical": "#4a4b53",
+        "tonalRamp": [
+          "color-mix(in oklch, #4a4b53 30%, black)",
+          "color-mix(in oklch, #4a4b53 50%, black)",
+          "color-mix(in oklch, #4a4b53 70%, black)",
+          "color-mix(in oklch, #4a4b53 85%, black)",
+          "color-mix(in oklch, #4a4b53 100%, white)",
+          "color-mix(in oklch, #4a4b53 65%, white)",
+          "color-mix(in oklch, #4a4b53 35%, white)",
+          "color-mix(in oklch, #4a4b53 12%, white)"
+        ]
+      },
+      "danger-dark": {
+        "role": "neutral",
+        "displayName": "Danger (dark)",
+        "canonical": "#ff6961",
+        "tonalRamp": [
+          "color-mix(in oklch, #ff6961 30%, black)",
+          "color-mix(in oklch, #ff6961 50%, black)",
+          "color-mix(in oklch, #ff6961 70%, black)",
+          "color-mix(in oklch, #ff6961 85%, black)",
+          "color-mix(in oklch, #ff6961 100%, white)",
+          "color-mix(in oklch, #ff6961 65%, white)",
+          "color-mix(in oklch, #ff6961 35%, white)",
+          "color-mix(in oklch, #ff6961 12%, white)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "The game's name in the console field, on Home and the game page."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Page title on screens without a console field, followed by a Muted count."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Section headings."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Everything else."
+      },
+      "caption": {
+        "displayName": "Caption",
+        "purpose": "Game name under a shelf cartridge."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "One line of state; dense details."
+      },
+      "sticker": {
+        "displayName": "Sticker",
+        "purpose": "Game name printed on a label with no art, in the game's dark tone."
+      }
+    },
+    "shadows": [
+      {
+        "name": "plastic",
+        "value": "inset 0 -4px 0 #0002, inset 0 1px 0 #fff4",
+        "purpose": "Every cartridge: base band and top highlight."
+      },
+      {
+        "name": "slot-lip",
+        "value": "0 3px 6px #0003",
+        "purpose": "The slot across the console field's top edge."
+      },
+      {
+        "name": "popover",
+        "value": "0 14px 40px #0004",
+        "purpose": "Popovers."
+      },
+      {
+        "name": "floating-bar",
+        "value": "0 10px 30px #0003",
+        "purpose": "The apply bar."
+      },
+      {
+        "name": "dragged",
+        "value": "drop-shadow(0 6px 10px #0005)",
+        "purpose": "An item being dragged (filter)."
+      }
+    ],
+    "motion": [
+      {
+        "name": "pull",
+        "value": "transform .35s cubic-bezier(.16,1,.3,1)",
+        "purpose": "Shelf cartridge lifts 8px on hover or focus."
+      },
+      {
+        "name": "insert",
+        "value": "insert .6s cubic-bezier(.16,1,.3,1)",
+        "purpose": "Featured cartridge slides up 22px into its slot on arrival."
+      },
+      {
+        "name": "reduced",
+        "value": "none",
+        "purpose": "prefers-reduced-motion removes all transitions and animations."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "compact",
+        "value": "900px"
+      },
+      {
+        "name": "stacked",
+        "value": "700px"
+      }
+    ],
+    "gameShell": {
+      "shell": "color-mix(in oklch, light 62%, dark)",
+      "field": "oklch(from var(--shell) calc(l * .62) calc(c * .75) h)",
+      "fallback": [
+        "#818cf8",
+        "#312e81"
+      ],
+      "source": "LOOKS in apps/desktop/src/art.tsx",
+      "fieldFallback": "color-mix(in oklch, shell 58%, #000)",
+      "fieldWidth": "fit-content, max-width 100%, right padding clamp(40px, 8vw, 120px); remaining width is page ground. In the game page column the field fills the shared fit-content measure."
+    },
+    "layout": {
+      "pageHead": "headline page title, then on the same baseline (12px gap) a Muted count of distinct games, adding saves only when they differ",
+      "libraryWall": "wrapping shelf, row gap 22px, slots clamp(136px,14vw,176px); each ledge reaches back over the gap so rows end at their last cartridge; no side padding or negative margin, overflow clips each row's first ledge at the cartridge edge; slot focus rings inset (outline-offset -3px)",
+      "gameColumn": "display grid, gap 22px, width fit-content, max-width 100%; field, notice and facts share one measure"
+    }
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Main action on a panel or dialog, and Add a Save on an empty console.",
+      "html": "<button class=\"ds-primary\">Apply</button>",
+      "css": ".ds-primary{font:14px/1.45 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;border:1px solid transparent;cursor:pointer;display:inline-flex;align-items:center;gap:7px;background:#6b4fa3;color:#fff;border-radius:10px;padding:8px 14px;min-height:38px}.ds-primary:disabled{opacity:.45}.ds-primary:focus-visible{outline:3px solid #6b4fa3;outline-offset:3px}"
+    },
+    {
+      "name": "Button",
+      "kind": "button",
+      "refersTo": "button",
+      "description": "Secondary action.",
+      "html": "<button class=\"ds-button\">Cancel</button>",
+      "css": ".ds-button{font:14px/1.45 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;border:1px solid transparent;cursor:pointer;display:inline-flex;align-items:center;gap:7px;background:#e6e6eb;color:#1a1b22;border-radius:10px;padding:8px 14px;min-height:38px}.ds-button:focus-visible{outline:3px solid #6b4fa3;outline-offset:3px}"
+    },
+    {
+      "name": "Play and View Game on the field",
+      "kind": "button",
+      "refersTo": "button-play",
+      "description": "The console field's main and secondary actions, on the game's field colour. A disabled Play keeps full opacity as an outline: transparent, 1.5px inset ring of white at 40%, label white at 62%; never a tint.",
+      "html": "<div class=\"ds-field-actions\"><button class=\"ds-play\"><svg width=\"15\" height=\"15\" viewBox=\"0 0 24 24\" fill=\"currentColor\" aria-hidden=\"true\"><path d=\"M6 3l14 9-14 9z\"/></svg> Play</button><button class=\"ds-on-field\">View Game</button></div>",
+      "css": ".ds-field-actions{display:flex;gap:10px;padding:24px;border-radius:18px;width:fit-content;max-width:100%;padding-right:clamp(40px,8vw,120px);background:color-mix(in oklch,color-mix(in oklch,#fb923c 62%,#991b1b) 58%,#000)}@supports (color:oklch(from red l c h)){.ds-field-actions{background:oklch(from color-mix(in oklch,#fb923c 62%,#991b1b) calc(l * .62) calc(c * .75) h)}}.ds-play{font:14px/1.45 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;border:1px solid transparent;cursor:pointer;display:inline-flex;align-items:center;gap:7px;background:#fff;color:#16171d;font-weight:650;padding:10px 24px;min-height:44px;border-radius:12px}.ds-play:hover{background:#ececf0}.ds-on-field{font:14px/1.45 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;border:1px solid transparent;cursor:pointer;display:inline-flex;align-items:center;gap:7px;background:color-mix(in srgb,#fff 16%,transparent);color:#fff;font-weight:600;padding:10px 20px;min-height:44px;border-radius:12px}.ds-on-field:hover{background:color-mix(in srgb,#fff 26%,transparent)}.ds-play:focus-visible,.ds-on-field:focus-visible{outline:3px solid #fff;outline-offset:3px}.ds-play:disabled{cursor:default;background:transparent;box-shadow:inset 0 0 0 1.5px color-mix(in srgb,#fff 40%,transparent);color:color-mix(in srgb,#fff 62%,transparent)}"
+    },
+    {
+      "name": "Tabs with power LED",
+      "kind": "nav",
+      "refersTo": "tab-current",
+      "description": "Centred text tabs; the current one is Ink with a red LED beneath.",
+      "html": "<nav class=\"ds-tabs\"><button aria-current=\"page\">Home</button><button>Library</button><button>Collection</button></nav>",
+      "css": ".ds-tabs{display:flex;gap:4px}.ds-tabs button{font:14px/1.45 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;border:1px solid transparent;cursor:pointer;display:inline-flex;align-items:center;gap:7px;position:relative;background:transparent;border-radius:8px;padding:6px 14px;font-weight:600;color:#686a73}.ds-tabs button:hover{color:#1a1b22}.ds-tabs [aria-current]{color:#1a1b22}.ds-tabs [aria-current]::after{content:\"\";position:absolute;left:50%;bottom:-3px;width:6px;height:6px;margin-left:-3px;border-radius:50%;background:#e0303a}.ds-tabs button:focus-visible{outline:3px solid #6b4fa3;outline-offset:3px}"
+    },
+    {
+      "name": "Cartridge",
+      "kind": "custom",
+      "refersTo": "cartridge-blank",
+      "description": "A game as a cartridge in its plastic; here with a printed sticker because no art is installed.",
+      "html": "<span class=\"ds-cart\"><span class=\"ds-ridges\"></span><span class=\"ds-label\"><span class=\"ds-sticker\">FireRed</span></span></span>",
+      "css": ".ds-cart{position:relative;display:block;width:136px;aspect-ratio:.88;border-radius:6px 6px 11px 11px;clip-path:polygon(0 0,86% 0,100% 9%,100% 100%,0 100%);background:color-mix(in oklch,#fb923c 62%,#991b1b);box-shadow:inset 0 -4px 0 #0002,inset 0 1px 0 #fff4}.ds-ridges{position:absolute;left:14%;right:22%;top:5.5%;height:9%;background:repeating-linear-gradient(#0000 0 2px,#0000002a 2px 4px)}.ds-label{position:absolute;left:11%;right:11%;top:21%;bottom:11%;display:grid;place-items:center;overflow:hidden;border-radius:4px;background:#0003}.ds-sticker{display:grid;place-items:center;width:100%;height:100%;padding:10%;background:#f4f4f6;color:#991b1b;font:14px/1.45 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;font-weight:750;font-size:17px;line-height:1.05;letter-spacing:-.01em;text-align:center}"
+    },
+    {
+      "name": "Shelf slot",
+      "kind": "card",
+      "refersTo": "shelf-slot",
+      "description": "A cartridge standing on the ledge with its caption; lifts when pulled. Each ledge reaches back over the gap to the previous cartridge; the shelf's overflow clips the first ledge at the cartridge edge. Focus rings are inset (-3px).",
+      "html": "<button class=\"ds-slot\"><span class=\"ds-cart\"><span class=\"ds-ridges\"></span><span class=\"ds-label\"><span class=\"ds-sticker\">Emerald</span></span></span><span class=\"ds-ledge\"></span><span class=\"ds-title\">Emerald</span><small>Played 3 days ago</small></button>",
+      "css": ".ds-cart{position:relative;display:block;width:136px;aspect-ratio:.88;border-radius:6px 6px 11px 11px;clip-path:polygon(0 0,86% 0,100% 9%,100% 100%,0 100%);background:color-mix(in oklch,#34d399 62%,#064e3b);box-shadow:inset 0 -4px 0 #0002,inset 0 1px 0 #fff4}.ds-ridges{position:absolute;left:14%;right:22%;top:5.5%;height:9%;background:repeating-linear-gradient(#0000 0 2px,#0000002a 2px 4px)}.ds-label{position:absolute;left:11%;right:11%;top:21%;bottom:11%;display:grid;place-items:center;overflow:hidden;border-radius:4px;background:#0003}.ds-sticker{display:grid;place-items:center;width:100%;height:100%;padding:10%;background:#f4f4f6;color:#064e3b;font:14px/1.45 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;font-weight:750;font-size:17px;line-height:1.05;letter-spacing:-.01em;text-align:center}.ds-slot{font:14px/1.45 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;display:grid;justify-items:start;gap:2px;width:136px;padding:0 0 6px;border:0;background:transparent;border-radius:10px;text-align:left;cursor:pointer;color:#1a1b22}.ds-slot .ds-cart{width:100%;transition:transform .35s cubic-bezier(.16,1,.3,1)}.ds-slot:hover .ds-cart,.ds-slot:focus-visible .ds-cart{transform:translateY(-8px)}.ds-slot:focus-visible{outline:3px solid #6b4fa3;outline-offset:-3px}.ds-ledge{justify-self:stretch;width:calc(100% + 24px);margin-left:-24px;height:3px;margin-bottom:10px;background:#dcdce3}.ds-title{font-weight:600;font-size:13px;line-height:1.25}.ds-slot small{font-size:12px;color:#686a73}.ds-sticker{color:#064e3b}"
+    },
+    {
+      "name": "Page head",
+      "kind": "custom",
+      "refersTo": "page-title",
+      "description": "Headline page title with a Muted count on the same baseline.",
+      "html": "<header class=\"ds-head\"><h1>Library</h1><span>4 games · 5 saves</span></header>",
+      "css": ".ds-head{font:14px/1.45 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;display:flex;align-items:baseline;gap:12px;color:#1a1b22}.ds-head h1{margin:0;font-size:24px;font-weight:650;letter-spacing:-.02em}.ds-head span{color:#686a73}"
+    },
+    {
+      "name": "Facts",
+      "kind": "custom",
+      "refersTo": "facts-row",
+      "description": "Game page details as plain label/value rows on 1px Line rules, no box.",
+      "html": "<dl class=\"ds-facts\"><dt>Game file</dt><dd>FireRed.gba</dd><dd class=\"ds-act\"><button>Change…</button></dd><dt>Emulator</dt><dd class=\"ds-wide\">mGBA, fullscreen</dd></dl>",
+      "css": ".ds-facts{font:14px/1.45 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;display:grid;grid-template-columns:max-content minmax(0,1fr) auto;margin:0;color:#1a1b22;border-bottom:1px solid #dcdce3}.ds-facts dt,.ds-facts dd{display:flex;align-items:center;margin:0;padding:14px 0;border-top:1px solid #dcdce3}.ds-facts dt{grid-column:1;padding-right:32px;color:#686a73;font-size:13px}.ds-facts dd{grid-column:2}.ds-facts .ds-wide{grid-column:2 / 4}.ds-facts .ds-act{grid-column:3;padding:6px 0 6px 16px}.ds-act button{font:inherit;color:inherit;background:transparent;border:1px solid transparent;border-radius:10px;padding:8px 14px;min-height:38px;cursor:pointer}.ds-act button:hover{background:#e6e6eb}.ds-act button:focus-visible{outline:3px solid #6b4fa3;outline-offset:3px}"
+    },
+    {
+      "name": "Notice",
+      "kind": "custom",
+      "refersTo": "notice",
+      "description": "A state to resolve, on a 1px Line rule with no accent; its primary button carries the accent.",
+      "html": "<section class=\"ds-notice\"><p>A game session is still open for this save. Quit the emulator, then bring the save back.</p><div><button class=\"ds-n-primary\">Bring back save</button><button>Discard session…</button></div></section>",
+      "css": ".ds-notice{font:14px/1.45 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;display:grid;gap:4px;padding:14px 0;border-top:1px solid #dcdce3;color:#1a1b22}.ds-notice p{margin:0}.ds-notice div{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}.ds-notice button{font:inherit;color:#1a1b22;background:#e6e6eb;border:1px solid transparent;border-radius:10px;padding:8px 14px;min-height:38px;cursor:pointer}.ds-notice .ds-n-primary{background:#6b4fa3;color:#fff}.ds-notice button:focus-visible{outline:3px solid #6b4fa3;outline-offset:3px}"
+    },
+    {
+      "name": "Search Field",
+      "kind": "input",
+      "description": "Search and text input.",
+      "html": "<input class=\"ds-search\" type=\"search\" placeholder=\"Search\" aria-label=\"Search\">",
+      "css": ".ds-search{font:14px/1.45 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;background:#e6e6eb;color:#1a1b22;border:1px solid transparent;border-radius:10px;padding:8px 14px;min-height:38px}.ds-search:focus-visible{outline:3px solid #6b4fa3;outline-offset:3px}"
+    },
+    {
+      "name": "List Panel",
+      "kind": "card",
+      "refersTo": "panel",
+      "description": "Related rows in one panel with dividers.",
+      "html": "<ul class=\"ds-list\"><li>Game file</li><li>Emulator</li></ul>",
+      "css": ".ds-list{font:14px/1.45 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;list-style:none;margin:0;padding:0;background:#fff;color:#1a1b22;border:1px solid #dcdce3;border-radius:14px}.ds-list li{padding:13px 18px}.ds-list li+li{border-top:1px solid #dcdce3}"
+    }
+  ],
+  "narrative": {
+    "northStar": "Game Boy Color Plastics",
+    "overview": "Atlas is the handheld you grew up with. Games are cartridges you pick off a shelf, not app icons in a store row. The ground is a quiet neutral, light grey or charcoal, and each game owns one solid plastic shell colour. The featured game sits in a field cast in a deeper tone of its own plastic, its cartridge half-seated in a slot along the top edge; the rest of your games stand on a shelf below.\n\nThe brief is a lovingly designed Nintendo application built by Apple's design team: Pokémon warmth with Apple restraint. Warmth comes from the plastics and the real game art on each label; restraint comes from system type, modest sizes, one accent, and no decoration that does not belong to the object. Excessive rounded cards, generic gradients, pills and badges everywhere, excessive borders, oversized headings and explanatory text are all rejected.\n\nIt must work as well with a controller on a Steam Deck at 1280×800 as with a mouse, keyboard or touch.",
+    "keyCharacteristics": [
+      "Neutral ground; games bring colour through their shell and label art.",
+      "One accent, Atomic Purple, for actions and focus; a small red power LED for the current tab.",
+      "Cartridges are the signature object: clipped corner, grip ridges, label well.",
+      "Solid colour, no colour gradients; depth comes from the plastic, not from shadows.",
+      "Top tabs, no permanent sidebar; light, dark and system appearance."
+    ],
+    "rules": [
+      {
+        "name": "The One Accent Rule",
+        "body": "Atomic Purple marks actions, focus and selection. It is never decoration and never a game's colour.",
+        "section": "colors"
+      },
+      {
+        "name": "The Plastic Stays In The Plastic Rule",
+        "body": "A game's colour lives only in its cartridge shell and the console field it is seated in. Tabs, buttons, text and panels stay neutral.",
+        "section": "colors"
+      },
+      {
+        "name": "The Solid Shell Rule",
+        "body": "Shells and fields are one flat colour each. No colour gradients; the grip ridges' fine stripes are the only texture.",
+        "section": "colors"
+      },
+      {
+        "name": "The Modest Display Rule",
+        "body": "Display stops at 38px. Headings never outgrow the cartridge beside them.",
+        "section": "typography"
+      },
+      {
+        "name": "The One Line Of State Rule",
+        "body": "A game shows one short line of state (\"Played 2 hours ago\", \"Needs your game file\", \"No emulator yet\"). No explanatory paragraphs.",
+        "section": "typography"
+      },
+      {
+        "name": "The Printed Sticker Rule",
+        "body": "A game without art shows its name printed on a Label Paper sticker in its dark tone, never a drawing, glyph or another game's art. Every caller of the game icon must supply that printed fallback.",
+        "section": "components"
+      },
+      {
+        "name": "The Lift Is A Pull Rule",
+        "body": "Hover or focus on a shelf cartridge raises it 8px, as if pulled out (0.35s, `cubic-bezier(.16,1,.3,1)`). The featured cartridge slides up 22px into its slot on arrival (0.6s, same curve). Reduced motion removes both.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do show every game as a cartridge in its own plastic, with its real art on the label or its name on a sticker.",
+      "Do keep the ground neutral and give each game exactly one solid shell colour.",
+      "Do reserve Atomic Purple for actions, focus and selection, and the Power LED for the current tab.",
+      "Do keep centred top tabs with cloud and settings top right, and every action reachable by controller, keyboard and touch at 1280×800.",
+      "Do show staged moves differently from confirmed ones (dashed accent for arrivals, dashed muted and faded for departures).",
+      "Do honour reduced motion and provide a dark partner for every neutral.",
+      "Do set details and notices as plain rows on 1px Line rules, sharing one measure with the console field above them."
+    ],
+    "donts": [
+      "Don't add a permanent sidebar.",
+      "Don't put colour gradients on shells, fields or chrome.",
+      "Don't let a game's colour leak into tabs, buttons, text or panels.",
+      "Don't wrap things in rounded cards, scatter pills or badges, or add borders where tone already separates.",
+      "Don't grow headings past the display size, or add explanatory text, eyebrows or decoration that is not part of the cartridge, slot or shelf.",
+      "Don't substitute another game's or form's art, draw a stand-in, or invent games, ownership or activity.",
+      "Don't add artwork beyond the exception recorded in `AGENTS.md`."
+    ]
+  }
+}

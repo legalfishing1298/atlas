@@ -5,24 +5,23 @@ Atlas is a local-first Pokémon gameplay, collection, transfer, and preservation
 ## Non-negotiable boundaries
 
 - Never access or modify a personal save, ROM, collection, key, firmware, credential, or cloud account without explicit authorization. Tests use disposable generated fixtures.
-- Never distribute ROMs, keys, firmware, personal saves, or Pokémon artwork without verified redistribution rights.
+- Never distribute ROMs, keys, firmware or personal saves. Pokémon artwork needs verified redistribution rights, with one exception the owner chose on 2026-11-27: `art/` in this private repository, for non-commercial use among friends. Do not add other artwork, publish the repository or builds publicly, or copy `art/` elsewhere without asking.
 - Party Pokémon are out of scope. Only boxed Pokémon may be displayed or transferred.
 - A drag or preview only stages work. Do not report success before the backend verifies and commits it.
 - Preserve immutable native data, permanent Atlas identity, provenance, backups, and one active logical location. Reject ambiguity rather than duplicate ownership.
 - No arbitrary Pokémon generation/editing, cloning, legalization, shiny toggles, item generation, or invented history.
 - Do not enable original/external save writes without documented transaction design, disposable fixtures, interruption recovery, and gameplay validation.
-- Production UI and DevTools must use the same backend. DevTools is temporary and must never simulate unavailable capabilities.
+- The backend enforces restrictions; the UI never simulates unavailable capabilities.
 - Use established upstream libraries and adapters before writing replacements. Record every investigation in `docs/UPSTREAM.md` or `docs/PKFORGE_PARITY.md`.
 - Preserve unrelated and uncommitted work. Never use destructive Git operations. Use a separate branch/worktree for concurrent agents.
 
 ## Architecture
 
-- `apps/desktop`: React/TypeScript production UI in a Tauri shell.
-- `services/Atlas.Sidecar`: authoritative C#/.NET Pokémon processing and SQLite persistence.
-- `tools/devtools`: development-only frontend using the real sidecar.
-- Backend policy and data integrity belong in C# (or an adopted upstream engine), not UI code.
-- Rust owns narrow native capabilities such as file dialogs, stable file reads, and process isolation.
-- The frontend receives typed, honest capability/evidence states through the documented protocol.
+- **Build upon PKForge.** `upstream/PKForge` is a pinned submodule (with its PKHeX fork) and is the only Pokémon engine, bank, converter, history and backup implementation. Do not edit it in place or reimplement what it provides.
+- `services/Atlas.Sidecar`: Atlas's desktop host over PKForge (managed copies, reviewed requests, operation journal). Never expose PKForge's generation, editing or legalization services.
+- `apps/desktop`: React/TypeScript interface in a Tauri shell. Rust owns file dialogs, stable reads and the host process.
+- `archive/atlas-v1` and tag `atlas-v1-final` hold the previous implementation. DevTools was retired there.
+- Clone with `git clone --recurse-submodules`.
 
 ## Efficiency and communication
 

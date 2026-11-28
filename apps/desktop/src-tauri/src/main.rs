@@ -8,8 +8,13 @@ use std::{
     sync::atomic::{AtomicU64, Ordering},
     time::Duration,
 };
+mod launcher;
+mod game_library;
 use tauri::Manager;
 use tokio::{io::AsyncWriteExt, process::Command, sync::Mutex};
+
+/// Artwork shipped with this private build (`art/`), used when the user has none of their own.
+static BUNDLED_ART: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
 
 struct Backend {
     directory: PathBuf,
@@ -17,12 +22,18 @@ struct Backend {
     gate: Mutex<()>,
     pending: Mutex<Option<PendingImport>>,
     next_token: AtomicU64,
+    /// Held while a game runs: one at a time.
+    playing: Mutex<()>,
 }
 struct PendingImport {
+    /// Set when the file replaces an existing managed save: its id and the reviewed hash.
+    update: Option<(String, String)>,
     token: String,
     path: PathBuf,
     filename: String,
     bytes: Vec<u8>,
+    /// A new playthrough's game file, linked to the save once it is imported.
+    rom: Option<PathBuf>,
 }
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -38,19 +49,18 @@ struct VisualAsset {
 }
 const METHODS: &[&str] = &[
     "state",
-    "create_box",
-    "rename_box",
-    "delete_box",
-    "preferences",
-    "audit",
-    "save_detail",
-    "compare_save_backup",
-    "preview_deposit",
-    "deposit_pokemon",
-    "preview_withdraw",
-    "withdraw_pokemon",
-    "move_pokemon",
-    "set_pokemon_flags",
+    // Atlas-only notes about a Pokémon; the host refuses moves of protected ones.
+    "pokemon_notes",
+    "set_pokemon_notes",
+    // Read-only: one Pokémon wherever it is, with its observed journey.
+    "pokemon_profile",
+    // Read-only per-game evidence (Codex); informational, never enables actions.
+    "compatibility",
+    "read_save",
+    "preview_batch",
+    "apply_batch",
+    "backups",
+    "bank_detail",
 ];
 fn allowed_method(method: &str) -> bool {
     METHODS.contains(&method)
@@ -123,6 +133,7 @@ async fn atlas_request(
 }
 // Read the selected file twice to detect changes without writing or retaining an open handle.
 fn read_stable(path: &Path) -> Result<Vec<u8>, String> {
+    reject_rom_as_save(path)?;
     use std::io::Read;
     fn read_once(path: &Path) -> Result<Vec<u8>, String> {
         let mut file =
@@ -132,7 +143,7 @@ fn read_stable(path: &Path) -> Result<Vec<u8>, String> {
             return Err("Choose one regular native save file".into());
         }
         if before.len() > 16_777_216 {
-            return Err("Save exceeds 16 MiB limit".into());
+            return Err("This file exceeds the 16 MiB native-save limit. Add Game currently imports saved progress, not a game ROM. Choose the game's in-game save file.".into());
         }
         let mut bytes = Vec::new();
         (&mut file)
@@ -157,6 +168,14 @@ fn read_stable(path: &Path) -> Result<Vec<u8>, String> {
         );
     }
     Ok(bytes)
+}
+fn reject_rom_as_save(path: &Path) -> Result<(), String> {
+    if path.extension().and_then(|e| e.to_str()).is_some_and(|e|
+        ["nds", "gba", "gb", "gbc", "3ds", "cci", "cxi", "cia", "iso", "gcm", "rvz", "nsp", "xci"]
+            .iter().any(|rom| e.eq_ignore_ascii_case(rom))) {
+        return Err("You selected a game ROM or package. Add Game currently imports native saved progress. For Nintendo DS, select the in-game .sav file first, then choose the matching .nds ROM on the game page. Starting a new playthrough from a ROM alone is not implemented yet.".into());
+    }
+    Ok(())
 }
 fn unchanged(expected: &[u8], current: &[u8]) -> Result<(), String> {
     if expected != current {
@@ -213,10 +232,12 @@ async fn prepare_save_import(backend: tauri::State<'_, Backend>) -> Result<Optio
         .collect();
     let result = json!({"token":token,"filename":filename,"review":preview["review"],"duplicate":preview["duplicate"]});
     *pending = Some(PendingImport {
+        update: None,
         token,
         path,
         filename,
         bytes,
+        rom: None,
     });
     Ok(Some(result))
 }
@@ -243,36 +264,157 @@ async fn confirm_save_import(
     let mut pending = backend.pending.lock().await;
     let prepared = pending
         .as_ref()
-        .filter(|p| p.token == token)
+        .filter(|p| p.token == token && p.update.is_none())
         .ok_or("This import review expired. Choose the save again.")?;
     let path = prepared.path.clone();
     let current = tauri::async_runtime::spawn_blocking(move || read_stable(&path))
         .await
         .map_err(|e| e.to_string())??;
     unchanged(&prepared.bytes, &current)?;
+    let before = match prepared.rom { Some(_) => save_ids(&call(&backend, "state", json!({})).await?), None => vec![] };
     let state = call(&backend, "import_save", json!({"name":name,"filename":prepared.filename,"bytes":base64::engine::general_purpose::STANDARD.encode(&prepared.bytes)})).await?;
+    // A new playthrough keeps playing from the game file it started from.
+    if let Some(rom) = &prepared.rom {
+        if let [added] = save_ids(&state).into_iter().filter(|id| !before.contains(id)).collect::<Vec<_>>().as_slice() {
+            launcher::link(&backend.directory, added, rom)?;
+        }
+    }
     *pending = None;
     Ok(state)
 }
+fn save_ids(state: &Value) -> Vec<String> {
+    state["saves"].as_array().map(|saves| saves.iter().filter_map(|s| s["id"].as_str().map(str::to_owned)).collect()).unwrap_or_default()
+}
+/// Reviews a save Atlas found itself (a new playthrough's first save) exactly like a chosen file.
+pub(crate) async fn stage_import(backend: &Backend, path: PathBuf, filename: String, rom: Option<PathBuf>) -> Result<Value, String> {
+    let mut pending = backend.pending.lock().await;
+    *pending = None;
+    let read_path = path.clone();
+    let bytes = tauri::async_runtime::spawn_blocking(move || read_stable(&read_path)).await.map_err(|e| e.to_string())??;
+    let preview = call(backend, "inspect_save", json!({"bytes":base64::engine::general_purpose::STANDARD.encode(&bytes)})).await?;
+    let token = backend.next_token.fetch_add(1, Ordering::Relaxed).to_string();
+    let result = json!({"token":token,"filename":filename,"review":preview["review"],"duplicate":preview["duplicate"]});
+    *pending = Some(PendingImport { update: None, token, path, filename, bytes, rom });
+    Ok(result)
+}
+/// Choose a played copy of a managed save and ask the host what replacing it would change.
 #[tauri::command]
-async fn export_collection_backup(backend: tauri::State<'_, Backend>) -> Result<Option<Value>, String> {
-    let chosen = rfd::AsyncFileDialog::new()
-        .set_title("Export a verified Atlas collection backup")
-        .add_filter("Atlas Collection Backup", &["atlas"])
-        .set_file_name("Atlas Collection Backup.atlas")
-        .save_file()
-        .await;
-    let Some(file) = chosen else { return Ok(None); };
-    let mut path = file.path().to_path_buf();
-    if path.extension().is_none() { path.set_extension("atlas"); }
-    let result = call(&backend, "export_collection", json!({"path":path})).await?;
+async fn prepare_save_update(
+    backend: tauri::State<'_, Backend>,
+    save_id: String,
+) -> Result<Option<Value>, String> {
+    let mut pending = backend.pending.lock().await;
+    *pending = None;
+    let Some(file) = rfd::AsyncFileDialog::new()
+        .set_title("Choose the newer copy of this save")
+        .pick_file()
+        .await
+    else {
+        return Ok(None);
+    };
+    let path = file.path().to_path_buf();
+    reject_non_game_container(&path)?;
+    let read_path = path.clone();
+    let bytes = tauri::async_runtime::spawn_blocking(move || read_stable(&read_path))
+        .await
+        .map_err(|e| e.to_string())??;
+    let preview = call(
+        &backend,
+        "preview_update",
+        json!({"saveId":save_id,"bytes":base64::engine::general_purpose::STANDARD.encode(&bytes)}),
+    )
+    .await?;
+    let expected = preview["expectedHash"].as_str().ok_or("The update review was incomplete.")?.to_owned();
+    let token = backend.next_token.fetch_add(1, Ordering::Relaxed).to_string();
+    let filename: String = file.file_name().chars().filter(|c| !c.is_control()).take(255).collect();
+    let result = json!({"token":token,"filename":filename,"missing":preview["missing"],"boxedBefore":preview["boxedBefore"],"boxedAfter":preview["boxedAfter"]});
+    *pending = Some(PendingImport {
+        update: Some((save_id, expected)),
+        token,
+        path,
+        filename,
+        bytes,
+        rom: None,
+    });
     Ok(Some(result))
+}
+#[tauri::command]
+async fn confirm_save_update(
+    backend: tauri::State<'_, Backend>,
+    token: String,
+) -> Result<Value, String> {
+    let mut pending = backend.pending.lock().await;
+    let prepared = pending
+        .as_ref()
+        .filter(|p| p.token == token)
+        .ok_or("This update review expired. Choose the file again.")?;
+    let (save_id, expected) = prepared.update.clone().ok_or("This update review expired. Choose the file again.")?;
+    let path = prepared.path.clone();
+    let current = tauri::async_runtime::spawn_blocking(move || read_stable(&path))
+        .await
+        .map_err(|e| e.to_string())??;
+    unchanged(&prepared.bytes, &current)?;
+    let state = call(&backend, "update_save", json!({"saveId":save_id,"expectedHash":expected,"bytes":base64::engine::general_purpose::STANDARD.encode(&prepared.bytes)})).await?;
+    *pending = None;
+    Ok(state)
+}
+/// The frontend names only a managed save; the destination comes from the system dialog.
+#[tauri::command]
+async fn export_save(
+    backend: tauri::State<'_, Backend>,
+    save_id: String,
+    suggested_name: String,
+) -> Result<Option<Value>, String> {
+    let name: String = suggested_name
+        .chars()
+        .filter(|c| !c.is_control() && !matches!(c, '/' | '\\' | ':'))
+        .take(120)
+        .collect();
+    let Some(file) = rfd::AsyncFileDialog::new()
+        .set_title("Export a new save file")
+        .set_file_name(name)
+        .save_file()
+        .await
+    else {
+        return Ok(None);
+    };
+    let path = file.path().to_str().ok_or("That folder name is not supported.")?.to_owned();
+    call(&backend, "export_save", json!({"saveId":save_id,"path":path})).await.map(Some)
+}
+/// "240px-Let's_Go_Eevee_Icon.jpg" and "Let's Go, Eevee!" both reduce to "letsgoeevee".
+fn icon_key(name: &str) -> String {
+    let name = name.to_ascii_lowercase();
+    let name = name.strip_prefix("240px-").unwrap_or(&name);
+    let name = name.strip_suffix("_icon").unwrap_or(name);
+    name.chars().filter(char::is_ascii_alphanumeric).collect()
+}
+/// A game icon the user installed in Atlas's own data. Atlas ships none.
+fn read_game_icon(directory: &Path, game: &str) -> Option<String> {
+    // A save that fits either of a pair is named for both; use the first with an icon.
+    let wanted: Vec<String> = game.split('/').map(|g| icon_key(g.trim())).filter(|k| !k.is_empty()).collect();
+    let files: Vec<PathBuf> = std::fs::read_dir(directory.join("game-icons")).ok()?.filter_map(|e| e.ok().map(|e| e.path())).collect();
+    let path = wanted.iter().find_map(|key| {
+        files.iter().find(|p| p.file_stem().and_then(|s| s.to_str()).is_some_and(|s| &icon_key(s) == key))
+    })?;
+    if std::fs::metadata(path).ok()?.len() > 1_048_576 {
+        return None;
+    }
+    let bytes = std::fs::read(path).ok()?;
+    let kind = if bytes.starts_with(&[0x89, b'P', b'N', b'G']) {
+        "png"
+    } else if bytes.starts_with(&[0xFF, 0xD8, 0xFF]) {
+        "jpeg"
+    } else {
+        return None;
+    };
+    Some(format!("data:image/{kind};base64,{}", base64::engine::general_purpose::STANDARD.encode(bytes)))
+}
+#[tauri::command]
+fn game_icon(backend: tauri::State<'_, Backend>, game: String) -> Option<String> {
+    read_game_icon(&backend.directory, &game).or_else(|| BUNDLED_ART.get().and_then(|art| read_game_icon(art, &game)))
 }
 fn sprite_config_path(directory: &Path) -> PathBuf {
     directory.join("device-config").join("sprite-pack.json")
-}
-fn model_config_path(directory: &Path) -> PathBuf {
-    directory.join("device-config").join("model-pack.json")
 }
 fn locate_pokemon_sprite_root(selected: &Path) -> Option<PathBuf> {
     let candidates = [
@@ -283,49 +425,23 @@ fn locate_pokemon_sprite_root(selected: &Path) -> Option<PathBuf> {
     ];
     candidates.into_iter().find(|root| root.join("1.png").is_file())
 }
+/// A folder the user chose, else a pack installed in Atlas's own data (never shipped with Atlas).
 fn load_sprite_root(directory: &Path) -> Option<PathBuf> {
+    chosen_sprite_root(directory)
+        .or_else(|| locate_pokemon_sprite_root(&directory.join("sprites")))
+        .or_else(|| BUNDLED_ART.get().and_then(|art| locate_pokemon_sprite_root(&art.join("sprites"))))
+}
+fn chosen_sprite_root(directory: &Path) -> Option<PathBuf> {
     let bytes = std::fs::read(sprite_config_path(directory)).ok()?;
     let stored: String = serde_json::from_slice(&bytes).ok()?;
     let root = PathBuf::from(stored);
     (root.join("1.png").is_file()).then_some(root)
-}
-fn locate_model_root(selected: &Path) -> Option<PathBuf> {
-    let candidates = [
-        selected.to_path_buf(),
-        selected.join("models").join("opt"),
-        selected.join("models"),
-    ];
-    candidates.into_iter().find(|root| {
-        root.join("regular").join("1.glb").is_file()
-            || root.join("1.glb").is_file()
-            || (root.join("manifest.json").is_file() && root.join("MEOWTH.glb").is_file())
-    })
-}
-fn load_model_roots(directory: &Path) -> Vec<PathBuf> {
-    let Ok(bytes) = std::fs::read(model_config_path(directory)) else { return Vec::new(); };
-    let stored = serde_json::from_slice::<Vec<String>>(&bytes)
-        .or_else(|_| serde_json::from_slice::<String>(&bytes).map(|path| vec![path]))
-        .unwrap_or_default();
-    stored.into_iter().map(PathBuf::from).filter(|root| {
-        root.join("regular").is_dir() || root.is_dir()
-    }).collect()
 }
 fn sprite_status(directory: &Path) -> SpritePackStatus {
     let root = load_sprite_root(directory);
     SpritePackStatus {
         configured: root.is_some(),
         name: root.and_then(|path| path.parent().and_then(Path::file_name).map(|name| name.to_string_lossy().into_owned())),
-    }
-}
-fn model_status(directory: &Path) -> SpritePackStatus {
-    let roots = load_model_roots(directory);
-    SpritePackStatus {
-        configured: !roots.is_empty(),
-        name: match roots.len() {
-            0 => None,
-            1 => roots[0].file_name().map(|name| name.to_string_lossy().into_owned()),
-            count => Some(format!("{count} layered local packs")),
-        },
     }
 }
 #[tauri::command]
@@ -343,40 +459,14 @@ async fn configure_sprite_pack(backend: tauri::State<'_, Backend>) -> Result<Opt
     if let Some(parent) = config.parent() {
         std::fs::create_dir_all(parent).map_err(|e| format!("Sprite pack setting could not be stored: {e}"))?;
     }
-    let mut roots = load_model_roots(&backend.directory);
-    roots.retain(|existing| existing != &root);
-    roots.insert(0, root);
-    let stored: Vec<String> = roots.iter().map(|path| path.to_string_lossy().into_owned()).collect();
-    let encoded = serde_json::to_vec(&stored).map_err(|e| e.to_string())?;
+    // Written as a single path: the format load_sprite_root reads.
+    let encoded = serde_json::to_vec(&root.to_string_lossy()).map_err(|e| e.to_string())?;
     std::fs::write(config, encoded).map_err(|e| format!("Sprite pack setting could not be stored: {e}"))?;
     Ok(Some(sprite_status(&backend.directory)))
 }
 #[tauri::command]
 fn sprite_pack_status(backend: tauri::State<'_, Backend>) -> SpritePackStatus {
     sprite_status(&backend.directory)
-}
-#[tauri::command]
-async fn configure_model_pack(backend: tauri::State<'_, Backend>) -> Result<Option<SpritePackStatus>, String> {
-    let selected = rfd::AsyncFileDialog::new()
-        .set_title("Choose a local Pokémon GLB model pack")
-        .pick_folder()
-        .await;
-    let Some(selected) = selected else { return Ok(None); };
-    let root = locate_model_root(selected.path()).ok_or(
-        "No supported model layout was found. Choose a folder containing models/opt/regular/1.glb, regular/1.glb, or 1.glb.",
-    )?;
-    let root = root.canonicalize().map_err(|e| format!("Model pack could not be opened: {e}"))?;
-    let config = model_config_path(&backend.directory);
-    if let Some(parent) = config.parent() {
-        std::fs::create_dir_all(parent).map_err(|e| format!("Model pack setting could not be stored: {e}"))?;
-    }
-    let encoded = serde_json::to_vec(&root.to_string_lossy()).map_err(|e| e.to_string())?;
-    std::fs::write(config, encoded).map_err(|e| format!("Model pack setting could not be stored: {e}"))?;
-    Ok(Some(model_status(&backend.directory)))
-}
-#[tauri::command]
-fn model_pack_status(backend: tauri::State<'_, Backend>) -> SpritePackStatus {
-    model_status(&backend.directory)
 }
 fn read_sprite(directory: &Path, species: u16, form: u8, shiny: bool, gender: u8) -> Result<Option<VisualAsset>, String> {
     if species == 0 || species > 2000 { return Ok(None); }
@@ -408,91 +498,6 @@ async fn pokemon_sprite(
     tauri::async_runtime::spawn_blocking(move || read_sprite(&directory, species, form, shiny, gender))
         .await.map_err(|e| e.to_string())?
 }
-#[cfg(test)]
-fn glb_animation_count(bytes: &[u8]) -> usize {
-    if bytes.len() < 20 || &bytes[..4] != b"glTF" || &bytes[16..20] != b"JSON" { return 0; }
-    let length = u32::from_le_bytes(bytes[12..16].try_into().unwrap()) as usize;
-    if 20usize.checked_add(length).is_none_or(|end| end > bytes.len()) { return 0; }
-    let json = &bytes[20..20 + length];
-    serde_json::from_slice::<Value>(json).ok()
-        .and_then(|value| value.get("animations").and_then(Value::as_array).map(Vec::len))
-        .unwrap_or(0)
-}
-fn glb_animation_quality(bytes: &[u8]) -> u8 {
-    if bytes.len() < 20 || &bytes[..4] != b"glTF" || &bytes[16..20] != b"JSON" { return 0; }
-    let length = u32::from_le_bytes(bytes[12..16].try_into().unwrap()) as usize;
-    if 20usize.checked_add(length).is_none_or(|end| end > bytes.len()) { return 0; }
-    let Ok(value) = serde_json::from_slice::<Value>(&bytes[20..20 + length]) else { return 0; };
-    let Some(animations) = value.get("animations").and_then(Value::as_array) else { return 0; };
-    if animations.is_empty() { return 0; }
-    let explicit_idle = animations.iter().filter_map(|animation| animation.get("name").and_then(Value::as_str))
-        .any(|name| { let name = name.to_ascii_lowercase(); name.contains("idle") || name.contains("wait") });
-    if explicit_idle { 2 } else { 1 }
-}
-fn model_name(species_name: &str) -> String {
-    let mut result = String::new();
-    for character in species_name.chars() {
-        match character {
-            '♀' => result.push_str("_F"),
-            '♂' => result.push_str("_M"),
-            value if value.is_ascii_alphanumeric() => result.push(value.to_ascii_uppercase()),
-            ' ' | '-' => { if !result.ends_with('_') { result.push('_'); } }
-            _ => {}
-        }
-    }
-    result.trim_matches('_').to_owned()
-}
-fn model_candidates(root: &Path, species: u16, species_name: &str, form: u8, shiny: bool, gender: u8) -> Vec<PathBuf> {
-    let category = if shiny { "shiny" } else { "regular" };
-    let category_root = if root.join("regular").is_dir() {
-        root.join(category)
-    } else if shiny {
-        root.parent().unwrap_or(root).join("shiny")
-    } else {
-        root.to_path_buf()
-    };
-    let mut candidates = Vec::new();
-    if form != 0 {
-        candidates.push(category_root.join(format!("{species}-{form}.glb")));
-        candidates.push(category_root.join(format!("{species}_{form}.glb")));
-        candidates.push(category_root.join(format!("{species}-form-{form}.glb")));
-    } else {
-        if gender == 1 { candidates.push(category_root.join(format!("{species}-F.glb"))); }
-        if gender == 0 { candidates.push(category_root.join(format!("{species}-M.glb"))); }
-        candidates.push(category_root.join(format!("{species}.glb")));
-        if !shiny {
-            let name = model_name(species_name);
-            if !name.is_empty() { candidates.push(root.join(format!("{name}.glb"))); }
-        }
-    }
-    candidates
-}
-fn read_model(directory: &Path, species: u16, species_name: &str, form: u8, shiny: bool, gender: u8) -> Result<Option<VisualAsset>, String> {
-    if species == 0 || species > 2000 { return Ok(None); }
-    let mut best_fallback: Option<(u8, VisualAsset)> = None;
-    for root in load_model_roots(directory) {
-        let Some(path) = model_candidates(&root, species, species_name, form, shiny, gender).into_iter().find(|path| path.is_file()) else { continue; };
-        let metadata = std::fs::metadata(&path).map_err(|e| format!("Model could not be inspected: {e}"))?;
-        if metadata.len() > 32 * 1024 * 1024 { return Err("Model must be a GLB no larger than 32 MiB.".into()); }
-        let bytes = std::fs::read(path).map_err(|e| format!("Model could not be read: {e}"))?;
-        if bytes.len() < 12 || &bytes[..4] != b"glTF" { return Err("Model must be a valid binary GLB file.".into()); }
-        let asset = VisualAsset { source: format!("data:model/gltf-binary;base64,{}", base64::engine::general_purpose::STANDARD.encode(&bytes)), exact: true };
-        let quality = glb_animation_quality(&bytes);
-        if quality == 2 { return Ok(Some(asset)); }
-        if best_fallback.as_ref().is_none_or(|(best, _)| quality > *best) {
-            best_fallback = Some((quality, asset));
-        }
-    }
-    Ok(best_fallback.map(|(_, asset)| asset))
-}
-#[tauri::command]
-async fn pokemon_model(
-    backend: tauri::State<'_, Backend>, species: u16, species_name: String, form: u8, shiny: bool, gender: u8,
-) -> Result<Option<VisualAsset>, String> {
-    let directory = backend.directory.clone();
-    tauri::async_runtime::spawn_blocking(move || read_model(&directory, species, &species_name, form, shiny, gender))
-        .await.map_err(|e| e.to_string())?
-}
 fn main() {
     tauri::Builder::default()
         .setup(|app| {
@@ -521,7 +526,14 @@ fn main() {
                     .join("sidecar")
                     .join(executable_name)
             };
+            let art = if cfg!(debug_assertions) {
+                PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../art")
+            } else {
+                app.path().resource_dir()?.join("art")
+            };
+            let _ = BUNDLED_ART.set(art);
             app.manage(Backend {
+                playing: Mutex::new(()),
                 directory,
                 executable,
                 gate: Mutex::new(()),
@@ -530,18 +542,49 @@ fn main() {
             });
             Ok(())
         })
+        // Game files dropped on the window come straight from the system, never as paths from the page.
+        .on_window_event(|window, event| {
+            use tauri::{DragDropEvent, Emitter, WindowEvent};
+            let WindowEvent::DragDrop(drop) = event else { return };
+            match drop {
+                DragDropEvent::Enter { .. } => { let _ = window.emit("atlas:drop-hover", true); }
+                DragDropEvent::Leave => { let _ = window.emit("atlas:drop-hover", false); }
+                DragDropEvent::Drop { paths, .. } => {
+                    let _ = window.emit("atlas:drop-hover", false);
+                    let (window, paths) = (window.clone(), paths.clone());
+                    tauri::async_runtime::spawn(async move {
+                        let backend = window.state::<Backend>();
+                        let directory = backend.directory.clone();
+                        let _guard = backend.gate.lock().await;
+                        let result = tauri::async_runtime::spawn_blocking(move || game_library::register_paths(&directory, &paths)).await;
+                        let (added, errors) = result.unwrap_or_else(|e| (vec![], vec![e.to_string()]));
+                        let _ = window.emit("atlas:games-added", json!({"added": added, "errors": errors}));
+                    });
+                }
+                _ => {}
+            }
+        })
         .invoke_handler(tauri::generate_handler![
             atlas_request,
             prepare_save_import,
             confirm_save_import,
             cancel_save_import,
-            export_collection_backup,
+            export_save,
+            prepare_save_update,
+            confirm_save_update,
             configure_sprite_pack,
             sprite_pack_status,
             pokemon_sprite,
-            configure_model_pack,
-            model_pack_status,
-            pokemon_model
+            game_icon,
+            launcher::emulator_status,
+            launcher::games,
+            game_library::add_game,
+            game_library::game_library,
+            launcher::choose_rom,
+            launcher::play,
+            launcher::play_new,
+            launcher::finish_session,
+            launcher::discard_session,
         ])
         .run(tauri::generate_context!())
         .expect("Atlas desktop failed to start");
@@ -549,23 +592,20 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
-    fn test_glb(animated: bool) -> Vec<u8> {
-        test_glb_named(animated.then_some("Idle"))
-    }
-    fn test_glb_named(animation: Option<&str>) -> Vec<u8> {
-        let mut json = if let Some(name) = animation {
-            format!(r#"{{"asset":{{"version":"2.0"}},"animations":[{{"name":"{name}"}}]}}"#).into_bytes()
-        } else { br#"{"asset":{"version":"2.0"}}"#.to_vec() };
-        while json.len() % 4 != 0 { json.push(b' '); }
-        let total = 20 + json.len();
-        let mut bytes = Vec::with_capacity(total);
-        bytes.extend_from_slice(b"glTF");
-        bytes.extend_from_slice(&2u32.to_le_bytes());
-        bytes.extend_from_slice(&(total as u32).to_le_bytes());
-        bytes.extend_from_slice(&(json.len() as u32).to_le_bytes());
-        bytes.extend_from_slice(b"JSON");
-        bytes.extend_from_slice(&json);
-        bytes
+    #[test]
+    fn game_icons_match_by_name_and_only_serve_images() {
+        let root = std::env::temp_dir().join(format!("atlas-icon-test-{}", std::process::id()));
+        let icons = root.join("game-icons");
+        std::fs::create_dir_all(&icons).unwrap();
+        std::fs::write(icons.join("240px-FireRed_Icon.jpg"), [0xFF, 0xD8, 0xFF, 0]).unwrap();
+        std::fs::write(icons.join("Black_2_Icon.png"), [0x89, b'P', b'N', b'G']).unwrap();
+        std::fs::write(icons.join("Black_Icon.png"), b"not an image").unwrap();
+        assert!(read_game_icon(&root, "FireRed / LeafGreen").unwrap().starts_with("data:image/jpeg"));
+        assert!(read_game_icon(&root, "Black 2").unwrap().starts_with("data:image/png"));
+        assert!(read_game_icon(&root, "Black").is_none());
+        assert!(read_game_icon(&root, "Emerald").is_none());
+        assert!(read_game_icon(&root, "../secret").is_none());
+        std::fs::remove_dir_all(root).unwrap();
     }
     #[test]
     fn stale_source_is_rejected() {
@@ -585,6 +625,16 @@ mod tests {
         assert!(read_stable(&path).is_err());
         std::fs::remove_file(&path).unwrap();
         assert!(read_stable(&path).is_err());
+    }
+    #[test]
+    fn rom_selection_explains_save_import_before_size_check() {
+        // No ROM contents are needed or read to reject this mistaken selection.
+        let error = read_stable(Path::new("selected-game.NDS")).unwrap_err();
+        assert!(error.contains("game ROM"));
+        assert!(error.contains(".sav"));
+        assert!(!error.contains("16 MiB"));
+        assert!(reject_rom_as_save(Path::new("main")).is_ok());
+        assert!(reject_rom_as_save(Path::new("progress.sav")).is_ok());
     }
     #[test]
     fn switch_sd_nax0_is_identified_before_native_save_parsing() {
@@ -608,19 +658,26 @@ mod tests {
             "shell",
             "read_file",
             "write_file",
-            "export_collection",
             "generate_pokemon",
+            "export_save",
+            "preview_update",
+            "update_save",
+            "session_start",
+            "session_finish",
+            "session_discard",
         ] {
             assert!(!allowed_method(forbidden));
         }
         assert!(allowed_method("state"));
-        assert!(allowed_method("audit"));
-        assert!(allowed_method("deposit_pokemon"));
-        assert!(allowed_method("preview_deposit"));
-        assert!(allowed_method("preview_withdraw"));
-        assert!(allowed_method("withdraw_pokemon"));
-        assert!(allowed_method("move_pokemon"));
-        assert!(allowed_method("set_pokemon_flags"));
+        assert!(allowed_method("read_save"));
+        assert!(allowed_method("backups"));
+        assert!(allowed_method("preview_batch"));
+        assert!(allowed_method("apply_batch"));
+        assert!(allowed_method("bank_detail"));
+        assert!(allowed_method("pokemon_notes"));
+        assert!(allowed_method("pokemon_profile"));
+        assert!(allowed_method("set_pokemon_notes"));
+        assert!(allowed_method("compatibility"));
     }
     #[test]
     fn sprite_lookup_marks_base_artwork_used_for_an_unmapped_form() {
@@ -639,57 +696,5 @@ mod tests {
         assert!(!read_sprite(&root.join("data"), 1, 1, false, 0).unwrap().unwrap().exact);
         assert!(read_sprite(&root.join("data"), 1, 0, false, 1).unwrap().is_some());
         std::fs::remove_dir_all(root).unwrap();
-    }
-    #[test]
-    fn model_lookup_is_bounded_and_requires_mapped_forms() {
-        let root = std::env::temp_dir().join(format!("atlas-model-test-{}", std::process::id()));
-        let models = root.join("pack").join("models").join("opt");
-        std::fs::create_dir_all(models.join("regular")).unwrap();
-        std::fs::create_dir_all(models.join("shiny")).unwrap();
-        let glb = [b'g', b'l', b'T', b'F', 2, 0, 0, 0, 12, 0, 0, 0];
-        std::fs::write(models.join("regular").join("1.glb"), glb).unwrap();
-        std::fs::write(models.join("shiny").join("1.glb"), glb).unwrap();
-        let found = locate_model_root(&root.join("pack")).unwrap();
-        assert_eq!(found, models);
-        std::fs::create_dir_all(root.join("data").join("device-config")).unwrap();
-        std::fs::write(model_config_path(&root.join("data")), serde_json::to_vec(&found.to_string_lossy()).unwrap()).unwrap();
-        assert!(read_model(&root.join("data"), 1, "Bulbasaur", 0, false, 0).unwrap().is_some());
-        assert!(read_model(&root.join("data"), 1, "Bulbasaur", 0, true, 0).unwrap().is_some());
-        assert!(read_model(&root.join("data"), 1, "Bulbasaur", 1, false, 0).unwrap().is_none());
-        std::fs::remove_dir_all(root).unwrap();
-    }
-    #[test]
-    fn layered_model_lookup_prefers_an_exact_animated_glb() {
-        let root = std::env::temp_dir().join(format!("atlas-layered-model-test-{}", std::process::id()));
-        let static_pack = root.join("static");
-        let animated_pack = root.join("animated");
-        std::fs::create_dir_all(static_pack.join("regular")).unwrap();
-        std::fs::create_dir_all(animated_pack.join("regular")).unwrap();
-        std::fs::write(static_pack.join("regular").join("52.glb"), test_glb(false)).unwrap();
-        let animated = test_glb(true);
-        std::fs::write(animated_pack.join("regular").join("52.glb"), &animated).unwrap();
-        let data = root.join("data");
-        std::fs::create_dir_all(data.join("device-config")).unwrap();
-        let paths = vec![static_pack.to_string_lossy().into_owned(), animated_pack.to_string_lossy().into_owned()];
-        std::fs::write(model_config_path(&data), serde_json::to_vec(&paths).unwrap()).unwrap();
-        let found = read_model(&data, 52, "Meowth", 0, false, 0).unwrap().unwrap();
-        let encoded = found.source.strip_prefix("data:model/gltf-binary;base64,").unwrap();
-        let selected = base64::engine::general_purpose::STANDARD.decode(encoded).unwrap();
-        assert_eq!(glb_animation_count(&selected), 1);
-        assert_eq!(selected, animated);
-        std::fs::remove_dir_all(root).unwrap();
-    }
-    #[test]
-    fn explicit_idle_clips_rank_above_generic_animation_clips() {
-        assert_eq!(glb_animation_quality(&test_glb(false)), 0);
-        assert_eq!(glb_animation_quality(&test_glb_named(Some("ArmatureAction"))), 1);
-        assert_eq!(glb_animation_quality(&test_glb_named(Some("DefaultWait_loop"))), 2);
-    }
-    #[test]
-    fn model_names_are_bounded_to_safe_pack_filenames() {
-        assert_eq!(model_name("Mr. Mime"), "MR_MIME");
-        assert_eq!(model_name("Farfetch'd"), "FARFETCHD");
-        assert_eq!(model_name("Nidoran♀"), "NIDORAN_F");
-        assert_eq!(model_name("../Meowth"), "MEOWTH");
     }
 }

@@ -1,37 +1,42 @@
-# Backend contract
+# Host contract
 
-## Runtime boundary
+One JSON line `{version:1, method, payload}` → `{version:1, ok, result | error}`. Data lives in `$ATLAS_DATA_DIR/core`. Types: `apps/desktop/src/api.ts`.
 
-The packaged app uses protocol version 1 over one JSON line to one short-lived `Atlas.Sidecar` process. Requests are `{version, method, payload}`. Responses are `{version, ok, result}` or `{version, ok:false, error}`. Rust serializes calls, limits UI payloads, applies a 45-second timeout, chooses the fixed bundled executable, and exposes only allowlisted methods. No packaged HTTP server exists.
-
-The development-only DevTools bridge invokes the same sidecar protocol against an isolated data directory. Its HTTP surface is not a production API and does not establish frontend availability.
-
-## Current committed UI methods
-
-| Method | Effect |
+| Method | Payload → result |
 |---|---|
-| `state` | Return boxes, saves, compatibility evidence, preferences, stored Pokémon, LivingDex registrations, journals, and capability flags. |
-| `create_box`, `rename_box`, `delete_box` | Manage physical Atlas boxes; deletion requires empty box. |
-| `preferences` | Set an allowlisted preference value. |
-| `audit` | Verify SQLite, foreign keys, journals, logical locations, and content hashes. |
-| `save_detail`, `compare_save_backup` | Read a managed save and compare it with a stored backup. |
-| `preview_deposit` | Build a nonmutating Emerald managed-copy plan tied to a source hash and exact slot. |
-| `deposit_pokemon` | Commit the reviewed deposit idempotently through its operation ID. |
-| `preview_withdraw` | `{pokemonId, saveId, targetBox, targetSlot, expectedHash}` → nonmutating `WithdrawPreview` with `operationId` and result hash. |
-| `withdraw_pokemon` | `{operationId, pokemonId, saveId, targetBox, targetSlot, expectedHash}` → collection; idempotent by operation ID. |
-| `move_pokemon`, `set_pokemon_flags` | Organize a stored Pokémon; backend enforces locks. |
+| `state` | → saves, bank (boxes, entries), recent operations, `needsAttention` |
+| `inspect_save` / `import_save` | `{bytes}` / `{name, bytes, filename}` (Rust import commands only) |
+| `read_save` | `{saveId}` → hash, read-only reason, boxes. Party is never returned |
+| `backups` | `{saveId}` → list |
+| `preview_update` / `update_save` | Native commands only: replace a managed copy with a chosen played file after review (`prepare_save_update`, `confirm_save_update`) |
+| `export_save` | Native command only: the system dialog picks a path; existing files and Atlas's data folder are refused; the new file is hash-verified |
+| `preview_batch` | `{saveId, expectedHash, moves[]}` → per-move refusal, changes, warnings, legality; writes nothing |
+| `apply_batch` | `{operationId, saveId, expectedHash, moves[]}` → state; all moves in one write, or none |
+| `session_start` / `session_finish` / `session_discard` | Native launcher only. A session locks its save against moves, export and update |
+| `bank_detail` | `{bankId}` → read-only facts, IVs/EVs, moves, `atlasId`, observed `journey` |
 
-Native commands outside the generic allowlist own stable save import, collection-backup export, and local visual-asset folder selection. See `SECURITY.md`.
+Sprites come from the native `configure_sprite_pack` / `sprite_pack_status` / `pokemon_sprite` commands, reading only the user-chosen folder.
 
-## Withdrawal behavior
+Committed operation IDs are idempotent; reuse with different arguments fails. Stale hashes, occupied slots, unwritable layouts and unresolved conflicts fail closed. A client never infers success from a timeout. Error codes and progress events are not yet defined.
+# Compatibility catalog
 
-Emerald managed copies only: same native format, empty unprotected slot, unlocked Pokémon, and a written record byte-identical to the preserved original (no import adaptation). The Pokémon's identity, provenance and flags remain; its one logical location moves to that managed save. Depositing the identical record from that save reconnects the same identity; more than one candidate is rejected. `state.withdrawals` exposes the journal. Types are in `apps/desktop/src/api.ts`. Capability flags remain `nativeWrites:false` and `transfers:false`.
+The read-only sidecar command `compatibility` returns schema version 1 and per-game
+capability evidence. See [FRONTEND_HANDOFF.md](FRONTEND_HANDOFF.md) for result fields,
+limitations and the pending production allowlist integration.
 
-## Contract rules
 
-- Preview methods do not mutate state and return the current expected hash plus an operation ID.
-- Commit methods revalidate every reviewed field. A matching committed ID acknowledges the prior result; reuse with different arguments fails.
-- Stale hashes, occupied slots, running/unstable sources, unknown formats, ambiguous identity, and recovery conflicts fail closed.
-- Capability flags describe exposed backend availability, not legality or gameplay certification.
-- Not yet defined, and required before long-running or emulator operations: structured error codes and progress events.
-- Errors are user-safe strings; clients must not infer success from process exit, timeout, or partial state.
+# Game library and new playthroughs (Tauri commands)
+
+- `add_game()` opens the system picker and returns the registered game or null. `game_library()` lists registered games, each with `game` (the Pokémon game its header identifies, or null), `found` (file still present) and `saves` (managed save ids that play from this file).
+- `play_new(gameId)` runs a recognised, installed game with no save in a private folder under `new-games/`. Result `{outcome:"none"}` when the game saved nothing (the folder is removed), or `{outcome:"saved", import}` where `import` is the same review as `prepare_save_import`. Nothing is added until `confirm_save_import(token, name)`, which then links the new save to the game file. The played file stays in `new-games/` either way.
+- Files dropped on the window are read by Rust from the system drop event (the page never passes a path) and registered with the same header checks. The host emits `atlas:drop-hover` (boolean) and `atlas:games-added` (`{added, errors}`).
+
+# Pokémon facts
+
+`read_save` box entries and `bank_detail` include read-only `types`, `ball`, `originGame`, `metLocation`, `metLevel`, `metDate` (empty when the format has no date), `fatefulEncounter`, `ribbons` and `marks` (counts of earned ones), decoded by PKForge. They are display facts; transfer decisions still come from `preview_batch`.
+
+# Atlas notes
+
+`pokemon_notes {atlasId}` returns `{favorite, protected, notes, tags, teams}` for a known identity. `set_pokemon_notes {atlasId, notes}` validates and stores them (Atlas data only). A protected Pokémon's deposit or withdrawal is refused in `preview_batch` and `apply_batch`. Boxed save records include `atlasId` (null when unknown or ambiguous) and `protected`; Bank entries include `protected`.
+
+`pokemon_profile {atlasId}` returns the Pokémon's facts plus `where`, `stats`, `abilityEffect`, `moveDetails`, `ribbonList` (`earned`, `count`, `obtainable`), `journey` (observed steps only) and `notes`. Errors when Atlas does not know the identity or cannot find it exactly once in its save.

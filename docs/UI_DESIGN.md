@@ -1,5 +1,13 @@
 # Production interface direction
 
+## Visual identity (2026-11-27, supersedes conflicting text below)
+
+The visual world is **Game Boy Color plastics**, recorded in `DESIGN.md`, which is authoritative for colour, type, shape and components. The layout rules below (top tabs, no permanent sidebar, Steam Deck controls, asset policy) still apply; the Apple Games styling they describe is retired.
+
+## Layout direction (2026-11-27)
+
+The user rejected the light, card-light home and asked for the style of Apple's Games app on macOS: centered pill tabs (Home, Library, Collection, Transfers, Activity), cloud and settings buttons top right, a large cinematic hero with the featured game and Play, and a row of rounded game app icons on the home screen. No Pokémon collection strip on Home (removed at the user's request). It must be easy to use on Steam Deck: controller navigation, 1280×800, large targets, fullscreen. Still no permanent sidebar. Game icons and hero art are original Atlas artwork, never official art.
+
 Current references are the compass mark (`apps/desktop/public/atlas-logo.png`) and the app layout overview (see `references/README.md`). Treat them as direction, not pixel specifications. The overview shows a sidebar on inner screens; the written rule below (no permanent sidebar by default) takes precedence. Mockup games, Pokémon and statistics are illustrative, never seed data. These supersede the old letter-A brand, permanent-sidebar homepage, crowded dashboard concepts, and all 3D collection requirements.
 
 ## Visual language

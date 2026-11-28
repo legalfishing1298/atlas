@@ -3,16 +3,14 @@
 ## Commands
 
 ```sh
-npm run test             # React/Vitest suite
-npm run test:platform    # platform/RID script tests
-npm run test:sidecar     # C# unit/integration tests with generated fixtures
-npm run test:ipc         # real sidecar subprocess protocol test
-npm run devtools:smoke   # isolated real-backend harness flow
-npm run build:web        # TypeScript/Vite production build
-npm run verify           # UI, platform, build, C#, IPC, and Rust suites
+npm run test             # interface tests
+npm run test:platform    # platform script tests
+npm run test:sidecar     # host tests over PKForge, generated fixtures
+npm run test:ipc         # real host process
+npm run verify           # all of the above plus build and Rust
 ```
 
-The .NET test host and DevTools need loopback sockets. Dependency vulnerability lookup may warn when NuGet is unreachable; record it separately from test failures. Never substitute a personal save for a missing fixture.
+PKForge's own suites run from `upstream/PKForge` with `DOTNET_ROLL_FORWARD=Major`; use `-c Release` for Engine tests.
 
 ## Evidence ladder
 
@@ -37,4 +35,4 @@ Each format records separate `unsupported`, `experimental`, `gameplay verified`,
 
 ## Current verified baseline
 
-On 2026-11-27 `npm run verify` passed (32 frontend, 2 platform, 34 .NET, 1 IPC, 9 Rust). `npm run devtools:smoke` passed deposit, withdrawal, retry and identity-preserving redeposit. None of this establishes gameplay or external-write support.
+See `PROGRESS.md`.

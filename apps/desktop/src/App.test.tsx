@@ -1,348 +1,235 @@
-import {
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-} from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { App } from "./App";
-import {
-  exportCollectionBackup,
-  request,
-  validBoxName,
-  type Collection,
-} from "./api";
-vi.mock("./api", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("./api")>()),
-  request: vi.fn(),
-  prepareSaveImport: vi.fn(),
-  exportCollectionBackup: vi.fn(),
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { addGame, chooseRom, confirmImport, confirmUpdate, emulatorStatus, exportSave, gameFiles, gameLibrary, loadSprite, playGame, playNew, prepareUpdate, request } from './api';
+import { App } from './App';
+
+vi.mock('./api', () => ({
+  request: vi.fn(), prepareImport: vi.fn(), confirmImport: vi.fn(), cancelImport: vi.fn(),
+  spritePackStatus: vi.fn(), chooseSpritePack: vi.fn(), loadSprite: vi.fn(), exportSave: vi.fn(), prepareUpdate: vi.fn(), confirmUpdate: vi.fn(),
+  emulatorStatus: vi.fn(), gameFiles: vi.fn(), chooseRom: vi.fn(), playGame: vi.fn(), finishSession: vi.fn(), discardSession: vi.fn(),
+  setFullscreen: vi.fn(), isFullscreen: vi.fn(), loadGameIcon: vi.fn(),
+  addGame: vi.fn(), gameLibrary: vi.fn(), playNew: vi.fn(),
+  onGamesAdded: vi.fn(() => Promise.resolve(() => {})), onDropHover: vi.fn(() => Promise.resolve(() => {})),
 }));
-const empty: Collection = {
-  protocolVersion: 1,
-  development: true,
-  boxes: [{ id: "box-1", name: "Box 1", position: 0, count: 0 }],
-  saves: [],
-  compatibility: [],
-  storedCount: 0,
-  storedPokemon: [],
-  dexRegistrations: [],
-  transactions: [],
-  withdrawals: [],
-  preferences: {
-    theme: "light",
-    density: "comfortable",
-    spriteSize: "medium",
-    performanceMode: "balanced",
-  },
-  capabilities: {
-    saveInspection: true,
-    storage: true,
-    recovery: true,
-    nativeWrites: false,
-    transfers: false,
-    cloud: false,
-  },
-};
-beforeEach(() => vi.mocked(request).mockResolvedValue(structuredClone(empty)));
-afterEach(() => {
-  cleanup();
-  vi.clearAllMocks();
+
+const mon = { slot: 0, species: 133, form: 0, gender: 0, speciesName: 'Eevee', nickname: 'EEVEE', level: 20, shiny: false };
+const stored = { ...mon, id: 'b1', box: 0, generation: 3, sourceName: 'Hoenn' };
+const saves = [{ id: 's1', name: 'Hoenn', filename: 'emerald.sav', game: 'Emerald', generation: 3, trainer: 'TEST' }];
+let state: object;
+const contents = { saveId: 's1', hash: 'abc', readOnlyReason: null, boxes: [{ index: 0, name: 'Box 1', slotCount: 30, pokemon: [mon] }] };
+const move = { kind: 'deposit', box: 0, slot: 0, bankBox: 0, bankSlot: 0 };
+const item = { move, speciesName: 'Eevee', nickname: '', refusal: null, returning: false, changes: [], warnings: [], backwards: false, legality: null };
+let items: object[] = [item];
+const calls = (method: string) => vi.mocked(request).mock.calls.filter(([m]) => m === method);
+let fail = false;
+
+beforeEach(() => {
+  fail = false;
+  items = [item];
+  state = { saves, bank: { boxCount: 1, entries: [] }, operations: [], needsAttention: false };
+  vi.mocked(loadSprite).mockResolvedValue(null);
+  vi.mocked(emulatorStatus).mockResolvedValue({ available: true, name: 'mGBA' });
+  vi.mocked(gameFiles).mockResolvedValue({});
+  vi.mocked(gameLibrary).mockResolvedValue([]);
+  vi.mocked(playGame).mockReset();
+  vi.mocked(chooseRom).mockReset();
+  vi.mocked(request).mockReset();
+  vi.mocked(request).mockImplementation((async (method: string) => {
+    if (method === 'state') return state;
+    if (method === 'read_save') return contents;
+    if (method === 'backups') return [];
+    if (method === 'bank_detail') return { ...mon, ivs: [31, 1, 2, 3, 4, 5], evs: [0, 0, 0, 0, 0, 0], moves: ['Tackle'], nature: 'Hardy', ability: 'Run Away', item: '', originalTrainer: 'TEST', journey: [{ at: '2026-11-27T00:00:00Z', kind: 'deposit', saveName: 'Hoenn' }] };
+    if (method === 'preview_batch') return { operationId: 'op', saveId: 's1', expectedHash: 'abc', items };
+    if (fail) throw new Error('Response interrupted');
+    return state;
+  }) as typeof request);
 });
-describe("empty collection safety", () => {
-  it("provides workflow navigation and 30 empty slots", async () => {
-    render(<App />);
-    await screen.findByText("A home for every journey.");
-    expect(document.querySelectorAll("nav button")).toHaveLength(6);
-    expect(screen.getAllByRole("button", { name: /Empty slot/ })).toHaveLength(
-      30,
-    );
-    expect(screen.queryByText("Umbreon")).not.toBeInTheDocument();
-  });
-  it("keeps transfers disabled", async () => {
-    render(<App />);
-    await screen.findByText("A home for every journey.");
-    fireEvent.click(screen.getByRole("button", { name: "Transfers" }));
-    expect(
-      screen.getByRole("button", { name: "Apply Transfers" }),
-    ).toBeDisabled();
-    expect(request).toHaveBeenCalledTimes(1);
-  });
-  it("audits only on request and shows actual result", async () => {
-    render(<App />);
-    await screen.findByText("A home for every journey.");
-    fireEvent.click(screen.getByRole("button", { name: "Settings" }));
-    expect(request).toHaveBeenCalledTimes(1);
-    vi.mocked(request).mockResolvedValueOnce({
-      healthy: false,
-      findings: ["Missing snapshot"],
-      checkedSnapshots: 2,
-      checkedAt: "2026-11-25T12:00:00Z",
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Run audit" }));
-    await screen.findByText("Missing snapshot");
-    expect(request).toHaveBeenLastCalledWith("audit");
-  });
-  it("shows service failure without inventing collection data", async () => {
-    vi.mocked(request).mockRejectedValueOnce(new Error("Service unavailable"));
-    render(<App />);
-    await screen.findByRole("alert");
-    expect(screen.getByText("Service unavailable")).toBeInTheDocument();
-    expect(
-      screen.queryAllByRole("button", { name: /Empty slot/ }),
-    ).toHaveLength(0);
-  });
-  it("persists theme through the backend", async () => {
-    render(<App />);
-    await screen.findByText("A home for every journey.");
-    fireEvent.click(screen.getByRole("button", { name: "Settings" }));
-    vi.mocked(request).mockResolvedValueOnce({
-      ...empty,
-      preferences: { ...empty.preferences, theme: "dark" },
-    });
-    fireEvent.change(screen.getByLabelText("Theme"), {
-      target: { value: "dark" },
-    });
-    await waitFor(() =>
-      expect(document.documentElement.dataset.theme).toBe("dark"),
-    );
-    expect(request).toHaveBeenLastCalledWith("preferences", {
-      key: "theme",
-      value: "dark",
-    });
-  });
-  it("exports a verified collection backup from Settings", async () => {
-    vi.mocked(exportCollectionBackup).mockResolvedValue({
-      filename: "Atlas Backup.atlas",
-      bytes: 4096,
-      sha256: "abc",
-      createdAt: "2026-11-26T12:00:00Z",
-    });
-    render(<App />);
-    await screen.findByText("A home for every journey.");
-    fireEvent.click(screen.getByRole("button", { name: "Settings" }));
-    fireEvent.click(screen.getByRole("button", { name: "Export backup…" }));
-    expect(
-      await screen.findByText("Verified backup exported · Atlas Backup.atlas"),
-    ).toBeInTheDocument();
-    expect(exportCollectionBackup).toHaveBeenCalledOnce();
-  });
-});
-it("rejects empty, too-long, and control-character box names", () => {
-  for (const value of [" ", "a".repeat(61), "bad\nname"])
-    expect(validBoxName(value)).toBe(false);
-  expect(validBoxName(" Johto ")).toBe(true);
+afterEach(cleanup);
+
+async function openTransfer() {
+  render(<App />);
+  await screen.findByRole('button', { name: 'View Game' });
+  fireEvent.click(screen.getByRole('button', { name: 'Transfers' }));
+  return screen.findByRole('button', { name: 'Eevee, save slot 1' });
+}
+async function stage() {
+  fireEvent.click(await openTransfer());
+  fireEvent.click(screen.getByRole('button', { name: 'Empty Bank slot 1' }));
+}
+async function review() {
+  await stage();
+  fireEvent.click(screen.getByRole('button', { name: 'Apply 1 move…' }));
+  await screen.findByRole('dialog');
+}
+const exact = { operationId: 'op', saveId: 's1', expectedHash: 'abc', moves: [move] };
+
+it('offers a clean first run without invented games', async () => {
+  state = { saves: [], bank: { boxCount: 1, entries: [] }, operations: [], needsAttention: false };
+  render(<App />);
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Add a Game' })).toBeEnabled());
+  expect(screen.getByRole('button', { name: 'Import a Save' })).toBeEnabled();
+  expect(screen.queryByText('Emerald')).not.toBeInTheDocument();
 });
 
-it("shows game, trainer and boxed count for each imported save", async () => {
-  vi.mocked(request).mockResolvedValueOnce({
-    ...empty,
-    saves: [
-      {
-        id: "save-1",
-        name: "Paldea",
-        game: "scarlet",
-        trainer: "Atlas",
-        hash: "abc",
-        boxed: 12,
-        importedAt: "2026-11-25T12:00:00Z",
-      },
-    ],
-    compatibility: [
-      {
-        id: "scarlet",
-        name: "Pokémon Scarlet",
-        platform: "Nintendo Switch",
-        format: "SAV9SV",
-        detection: "parser-enabled",
-        read: "parser-enabled-read-only",
-        nativeWrite: "disabled",
-        transfer: "disabled",
-        gameplay: "not-tested",
-        evidence: "",
-        limitations: "",
-      },
-    ],
-  });
-  render(<App />);
-  await screen.findByText("A home for every journey.");
-  fireEvent.click(screen.getByRole("button", { name: "Games" }));
-  const row = screen.getByRole("button", { name: /Paldea/ });
-  expect(row).toHaveTextContent("Pokémon Scarlet");
-  expect(row).toHaveTextContent("Atlas");
-  expect(row).toHaveTextContent("12 boxed");
+it('stages without calling the backend and can undo', async () => {
+  fireEvent.click(await openTransfer());
+  // Selecting asks the host for a dry run (the inspector); staging itself adds no call.
+  await screen.findByText('Can move to the Atlas Bank.');
+  const checks = calls('preview_batch').length;
+  fireEvent.click(screen.getByRole('button', { name: 'Empty Bank slot 1' }));
+  expect(calls('preview_batch')).toHaveLength(checks);
+  fireEvent.click(screen.getByRole('button', { name: 'Eevee staged into Bank slot 1' }));
+  expect(screen.queryByRole('button', { name: /^Apply / })).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Eevee, save slot 1' })).toBeInTheDocument();
 });
 
-it("renders occupied Atlas storage and moves a stored Pokémon", async () => {
-  const stored = {
-    id: "pokemon-1",
-    boxId: "box-1",
-    slot: 3,
-    species: 133,
-    speciesName: "Eevee",
-    nickname: "KEEPER",
-    level: 12,
-    form: 0,
-    shiny: false,
-    gender: 1,
-    isEgg: false,
-    checksumValid: true,
-    sourceSaveId: "save-1",
-    sourceSaveName: "Hoenn",
-    sourceBox: 0,
-    sourceSlot: 4,
-    originGame: "emerald",
-    nativeFormat: "SAV3E",
-    depositedAt: "2026-11-25T12:00:00Z",
-    favorite: 0,
-    locked: 0,
-  };
-  const populated = {
-    ...empty,
-    storedCount: 1,
-    storedPokemon: [stored],
-    boxes: [{ ...empty.boxes[0], count: 1 }],
-  };
-  vi.mocked(request)
-    .mockResolvedValueOnce(populated)
-    .mockResolvedValueOnce({
-      ...populated,
-      storedPokemon: [{ ...stored, slot: 7 }],
-    });
-  render(<App />);
-  fireEvent.click(
-    await screen.findByRole("button", { name: "Eevee, Atlas slot 4" }),
-  );
-  expect(screen.getByText("KEEPER")).toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: /Move to another slot/ }));
-  fireEvent.change(screen.getByLabelText("Slot"), { target: { value: "7" } });
-  fireEvent.click(screen.getByRole("button", { name: "Move" }));
-  await waitFor(() =>
-    expect(request).toHaveBeenLastCalledWith("move_pokemon", {
-      id: "pokemon-1",
-      boxId: "box-1",
-      slot: 7,
-    }),
-  );
+it('previews without writing, then applies the exact reviewed request', async () => {
+  await review();
+  expect(calls('apply_batch')).toHaveLength(0);
+  fireEvent.click(screen.getByRole('button', { name: 'Move 1 Pokémon' }));
+  expect(await screen.findByText('Moved 1 Pokémon.')).toBeInTheDocument();
+  expect(calls('apply_batch')).toEqual([['apply_batch', exact]]);
 });
 
-it("persists favorites and protection while preventing protected moves", async () => {
-  const stored = {
-    id: "pokemon-1",
-    boxId: "box-1",
-    slot: 0,
-    species: 52,
-    speciesName: "Meowth",
-    nickname: "MAUZI",
-    level: 26,
-    form: 0,
-    shiny: false,
-    gender: 0,
-    isEgg: false,
-    checksumValid: true,
-    sourceSaveId: "save-1",
-    sourceSaveName: "Paldea",
-    sourceBox: 0,
-    sourceSlot: 0,
-    originGame: "scarlet",
-    nativeFormat: "SAV9SV",
-    depositedAt: "2026-11-25T12:00:00Z",
-    favorite: 0,
-    locked: 0,
-  };
-  const populated = {
-    ...empty,
-    storedCount: 1,
-    storedPokemon: [stored],
-    boxes: [{ ...empty.boxes[0], count: 1 }],
-  };
-  vi.mocked(request)
-    .mockResolvedValueOnce(populated)
-    .mockResolvedValueOnce({
-      ...populated,
-      storedPokemon: [{ ...stored, favorite: 1 }],
-    })
-    .mockResolvedValueOnce({
-      ...populated,
-      storedPokemon: [{ ...stored, favorite: 1, locked: 1 }],
-    });
-  render(<App />);
-  fireEvent.click(
-    await screen.findByRole("button", { name: "Meowth, Atlas slot 1" }),
-  );
-  fireEvent.click(screen.getByRole("button", { name: "Add to favorites" }));
-  await screen.findByRole("button", {
-    name: "Meowth, Atlas slot 1, favorite",
-  });
-  expect(request).toHaveBeenLastCalledWith("set_pokemon_flags", {
-    id: "pokemon-1",
-    favorite: true,
-    locked: false,
-  });
-  fireEvent.click(screen.getByRole("button", { name: "Protect Pokémon" }));
-  expect(
-    await screen.findByRole("button", { name: "Unlock to move" }),
-  ).toBeDisabled();
-  expect(request).toHaveBeenLastCalledWith("set_pokemon_flags", {
-    id: "pokemon-1",
-    favorite: true,
-    locked: true,
-  });
+it('never reports success on failure and retries the same operation', async () => {
+  fail = true;
+  await review();
+  fireEvent.click(screen.getByRole('button', { name: 'Move 1 Pokémon' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Retry' }));
+  await waitFor(() => expect(calls('apply_batch')).toHaveLength(2));
+  expect(calls('apply_batch')[0]).toEqual(calls('apply_batch')[1]);
+  expect(screen.queryByText('Moved 1 Pokémon.')).not.toBeInTheDocument();
 });
 
-it("builds the current and lifetime LivingDex only from deposited Pokémon", async () => {
-  const stored = {
-    id: "pokemon-1",
-    boxId: "box-1",
-    slot: 3,
-    species: 133,
-    speciesName: "Eevee",
-    nickname: "KEEPER",
-    level: 12,
-    form: 0,
-    shiny: true,
-    gender: 1,
-    isEgg: false,
-    checksumValid: true,
-    sourceSaveId: "save-1",
-    sourceSaveName: "Hoenn",
-    sourceBox: 0,
-    sourceSlot: 4,
-    originGame: "emerald",
-    nativeFormat: "SAV3E",
-    depositedAt: "2026-11-25T12:00:00Z",
-    favorite: 0,
-    locked: 0,
-  };
-  vi.mocked(request).mockResolvedValueOnce({
-    ...empty,
-    storedCount: 1,
-    storedPokemon: [stored],
-    dexRegistrations: [
-      {
-        species: 133,
-        form: 0,
-        speciesName: "Eevee",
-        firstPokemonId: "pokemon-1",
-        firstObservedAt: stored.depositedAt,
-        eligibility: "pending",
-      },
-    ],
-  });
+it('leaves refused moves out of what it applies', async () => {
+  items = [item, { ...item, move: { ...move, slot: 5, bankSlot: 5 }, speciesName: 'Pikachu', refusal: 'Atlas already holds this Pokémon.' }];
+  await review();
+  expect(screen.getByText('Atlas already holds this Pokémon.')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Move 1 Pokémon' }));
+  await waitFor(() => expect(calls('apply_batch')).toEqual([['apply_batch', exact]]));
+});
+
+it('only stages when a Pokémon is dragged to the Bank', async () => {
+  const slot = await openTransfer();
+  const target = screen.getByRole('button', { name: 'Empty Bank slot 1' });
+  fireEvent.pointerDown(slot, { button: 0, clientX: 10, clientY: 10 });
+  fireEvent.pointerMove(window, { clientX: 200, clientY: 10 });
+  fireEvent.pointerUp(target, { clientX: 200, clientY: 10 });
+  expect(await screen.findByRole('button', { name: 'Apply 1 move…' })).toBeInTheDocument();
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  expect(calls('preview_batch')).toHaveLength(0);
+});
+
+it('shows real stored facts and carries the selection into a transfer', async () => {
+  state = { saves, bank: { boxCount: 1, entries: [stored] }, operations: [], needsAttention: false };
   render(<App />);
-  await screen.findByRole("button", { name: "Eevee, Atlas slot 4" });
-  fireEvent.click(screen.getByRole("button", { name: "LivingDex" }));
-  expect(
-    screen.getByRole("button", { name: "Eevee, 1 currently stored" }),
-  ).toBeInTheDocument();
-  expect(
-    document.querySelector(".dex-stats span:last-child"),
-  ).toHaveTextContent("1 shiny");
-  fireEvent.click(
-    screen.getByRole("button", { name: "Eevee, 1 currently stored" }),
-  );
-  expect(
-    await screen.findByRole("button", { name: "Eevee, Atlas slot 4" }),
-  ).toHaveAttribute("aria-pressed", "true");
+  await screen.findByRole('button', { name: 'View Game' });
+  fireEvent.click(screen.getByRole('button', { name: 'Collection' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Eevee, Bank slot 1' }));
+  expect(await screen.findByText('Tackle')).toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: 'Journey' })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Move to a save…' }));
+  expect(await screen.findByText('Choose a save slot for Eevee.')).toBeInTheDocument();
+});
+
+it('exports under a new name and reports only a confirmed file', async () => {
+  vi.mocked(exportSave).mockResolvedValueOnce(null).mockRejectedValueOnce(new Error('That file already exists.')).mockResolvedValueOnce({ filename: 'out.sav' });
+  await openTransfer();
+  const button = screen.getByRole('button', { name: 'Export save…' });
+  fireEvent.click(button);
+  await waitFor(() => expect(button).toBeEnabled());
+  expect(screen.queryByText(/Exported/)).not.toBeInTheDocument();
+  fireEvent.click(button);
+  expect(await screen.findByRole('alert')).toHaveTextContent('already exists');
+  await waitFor(() => expect(button).toBeEnabled());
+  fireEvent.click(button);
+  expect(await screen.findByText(/Exported “out.sav”/)).toBeInTheDocument();
+  expect(exportSave).toHaveBeenCalledWith('s1', 'Hoenn (Atlas).sav');
+});
+
+it('replaces a save only after the review is confirmed', async () => {
+  vi.mocked(prepareUpdate).mockResolvedValue({ token: 't1', filename: 'played.sav', missing: ['Eevee'], boxedBefore: 2, boxedAfter: 1 });
+  vi.mocked(confirmUpdate).mockRejectedValueOnce(new Error('Response interrupted')).mockResolvedValueOnce(state as never);
+  await openTransfer();
+  fireEvent.click(screen.getByRole('button', { name: 'Update from file…' }));
+  expect(await screen.findByText(/Not found in this file/)).toBeInTheDocument();
+  expect(confirmUpdate).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Replace' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Response interrupted');
+  expect(screen.queryByText('Save updated.')).not.toBeInTheDocument();
+  // The button reads "Working…" until the failed attempt settles.
+  fireEvent.click(await screen.findByRole('button', { name: 'Replace' }));
+  expect(await screen.findByText('Save updated.')).toBeInTheDocument();
+  expect(confirmUpdate).toHaveBeenNthCalledWith(2, 't1');
+});
+
+it('asks for a game file before offering Play', async () => {
+  render(<App />);
+  expect(await screen.findByRole('button', { name: 'Emerald, Hoenn, Needs your game file' })).toBeInTheDocument();
+  expect(await screen.findByRole('button', { name: 'Set Up' })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'View Game' }));
+  expect(screen.getByRole('button', { name: 'Play' })).toBeDisabled();
+  vi.mocked(chooseRom).mockResolvedValue(true);
+  vi.mocked(gameFiles).mockResolvedValue({ s1: { file: 'emerald.gba', found: true, lastPlayed: null } });
+  fireEvent.click(screen.getByRole('button', { name: 'Choose file…' }));
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Play' })).toBeEnabled());
+});
+
+it('reports play progress only from the host result', async () => {
+  vi.mocked(gameFiles).mockResolvedValue({ s1: { file: 'emerald.gba', found: true, lastPlayed: 1 } });
+  let finish!: (value: never) => void;
+  vi.mocked(playGame).mockReturnValue(new Promise(resolve => { finish = resolve; }));
+  render(<App />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Play' }));
+  expect(await screen.findByText('Emerald is running')).toBeInTheDocument();
+  expect(screen.queryByText(/Progress saved/)).not.toBeInTheDocument();
+  finish({ outcome: 'updated', missing: [], message: null, state } as never);
+  expect(await screen.findByText('Progress saved.')).toBeInTheDocument();
+  expect(screen.queryByText('Emerald is running')).not.toBeInTheDocument();
+  expect(playGame).toHaveBeenCalledWith('s1');
+});
+
+const platinum = { id: 'g1', title: 'POKEMON PL', console: 'Nintendo DS', format: 'nds', gameCode: 'CPUE', revision: 0, bytes: 1, path: '/games/platinum.nds', game: 'Platinum', found: true, saves: [] };
+const firered = { ...platinum, id: 'g2', title: 'POKEMON FIRE', console: 'Game Boy Advance', format: 'gba', gameCode: 'BPRE', path: '/games/firered.gba', game: 'FireRed' };
+
+it('adds a game file and shows it without inventing a save', async () => {
+  state = { saves: [], bank: { boxCount: 1, entries: [] }, operations: [], needsAttention: false };
+  vi.mocked(addGame).mockResolvedValue(platinum);
+  vi.mocked(gameLibrary).mockResolvedValueOnce([]).mockResolvedValue([platinum]);
+  render(<App />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Add a Game' }));
+  expect(await screen.findByText('Added POKEMON PL.')).toBeInTheDocument();
+  // No emulator for DS here, so it is listed honestly and not offered as playable.
+  fireEvent.click(screen.getByRole('button', { name: 'Library' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Platinum, new game, melonDS not installed' }));
+  expect(screen.getByRole('button', { name: 'Start New Game' })).toBeDisabled();
+  expect(calls('import_save')).toHaveLength(0);
+});
+
+it('adds a new playthrough only after its first save is reviewed', async () => {
+  state = { saves: [], bank: { boxCount: 1, entries: [] }, operations: [], needsAttention: false };
+  vi.mocked(gameLibrary).mockResolvedValue([firered]);
+  vi.mocked(playNew).mockResolvedValueOnce({ outcome: 'none' });
+  render(<App />);
+  fireEvent.click(await screen.findByRole('button', { name: 'View Game' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Start New Game' }));
+  expect(await screen.findByText('No in-game save was made, so nothing was added.')).toBeInTheDocument();
+  vi.mocked(playNew).mockResolvedValueOnce({ outcome: 'saved', import: { token: 't9', filename: 'FireRed.sav', duplicate: false, review: { gameName: 'FireRed', trainer: 'RED' } } });
+  vi.mocked(confirmImport).mockResolvedValue(state as never);
+  fireEvent.click(screen.getByRole('button', { name: 'Start New Game' }));
+  expect(await screen.findByRole('dialog', { name: 'Add save' })).toBeInTheDocument();
+  expect(confirmImport).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+  await waitFor(() => expect(confirmImport).toHaveBeenCalledWith('t9', 'FireRed'));
+});
+
+it('summarises the selected Pokémon from the host and its own dry run', async () => {
+  items = [{ ...item, changes: ['Held item goes to escrow.'] }];
+  fireEvent.click(await openTransfer());
+  const summary = await screen.findByRole('complementary', { name: 'Selected Pokémon' });
+  expect(summary).toHaveTextContent('Eevee');
+  expect(summary).toHaveTextContent('Lv. 20');
+  expect(await screen.findByText('Held item goes to escrow.')).toBeInTheDocument();
+  expect(calls('preview_batch')[0]![1]).toMatchObject({ saveId: 's1', expectedHash: 'abc', moves: [{ kind: 'deposit', box: 0, slot: 0 }] });
+  expect(calls('apply_batch')).toHaveLength(0);
 });

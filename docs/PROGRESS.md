@@ -1,45 +1,163 @@
 # Progress
 
-Last updated: 2026-11-27. Current branch: `main`, published to `origin`.
+## DS validation and lockfile resolution
 
-## Managed-copy withdrawal — 2026-11-27
+Compatibility worktree: ten Rust tests pass after adding DS header checksum,
+ARM executable bounds, paired-save routing and mGBA argument regression coverage.
+Header identifiers are family matching, not verified hack/region/revision evidence.
+Manual test steps and installation limitations are in EMULATOR_MANUAL_TESTS.md.
+melonDS 1.1 portable TOML settings were checked against upstream release source.
+Homebrew's macOS cask is disabled for Gatekeeper failure; installation is blocked
+pending a trusted release/source-build route, not gameplay testing.
 
-Done: reviewed Emerald withdrawal in the production app (`workbench/WithdrawReview.tsx`, inspector button "Return to a save"), Tauri allowlist and types, schema v8, audit and startup recovery, smoke coverage. Fixed prototype defects: withdrawal deleted the identity record; an aborted withdrawal blocked retries; the record was written with default import settings. Main files: `services/Atlas.Sidecar/CollectionStore.cs`, its tests, `apps/desktop/src`, `tools/devtools`.
+The .NET lockfile difference was restore-profile churn: restoring with osx-arm64,
+PublishSingleFile=true and SelfContained=true reproduced the committed lockfile
+exactly. Locked restore and subsequent no-restore build passed. No lockfile change
+is needed; one existing unused-local-function warning remains.
 
-Verified: `npm run verify` (32 frontend, 2 platform, 34 .NET, 1 IPC, 9 Rust) and `npm run devtools:smoke`. **Not verified:** the native app and new dialog were not launched or viewed; no gameplay; no external write. Launching it migrates the local collection to v8 (a backup is made first).
+## Codex adapter checkpoint
 
-Outstanding: depositing from a second imported save that holds a byte-identical record still creates a second identity (pre-existing; should be rejected). Records withdrawn by the old prototype in local test databases had their identity deleted and are not restored. Error codes and progress events are undefined.
+The compatibility worktree now routes native launch commands through mGBA and
+experimental melonDS adapters. Production React/style files are untouched.
+Nine Rust tests passed. macOS melonDS portable configuration, DS game-code
+matching, and normal-exit reconciliation are implemented but have no installed
+emulator runtime evidence yet. Do not advertise melonDS as verified gameplay.
+Remaining: actual melonDS run/save test, stronger DS header validation,
+installation and other-platform isolation, then Azahar.
 
-## Recovery checkpoint — 2026-11-27 (verified in this checkout)
+Last updated: 2026-11-27. Branch: `rebuild/pkforge-foundation` (not merged into `main`). Previous implementation: `archive/atlas-v1`, tag `atlas-v1-final`.
 
-- Authoritative project: `~/Developer/Atlas`. Older copy `~/Documents/Codex/atlas/pkatlas` (HEAD `a288edb`) has the same source apart from older docs. `~/Documents/GitHub/pkatlas` holds only an initial commit. Nothing was deleted. The outer `~/Documents/Codex/atlas` also holds ignored `.local` data not compared or migrated.
-- `npm run verify` passed (29 frontend, 2 platform, 29 .NET, 1 IPC, 9 Rust), as did `npm run devtools:smoke` and `npm run build:debug`. The native app was not launched or visually checked.
-- GitHub verified: account `legalfishing1298`, private repository `https://github.com/legalfishing1298/atlas` with admin permission; fetch and push work. This repository commits with that account's `noreply` address.
-- History: no save/ROM/key extensions or common token patterns found by name/pattern scan. Older commits carry the `BenDoesStuff` name; history includes UI mockups showing Pokémon artwork, so keep the repository private until rights are reviewed.
-- Visual references are indexed in `docs/references/README.md`; the layout overview is still local only.
-- Product, UI, transfer, upstream, parity and contributor docs were reconciled with the user's full directive; PKForge is cloned but not built, and its AutoMod/editing features conflict with Atlas restrictions.
-- Production UI still contains 3D model viewer code and the `three` dependency.
+## PKForge foundation (done)
 
-## Phase 2 — permanent context
+Decision: reuse PKForge's Domain, Engine and Infrastructure; new desktop host and interface. A full fork was rejected because `PKForge.App` is MAUI `net10.0-android`/`android-arm64` and MAUI has no Linux target. Keeping the old Atlas backend would have meant two ownership systems and two PKHeX versions.
 
-Permanent project documentation has been consolidated into `AGENTS.md` and the focused documents linked from the README. The earlier monolithic specification and temporary interface override are now historical pointers; current product, UI, architecture, safety, upstream, test, and roadmap requirements have one primary home.
+Files: `upstream/PKForge` (submodule `c1d12b6`), `services/Atlas.Sidecar/{AtlasHost,Storage,Program}.cs`, `tests/Atlas.Sidecar.Tests/HostTests.cs`, `apps/desktop/src/{App.tsx,api.ts,styles.css}`.
 
-Project location is `/Users/benjaminstilwell/Developer/Atlas`. `origin` is the new private repository; `old-origin` preserves the previous `BenDoesStuff/pkatlas` reference. The only listed worktree is this checkout.
+Working: import a save into a managed copy; read boxes; deposit to the PKForge Bank; withdraw into a save with a conversion preview; same-generation and Emerald→Platinum→Emerald; PKForge backups and Pokémon History; interruption recovery.
 
-## Committed working foundation
+## Evidence (2026-11-27)
 
-- Tauri/React native desktop shell and replaceable integration workbench.
-- C# sidecar using PKHeX.Core `26.10.18` and SQLite.
-- Explicit official-game read registry with honest per-format evidence; only generated Emerald has managed mutation fixtures.
-- Stable reviewed import of one native file into an exact managed copy; original path is not retained and source is not modified.
-- Persistent 30-slot boxes, moves, favorites, backend-enforced locks, and basic current/lifetime LivingDex registration.
-- Reviewed/idempotent Emerald managed deposit with schema v6 journal, pre-change backup, startup reconciliation, and no party exposure.
-- Save/backup comparison, integrity audit, and verified standalone `.atlas` collection export.
-- Development-only real-sidecar DevTools and subprocess IPC smoke coverage.
-- Prepared SteamOS x64 build/controller layout; no Steam Deck hardware verification.
+- Upstream, unmodified on macOS with SDK 11 (`DOTNET_ROLL_FORWARD=Major`): Domain 1436/1436; Engine 1741/1741 in Release (19 PKHeX `Debug.Fail` failures in Debug). Android app not built (no workload).
+- Atlas: `npm run verify` passed (9 host, 2 interface, 2 platform, 1 process, 9 Rust). Rerun after the final label fix is part of the commit step.
+- Real save: a user-supplied FireRed save was recognised and read (14 boxes, no boxed Pokémon). On a temporary copy it received a generated Eevee and released it again; the original was unchanged. The copy was deleted. Do not use the user's save again without asking.
+- Native app: opened on generated data; one deposit done through the interface. Import dialog, withdrawal dialog and light mode not visually checked. No gameplay check of any written save.
 
-Last committed full baseline recorded by `a288edb`: 29 frontend, 2 platform, 26 .NET, 1 IPC, and 9 Rust tests passed. No personal save was accessed.
+## Interface (done)
 
-## Known gaps and next task
+`apps/desktop/src`: sidebar-free home (original SVG landscape, compass, up to three real saves, Collection/Transfer/Activity), Games, Collection with inspector and search, Transfers with drag-to-review, Activity from the journal, Settings (appearance, sprite folder, about). Gamepad module restored from the archive. Fixed a sprite-folder bug (saved and loaded in different formats); removed unused 3D model and export commands.
 
-Next: launch the app to check the withdrawal dialog and decide on the duplicate-record rule, then the Phase 3 production UI foundation. PKForge, FullDex, emulator adapters, external native writes, cross-generation transfers, Drive, collection restore, and real gameplay remain unintegrated or unverified. `codex/recovery-withdrawal-prototype` is the superseded original prototype, kept until the user approves removal.
+Verified: `npm run verify`. Native app at 1280×800 on generated data: home (dark, light), games, collection and inspector, transfers, activity, settings, sprites from a local folder, drag Bank→save (stages, then confirmed and journaled) and save→Bank (stages, cancelled). Layout only, in a browser with stand-in data: 800×600 (fixed Transfers and inspector stacking) and 1920×1080.
+
+Not checked: Add Save file dialog and import review in the new layout, choosing a sprite folder through the dialog, controller input, 1440×900, Windows/Linux/Steam Deck, search, gameplay of written saves.
+
+On macOS a sprite folder inside Documents set without the folder dialog was not readable.
+
+## Permanent identity (done)
+
+`services/Atlas.Sidecar/Identities.cs`: identity survives deposit/withdraw and Gen 3↔4 conversion; duplicates are refused; old Bank records are adopted; journal recovery reapplies it. 12 host tests.
+
+Limits: matching depends on PKForge's soul (PID, EC, trainer, ID) plus IVs and family. Not tested with Gen 1–2, Gen 6+, ROM hacks or real gameplay changes; Gen 1–2 records changed in play would be treated as new. Copies already owned before identities existed cannot be detected retroactively. There is no manual way to resolve a refusal yet (for example after a save is replaced outside Atlas).
+
+## Save export (done)
+
+"Export save…" on Transfers writes the managed copy to a new, hash-verified file; existing files are always refused; an identical exported copy cannot be re-imported. Tests cover this with a generated save and an independent PKHeX parse. Button checked at 1280×800; the native save dialog itself is not exercised.
+
+## Update from file (done)
+
+"Update from file…" replaces the managed copy with a played one after the checks in `TRANSFER_RULES.md`, with a PKForge backup, journal recovery and a review dialog. Verified with generated saves (19 host tests, 9 interface tests). The native file dialog and review have not been exercised on screen, and no real play cycle has been tested.
+
+Limits: daycare and other special storage are not scanned for second copies; Gen 1–2 records changed in play are not recognised; the file's trainer ID check cannot tell two playthroughs with identical name and ID apart; there is no override for a wrong refusal and no restore from backup.
+
+## Staged transfers (done)
+
+User feedback: sprites missing, and one Apply after moving everything. Transfers now stages moves in both directions (drag or click, undo by clicking), then reviews and applies them as one atomic operation with one backup; refused moves stay put. Local sprites are picked up from the data folder; the user's PokeAPI copy is installed in `.local/development/sprites` (not in Git). Staged moves are discarded when leaving the screen. Native HTML drag-and-drop proved unreliable in the macOS webview, so dragging uses pointer events (`src/drag.ts`), which also covers touch (untested on hardware). Verified in the native app on generated data: drags in both directions, a three-move apply, one journal entry and one backup, automatic sprites. Artwork is now bundled (see below).
+
+## Redesign and Play (2026-11-27)
+
+Done: Apple Games style shell (tabs, hero, game icons, Library, game page), Steam Deck controls (D-pad/A/B, L1/R1 tabs, dialog focus, input ignored while a game runs, hint bar, fullscreen toggle), and Play through mGBA 0.10.5 (installed with the user's approval). Files: `apps/desktop/src-tauri/src/launcher.rs`, host session methods in `AtlasHost.cs`, `apps/desktop/src/{App.tsx,art.tsx,screens}`.
+
+Flow: user picks their own game file (header must match the save) → host locks the save and writes a session copy → mGBA runs fullscreen with its save path in that folder → on quit the host checks the played save like "Update from file"; refusals are kept for the user to retry or set aside.
+
+Verified: `npm run verify`; mGBA writes its save where directed (generated test ROM); new home screen in the native app. **User confirmed (2026-11-27):** Play from Atlas ran their FireRed game on macOS and loaded their save. The user then confirmed the full round trip: progress saved in game returned to Atlas.
+
+**Not verified:** controller hardware, fullscreen, Linux, Steam Deck, Windows. Known risks: the Gamepad API may be unavailable in the Linux webview; mGBA's controller mapping is its own; a new game with no save cannot be started yet.
+
+## Game tiles
+
+Home and Library show icon, game name and emulator (save name only when two share a game). Not checked on screen after this change.
+
+## Artwork (2026-11-27)
+
+At the owner's decision, sprites and game icons are committed in `art/` and bundled (private, non-commercial; rights unverified; keep the repository private and review before any wider release). A user-chosen or data-folder pack still takes priority. No icons exist for Emerald, Ruby, Sapphire, Red, Blue, Yellow, Gold, Silver or Crystal.
+
+## Visual identity: Game Boy Color plastics (2026-11-27, Home only)
+
+The user asked for a distinctive identity ("a Nintendo app made by Apple's design team") and chose the Game Boy Color Plastics direction from Impeccable's decision page. Home is rebuilt as the standard; other screens still use the old look and are next. Games are cartridges: a shell in the game's colour, grip ridges, and the real game art on the label. The featured game's cartridge sits in a slot at the top of a field in its colour, and a red power LED marks the current tab. The empty state is a blank Atlas cartridge with "Insert a game". The carousel, eyebrow label and gradient landscape are gone from Home. Backend calls are unchanged.
+
+Files: `apps/desktop/src/{screens/Home.tsx,art.tsx,styles.css,App.test.tsx}`, `docs/DESIGN.md` (rewritten), `.impeccable/` (direction contract and design sidecar).
+
+Verified: interface tests 13/13, type-check. Screens captured with synthetic sample data in Chrome (1280×800, 1440×900, 800×600, light and dark, empty and filled), because the debug app window could not be captured; not checked in the native window, with real data or with a controller.
+
+## Visual identity: Library and game page (2026-11-27)
+
+Library and the game page now use the Home world. Library is a wall of cartridges on shelves (alphabetical, with a count of games and saves); the game page uses the same field and cartridge, with plain fact rows and session notices sharing its width. Home, Library and the game page share `ConsoleField`, `GameSlot` and `AddSlot` in `art.tsx`. The old gradient landscape, app-icon tiles, pills and the drawn stand-in icons are deleted; a game without art shows its name printed on the label. The field colour now keeps the cartridge's hue (FireRed: field and shell both 21°). The "Last played" row was dropped (it repeated the field). Collection, Transfers, Activity and Settings are not yet in the new look.
+
+Verified: interface tests 13/13, `npm run verify`; Impeccable finish review "ship" after two fix rounds. Captured in Chrome with synthetic data: 1280/1440/800, light and dark, empty, 11 saves, refused session, missing game file, controller focus. Not checked in the native window or with a real controller. Known blemish: the shelf focus ring sits close to the caption's left edge.
+
+## Codex integration, game library and new playthroughs (2026-11-27)
+
+Merged Codex's `codex/compatibility-registry` (6 commits: emulator adapters, experimental melonDS, compatibility catalog, header-validated game library). It existed only locally; its one uncommitted line (making `validate_nds_header` visible) was needed to compile and is committed separately. Codex's worktree at `.local/worktrees/compatibility` is left untouched.
+
+Add Game now registers a game file (system picker or dropping files on the window) without needing a save. Library and Home list game files with no save beside playthroughs. A game page for such a file offers Start New Game: the emulator runs in `new-games/<id>-<time>/` with no save; when you quit, a save the game wrote is reviewed like Import Save and added only after you confirm, then linked to its game file. If the game saved nothing, nothing is added. Import a Save stays a separate action. Settings lists mGBA and melonDS separately.
+
+Files: `apps/desktop/src-tauri/src/{launcher.rs,game_library.rs,main.rs}`, `tauri.conf.json` (window file drop on), `apps/desktop/src/{api.ts,art.tsx,App.tsx,screens/*}`.
+
+Verified: Rust 13/13 (new: game-to-save linking; Platinum identified from its header), interface 15/15 (new: add a game without inventing a save; new playthrough added only after review), compatibility catalog 3/3, `npm run verify`. **Not verified:** a real new game in mGBA or melonDS, the drop on a real window, and whether turning on window file drop affects Transfers dragging (it uses pointer events, so it should not).
+
+Gaps: cancelling the review of a new game's first save keeps the file in `new-games/` with no way back in the interface yet; the compatibility catalog is not wired; region/hack identification relies on header codes only.
+
+Design: the user rejected the Game Boy Color cartridge look (whole concept, too sparse, preferred the earlier Apple Games style) and parked design work. `DESIGN.md` still describes it until a new direction is chosen.
+
+## Transfer page Pokémon summary (2026-11-27)
+
+Selecting a Pokémon on Transfers (save or Bank) shows a compact summary: sprite, name, species, level, gender, type, nature, ability, held item, Poké Ball, Original Trainer, origin game, met location, level and date, moves, ribbon and mark counts, and fateful encounter. Below it, the host's own dry run (`preview_batch`, which writes nothing) of moving it now: whether it can move, changes, warnings, backward-transfer and legality notes. Withdrawals are checked against the first free slot of the shown box. The host's Pokémon description gains `types`, `ball`, `originGame`, `metLocation`, `metLevel`, `metDate`, `fatefulEncounter`, `ribbons`, `marks`, read through PKForge (`GetMetInfo`, `GetRibbons`); formats without them report empty values, never guesses.
+
+Verified: host 26/26 (new: summary facts on a generated Emerald Eevee), interface 16/16 (new: summary and dry run; staging adds no call). Not checked on screen. Not built yet: protection status (no protection feature exists), the full profile page and double-click to open it, multi-select batch summary.
+
+## Atlas notes and protection (2026-11-27)
+
+Each permanent Atlas Pokémon can carry Atlas-only notes in `pokemon-notes.json`, keyed by identity and separate from native data: favourite, protected, notes (up to 2,000 characters), tags and teams (up to 20 each, 30 characters, duplicates merged). Host methods `pokemon_notes` and `set_pokemon_notes` (allowlisted in Rust, with Codex's read-only `compatibility`). The transfer planner refuses deposits and withdrawals of a protected Pokémon with a clear reason, so protection holds whatever the interface does. Boxed save records now carry `atlasId` (only when exactly one identity matches) and `protected`; Bank entries carry `protected`. The Transfers summary shows "Protected from moves". No interface for editing notes yet: it belongs on the profile page, which waits for a design direction.
+
+Verified: host 27/27 (new: protection blocks preview and withdraw, save unchanged; notes cleaned and validated; notes survive leaving and re-entering a save), Rust 13/13, interface 16/16.
+
+## Pokémon profile data (2026-11-27, backend only)
+
+Host method `pokemon_profile {atlasId}` (allowlisted) returns one permanent Pokémon wherever it is now (Bank, or found in its save by fingerprint; if a save no longer holds it exactly once, it says so instead of guessing). It includes the summary facts, current stats, ability effect text, moves with type, category, power, accuracy, PP and effect (PKForge's `MonInfoService` and `DexFacts`), every ribbon and mark the format supports with earned, count and whether this Pokémon can still earn it (PKForge `GetRibbons` and `GetObtainableRibbonMaxima`), the journey Atlas observed (first registration, then committed deposits and withdrawals with save and game names) and Atlas notes. TypeScript type `PokemonProfile`. No profile page yet: it waits for a design direction.
+
+Verified: host 28/28 (new: profile from Bank and from a save after withdrawal, journey steps, move details, unknown id refused).
+
+Gaps: no ribbon descriptions or requirements (PKForge and PKHeX carry names only; a sourced dataset is needed, not invented text); no archived or historical attributes from PKForge's Pokémon History yet; evolutions, level milestones and ribbon events are not recorded as journey steps (Atlas only records its own moves; detecting them needs before/after comparison on save updates); radar chart and Ribbon Master progress are interface work.
+
+## Known gaps
+
+- Interface gaps: no full Pokémon profile (double-click), multi-select, folders, filters/sorting, LivingDex, playthroughs.
+- Backward conversion can rewrite met location/origin where the older format cannot hold them. PKForge reports it as a warning; decide whether Atlas allows it.
+- PKForge.Engine references Auto Legality Mod. The host exposes none of it, but it ships in the binary.
+- Pinned/noted backups, restore, ROM hacks, LivingDex, item bank, trade evolutions are not wired up.
+- SteamOS packaging not re-tested.
+- Licensing: PKForge is GPL-3.0-or-later. Atlas needs a matching license and source offer before any distribution.
+
+## Next
+
+Gameplay check of a new FireRed playthrough by the owner; then dedicated Pokémon profiles (with double-click from Transfers), ribbons and journey, and multi-select on Transfers. Then merge to `main` (with approval), a Steam Deck build and a hardware check.
+
+# Codex compatibility milestone — 2026-11-27
+
+Isolated branch: `codex/compatibility-registry`, based on Claude's `f9cc001`.
+Added a read-only machine-readable catalog for 45 targets with 14 independent
+capabilities per game. No UI or upstream engine changes. Tests verify coverage,
+evidence boundaries and response isolation. Production Rust allowlist integration
+is intentionally handed to Claude in FRONTEND_HANDOFF.md. Next: expand generated
+native-save round trips beyond Emerald/Platinum using the pinned PKForge engine.
+Full host regression was not rerun for this isolated catalog milestone.
+

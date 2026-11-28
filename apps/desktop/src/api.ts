@@ -1,247 +1,88 @@
-import { invoke, isTauri } from "@tauri-apps/api/core";
-export type Box = { id: string; name: string; position: number; count: number };
-export type Save = {
-  id: string;
-  name: string;
-  game: string;
-  trainer: string;
-  hash: string;
-  boxed: number;
-  importedAt: string;
-  sourceFilename?: string;
+import { invoke, isTauri } from '@tauri-apps/api/core';
+import { getCurrentWindow } from '@tauri-apps/api/window';
+import { listen } from '@tauri-apps/api/event';
+
+export type Save = { id: string; name: string; filename: string; session?: 'playing' | 'refused' | null; game: string | null; generation: number | null; trainer: string | null };
+export type BankEntry = { id: string; atlasId?: string | null; protected?: boolean; box: number; slot: number; species: number; form: number; gender: number; speciesName: string; nickname: string; level: number; shiny: boolean; generation: number; sourceName: string; addedUtc: string };
+export type Operation = { id: string; kind: 'deposit' | 'withdraw' | 'update'; status: 'prepared' | 'committed' | 'aborted' | 'conflict'; at: string; speciesName: string; saveName: string | null };
+export type State = { saves: Save[]; bank: { boxCount: number; entries: BankEntry[] }; operations: Operation[]; needsAttention: boolean };
+export type Pokemon = {
+  slot: number; species: number; form: number; gender: number; speciesName: string; nickname: string; level: number; shiny: boolean;
+  originalTrainer: string; ivs: number[]; evs: number[]; nature: string; ability: string; item: string; moves: string[];
+  /** Read-only facts PKForge decodes; empty or 0 where the format does not record them. */
+  types?: string[]; ball?: string; originGame?: string; metLocation?: string; metLevel?: number; metDate?: string;
+  fatefulEncounter?: boolean; ribbons?: number; marks?: number;
+  /** Set on boxed save records Atlas recognises. */
+  atlasId?: string | null; protected?: boolean;
 };
-export type GameCompatibility = {
-  id: string;
-  name: string;
-  platform: string;
-  format: string;
-  detection: string;
-  read: string;
-  nativeWrite: string;
-  transfer: string;
-  gameplay: string;
-  evidence: string;
-  limitations: string;
-};
-export type Preferences = {
-  theme: "light" | "dark" | "system";
-  density: "comfortable" | "compact";
-  spriteSize: "small" | "medium" | "large";
-  performanceMode: "balanced" | "battery";
-};
-export type StoredPokemon = BoxedPokemon & {
-  id: string;
-  boxId: string;
-  sourceSaveId: string;
-  sourceSaveName: string;
-  sourceBox: number;
-  sourceSlot: number;
-  originGame: string;
-  nativeFormat: string;
-  depositedAt: string;
-  favorite: number;
-  locked: number;
-};
-export type DexRegistration = {
-  species: number;
-  form: number;
-  speciesName: string;
-  firstPokemonId: string;
-  firstObservedAt: string;
-  eligibility: "pending" | "official" | "unofficial";
-};
-export type TransactionRecord = {
-  id: string;
-  operation: "deposit";
-  status: "prepared" | "committed" | "aborted" | "conflict";
-  sourceSaveId: string;
-  sourceHash: string;
-  targetHash: string;
-  pokemonHash: string;
-  pokemonId: string;
-  sourceBox: number;
-  sourceSlot: number;
-  targetBoxId: string;
-  targetSlot: number;
-  detail: string;
-  preparedAt: string;
-  completedAt: string | null;
-};
-export type WithdrawalRecord = {
-  id: string;
-  operation: "withdraw";
-  status: "prepared" | "committed" | "aborted" | "conflict";
-  saveId: string;
-  sourceHash: string;
-  targetHash: string;
-  pokemonHash: string;
-  pokemonId: string;
-  targetBox: number;
-  targetSlot: number;
-  atlasBoxId: string;
-  atlasSlot: number;
-  detail: string;
-  preparedAt: string;
-  completedAt: string | null;
-};
-export type Collection = {
-  protocolVersion: 1;
-  development: boolean;
-  boxes: Box[];
-  saves: Save[];
-  compatibility: GameCompatibility[];
-  preferences: Preferences;
-  storedCount: number;
-  storedPokemon: StoredPokemon[];
-  dexRegistrations: DexRegistration[];
-  transactions: TransactionRecord[];
-  withdrawals: WithdrawalRecord[];
-  capabilities: {
-    saveInspection: boolean;
-    storage: boolean;
-    recovery: boolean;
-    nativeWrites: boolean;
-    transfers: boolean;
-    cloud: boolean;
-  };
-};
-export type Audit = {
-  checkedAt: string;
-  checkedSnapshots: number;
-  healthy: boolean;
-  findings: string[];
-};
-export async function request<T>(
-  method: string,
-  payload: object = {},
-): Promise<T> {
-  if (!isTauri())
-    throw new Error(
-      "Open Atlas with npm run dev to connect to your local collection. The browser preview cannot access collection data.",
-    );
-  return invoke<T>("atlas_request", { method, payload });
+export type Journey = { at: string; kind: 'deposit' | 'withdraw'; saveName: string | null };
+export type BankFacts = Pokemon & { atlasId: string | null; journey: Journey[] };
+export type SaveBox = { index: number; name: string; slotCount: number; pokemon: Pokemon[] };
+export type SaveContents = { saveId: string; hash: string; readOnlyReason: string | null; boxes: SaveBox[] };
+export type Backup = { backupId: string; createdUtc: string; changeDescription: string | null };
+/** A requested move. A deposit leaves save (box, slot); a withdrawal fills it from the Bank. */
+export type Move = { kind: 'deposit' | 'withdraw'; box: number; slot: number; bankId?: string; bankBox?: number; bankSlot?: number };
+export type BatchItem = { move: Move; speciesName: string; nickname: string; refusal: string | null; returning: boolean; changes: string[]; warnings: string[]; backwards: boolean; legality: string | null };
+export type BatchPlan = { operationId: string; saveId: string; expectedHash: string; items: BatchItem[] };
+export type ImportPreview = { token: string; filename: string; duplicate: boolean; review: { gameName: string; trainer: string } };
+export type SpritePack = { configured: boolean; name: string | null };
+
+export function request<T>(method: string, payload: object = {}): Promise<T> {
+  if (!isTauri()) return Promise.reject(new Error('Open Atlas with npm run dev. The browser cannot reach your collection.'));
+  return invoke<T>('atlas_request', { method, payload });
 }
-export type BoxedPokemon = {
-  slot: number;
-  species: number;
-  speciesName: string;
-  nickname: string;
-  level: number;
-  form: number;
-  shiny: boolean;
-  gender: number;
-  isEgg: boolean;
-  checksumValid: boolean;
+export const prepareImport = () => invoke<ImportPreview | null>('prepare_save_import');
+export const confirmImport = (token: string, name: string) => invoke<State>('confirm_save_import', { token, name });
+export const cancelImport = (token: string) => invoke<void>('cancel_save_import', { token });
+export const exportSave = (saveId: string, suggestedName: string) =>
+  invoke<{ filename: string } | null>('export_save', { saveId, suggestedName });
+export type UpdatePreview = { token: string; filename: string; missing: string[]; boxedBefore: number; boxedAfter: number };
+export const prepareUpdate = (saveId: string) => invoke<UpdatePreview | null>('prepare_save_update', { saveId });
+export const confirmUpdate = (token: string) => invoke<State>('confirm_save_update', { token });
+export const spritePackStatus = () => invoke<SpritePack>('sprite_pack_status');
+export const chooseSpritePack = () => invoke<SpritePack | null>('configure_sprite_pack');
+export const loadSprite = (look: { species: number; form: number; shiny: boolean; gender: number }) =>
+  invoke<{ source: string; exact: boolean } | null>('pokemon_sprite', look);
+
+export type GameFile = { file: string | null; found: boolean; lastPlayed: number | null };
+export type PlayResult = { outcome: 'updated' | 'unchanged' | 'refused'; missing: string[]; message: string | null; state: State };
+export const emulatorStatus = () => invoke<{ available: boolean; name: string; adapters?: { name: string; available: boolean }[] }>('emulator_status');
+export const gameFiles = () => invoke<Record<string, GameFile>>('games');
+export const chooseRom = (saveId: string) => invoke<boolean>('choose_rom', { saveId });
+export const playGame = (saveId: string) => invoke<PlayResult>('play', { saveId });
+export const finishSession = (saveId: string) => invoke<PlayResult>('finish_session', { saveId });
+export const discardSession = (saveId: string) => invoke<State>('discard_session', { saveId });
+export const setFullscreen = (on: boolean) => getCurrentWindow().setFullscreen(on);
+export const isFullscreen = () => getCurrentWindow().isFullscreen();
+export const loadGameIcon = (game: string) => invoke<string | null>('game_icon', { game });
+
+/** A game file in the library, independent of any save. `saves` are managed saves that play from it. */
+export type LibraryGame = {
+  id: string; title: string; console: string; format: string; gameCode: string; revision: number; bytes: number; path: string;
+  game: string | null; found: boolean; saves: string[];
 };
-export type NativeBox = {
-  index: number;
-  name: string;
-  pokemon: BoxedPokemon[];
+export type NewGameResult = { outcome: 'none' } | { outcome: 'saved'; import: ImportPreview };
+export type Emulators = { mgba: boolean; melonds: boolean };
+export const addGame = () => invoke<LibraryGame | null>('add_game');
+export const gameLibrary = () => invoke<LibraryGame[]>('game_library');
+export const playNew = (gameId: string) => invoke<NewGameResult>('play_new', { gameId });
+/** Game files dropped on the window are registered by the host, which reports here. */
+export const onGamesAdded = (handle: (result: { added: { title: string }[]; errors: string[] }) => void) =>
+  isTauri() ? listen<{ added: { title: string }[]; errors: string[] }>('atlas:games-added', e => handle(e.payload)) : Promise.resolve(() => {});
+export const onDropHover = (handle: (over: boolean) => void) =>
+  isTauri() ? listen<boolean>('atlas:drop-hover', e => handle(e.payload)) : Promise.resolve(() => {});
+
+/** Atlas-only notes about one permanent Pokémon. Protected Pokémon are refused by the host's transfer checks. */
+export type PokemonNotes = { favorite: boolean; protected: boolean; notes: string; tags: string[]; teams: string[] };
+export const pokemonNotes = (atlasId: string) => request<PokemonNotes>('pokemon_notes', { atlasId });
+export const setPokemonNotes = (atlasId: string, notes: PokemonNotes) => request<PokemonNotes>('set_pokemon_notes', { atlasId, notes });
+
+/** One permanent Pokémon wherever it is now. Read-only; the journey is only what Atlas observed. */
+export type PokemonProfile = Pokemon & {
+  atlasId: string; where: string; stats: number[]; abilityEffect: string;
+  moveDetails: { id: number; name: string; type: string; category: string; power: number; accuracy: number; pp: number; effect: string }[];
+  ribbonList: { id: string; name: string; isMark: boolean; earned: boolean; count: number | null; obtainable: boolean }[];
+  journey: { at: string; kind: 'registered' | 'deposit' | 'withdraw' | 'update'; saveName: string | null; game: string | null }[];
+  notes: PokemonNotes;
 };
-export type SaveReview = {
-  game: string;
-  gameName: string;
-  platform: string;
-  format: string;
-  versionCode: string;
-  supportState: string;
-  evidence: string;
-  limitations: string;
-  generation: number;
-  context: string;
-  language: string;
-  maxSpecies: number;
-  nativeCapacity: number;
-  pokedexSeen: number | null;
-  pokedexCaught: number | null;
-  trainer: string;
-  trainerId: number;
-  secretId: number;
-  playTime: string;
-  boxed: number;
-  boxCount: number;
-  slotsPerBox: number;
-  hash: string;
-  byteLength: number;
-  boxes: NativeBox[];
-  invalidRecords: number;
-};
-export type ImportPreview = {
-  token: string;
-  filename: string;
-  review: SaveReview;
-  duplicate: boolean;
-};
-export type SaveDetail = {
-  review: SaveReview;
-  backups: { id: string; hash: string; reason: string; createdAt: string }[];
-};
-export type DepositPreview = {
-  operationId: string;
-  saveId: string;
-  sourceBox: number;
-  sourceSlot: number;
-  expectedHash: string;
-  boxId: string;
-  slot: number;
-  boxName: string;
-  pokemon: BoxedPokemon;
-  resultHash: string;
-  warning: string;
-};
-export type WithdrawPreview = {
-  operationId: string;
-  pokemonId: string;
-  saveId: string;
-  saveName: string;
-  atlasBoxId: string;
-  atlasSlot: number;
-  targetBox: number;
-  targetSlot: number;
-  expectedHash: string;
-  pokemon: BoxedPokemon;
-  resultHash: string;
-  warning: string;
-};
-export const prepareSaveImport = (): Promise<ImportPreview | null> =>
-  invoke("prepare_save_import");
-export const confirmSaveImport = (
-  token: string,
-  name: string,
-): Promise<Collection> => invoke("confirm_save_import", { token, name });
-export const cancelSaveImport = (token: string): Promise<void> =>
-  invoke("cancel_save_import", { token });
-export type CollectionBackup = {
-  filename: string;
-  bytes: number;
-  sha256: string;
-  createdAt: string;
-};
-export const exportCollectionBackup = (): Promise<CollectionBackup | null> =>
-  invoke("export_collection_backup");
-export type SpritePackStatus = { configured: boolean; name: string | null };
-export type VisualAsset = { source: string; exact: boolean };
-export const configureSpritePack = (): Promise<SpritePackStatus | null> =>
-  invoke("configure_sprite_pack");
-export const getSpritePackStatus = (): Promise<SpritePackStatus> =>
-  invoke("sprite_pack_status");
-export const getPokemonSprite = (
-  pokemon: Pick<BoxedPokemon, "species" | "form" | "shiny" | "gender">,
-): Promise<VisualAsset | null> => invoke("pokemon_sprite", pokemon);
-export const configureModelPack = (): Promise<SpritePackStatus | null> =>
-  invoke("configure_model_pack");
-export const getModelPackStatus = (): Promise<SpritePackStatus> =>
-  invoke("model_pack_status");
-export const getPokemonModel = (
-  pokemon: Pick<
-    BoxedPokemon,
-    "species" | "speciesName" | "form" | "shiny" | "gender"
-  >,
-): Promise<VisualAsset | null> => invoke("pokemon_model", pokemon);
-export function validBoxName(name: string) {
-  return (
-    name.trim().length > 0 &&
-    name.trim().length <= 60 &&
-    !/[\u0000-\u001f\u007f]/u.test(name)
-  );
-}
+export const pokemonProfile = (atlasId: string) => request<PokemonProfile>('pokemon_profile', { atlasId });
