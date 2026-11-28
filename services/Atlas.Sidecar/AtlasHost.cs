@@ -759,13 +759,30 @@ public sealed class AtlasHost : IDisposable
                 }
                 catch (InvalidOperationException error) { item.Refusal = error.Message; }
             }
-            return new Batch(session, before, Hash.Of(bytes), session.Serialize().ToArray(), items);
+            var candidate = session.Serialize().ToArray();
+            RequireWritten(saveId, before, bytes, candidate, items);
+            return new Batch(session, before, Hash.Of(bytes), candidate, items);
         }
         catch
         {
             session.Dispose();
             throw;
         }
+    }
+
+    /// <summary>
+    /// Reopens the bytes about to be written and counts the boxed Pokémon. A move the file does not
+    /// actually carry would leave one Pokémon in two places, or in none. PKHeX does this for Gen 1:
+    /// emptying the current box is not written until the player has changed boxes once in game.
+    /// </summary>
+    private void RequireWritten(string saveId, SaveSnapshot before, byte[] original, byte[] candidate, List<Planned> items)
+    {
+        var filename = Find(saveId).Filename;
+        int Boxed(byte[] bytes) => Records(bytes, filename).Count(r => r.Box >= 0);
+        var change = items.Sum(i => i.Record?.Kind switch { null => 0, "withdraw" => 1, _ => -1 });
+        if (Boxed(candidate) == Boxed(original) + change) return;
+        throw new InvalidOperationException("Atlas couldn’t write this move into the save correctly, so nothing was changed." +
+            (before.Generation == 1 ? " In Red, Blue and Yellow, change boxes once at a PC, save the game, then use Update from file." : ""));
     }
 
     private object Review(Planned item) => new

@@ -69,7 +69,7 @@ export type LibraryGame = {
   game: string | null; found: boolean; saves: string[];
 };
 export type NewGameResult = { outcome: 'none' } | { outcome: 'saved'; import: ImportPreview };
-export type Emulators = { mgba: boolean; melonds: boolean };
+export type Emulators = { mgba: boolean; melonds: boolean; dolphin?: boolean; azahar?: boolean };
 export const addGame = () => invoke<LibraryGame | null>('add_game');
 export const gameLibrary = () => invoke<LibraryGame[]>('game_library');
 export const playNew = (gameId: string) => invoke<NewGameResult>('play_new', { gameId });
@@ -97,11 +97,11 @@ export type PokemonProfile = Pokemon & {
 export const pokemonProfile = (atlasId: string) => request<PokemonProfile>('pokemon_profile', { atlasId });
 
 /** Opens the system picker so the user can point Atlas at an emulator wherever it is installed. */
-export const locateEmulator = (name: 'mGBA' | 'melonDS') => invoke<boolean>('locate_emulator', { name });
+export const locateEmulator = (name: SetupEmulator['name']) => invoke<boolean>('locate_emulator', { name });
 
 /** First-run setup. The host finds emulators and lists what a chosen folder holds; it installs and adds nothing by itself. */
 export type SetupEmulator = {
-  name: 'mGBA' | 'melonDS'; purpose: string; consoles: string[]; available: boolean; path: string | null; located: boolean;
+  name: 'mGBA' | 'melonDS' | 'Dolphin' | 'Azahar'; downloadable?: boolean; purpose: string; consoles: string[]; available: boolean; path: string | null; located: boolean;
   downloadUrl: string; flatpak: string; fullscreen: boolean; controller: string; isolation: string; gameplayVerifiedOn: string[];
 };
 export type SetupStatus = { completed: boolean; platform: 'macos' | 'windows' | 'linux'; steamDeck: boolean; emulators: SetupEmulator[] };

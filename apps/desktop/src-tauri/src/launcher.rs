@@ -1,6 +1,6 @@
 //! Launches user-chosen games through small per-emulator adapters. The save travels through the host's
 //! session (see the sidecar); this file only handles game files and the emulator process.
-use crate::{call, Backend};
+use crate::{azahar, call, dolphin, Backend};
 use serde_json::{json, Value};
 use std::{
     collections::BTreeMap,
@@ -15,7 +15,7 @@ const MAX_ROM: u64 = 32 * 1024 * 1024;
 /// Small adapter boundary: each emulator owns discovery, accepted launchable
 /// formats, argument construction and session save placement.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum EmulatorKind { Mgba, MelonDs }
+enum EmulatorKind { Mgba, MelonDs, Dolphin, Azahar }
 
 #[derive(Clone, Copy)]
 pub(crate) struct EmulatorAdapter {
@@ -35,13 +35,28 @@ const MELONDS: EmulatorAdapter = EmulatorAdapter {
     extensions: &["nds"], save_extension: "sav",
 };
 
-pub(crate) const ADAPTERS: [EmulatorAdapter; 2] = [MGBA, MELONDS];
+const DOLPHIN: EmulatorAdapter = EmulatorAdapter {
+    kind: EmulatorKind::Dolphin, name: "Dolphin", consoles: &["GameCube"],
+    extensions: &["iso", "gcm", "rvz", "wia"], save_extension: "gci",
+};
+
+const AZAHAR: EmulatorAdapter = EmulatorAdapter {
+    kind: EmulatorKind::Azahar, name: "Azahar", consoles: &["Nintendo 3DS"],
+    extensions: &["3ds", "cci", "cxi"], save_extension: "main",
+};
+
+pub(crate) const ADAPTERS: [EmulatorAdapter; 4] = [MGBA, MELONDS, DOLPHIN, AZAHAR];
 
 impl EmulatorAdapter {
     fn discover(self, directory: &Path) -> Option<(PathBuf, Vec<String>)> {
         // A location the user chose wins over the standard places.
         let chosen = chosen_path(directory, self.name).and_then(|p| located_executable(&p, self.name).ok()).map(|p| (p, Vec::new()));
-        chosen.or_else(|| if self.kind == EmulatorKind::Mgba { find_mgba() } else { find_melonds() })
+        chosen.or_else(|| match self.kind {
+            EmulatorKind::Mgba => find_mgba(),
+            EmulatorKind::MelonDs => find_melonds(),
+            EmulatorKind::Dolphin => find_dolphin(),
+            EmulatorKind::Azahar => find_azahar(),
+        })
     }
     fn args(self, rom: &Path, session: &Path) -> Vec<String> {
         match self.kind {
@@ -50,6 +65,9 @@ impl EmulatorAdapter {
             // configured in melonDS.toml; isolated config/session behavior is not
             // yet safe to claim until the installed build's config is managed.
             EmulatorKind::MelonDs => vec!["-f".into(), rom.display().to_string()],
+            // Dolphin's arguments also name its settings folder; see `dolphin::args`.
+            EmulatorKind::Dolphin => Vec::new(),
+            EmulatorKind::Azahar => vec!["-f".into(), rom.display().to_string()],
         }
     }
 
@@ -57,6 +75,8 @@ impl EmulatorAdapter {
         match self.kind {
             EmulatorKind::Mgba => ["FireRed", "LeafGreen", "Emerald", "Ruby", "Sapphire", "Red", "Blue", "Yellow", "Gold", "Silver", "Crystal"].contains(&game),
             EmulatorKind::MelonDs => ["Diamond", "Pearl", "Platinum", "HeartGold", "SoulSilver", "Black", "White", "Black 2", "White 2"].contains(&game),
+            EmulatorKind::Dolphin => ["Colosseum", "XD: Gale of Darkness"].contains(&game),
+            EmulatorKind::Azahar => ["X", "Y", "Omega Ruby", "Alpha Sapphire", "Sun", "Moon", "Ultra Sun", "Ultra Moon"].contains(&game),
         }
     }
 }
@@ -69,6 +89,8 @@ fn adapter_for(game: &str) -> Option<&'static EmulatorAdapter> {
     }
     if MGBA.supported_game(game) { Some(&MGBA) }
     else if MELONDS.supported_game(game) { Some(&MELONDS) }
+    else if DOLPHIN.supported_game(game) { Some(&DOLPHIN) }
+    else if AZAHAR.supported_game(game) { Some(&AZAHAR) }
     else { None }
 }
 
@@ -97,9 +119,13 @@ fn chosen_path(directory: &Path, name: &str) -> Option<PathBuf> {
 /// The emulator's executable inside what the user chose: an .app bundle on macOS, else the program itself.
 /// `program` is the adapter name ("mGBA", "melonDS"); anything not named for it is refused.
 fn located_executable(chosen: &Path, program: &str) -> Result<PathBuf, String> {
-    let exe = if chosen.extension().is_some_and(|e| e == "app") { chosen.join("Contents/MacOS").join(program) } else { chosen.to_path_buf() };
+    // Azahar's program inside its macOS app is named in lower case.
+    let inside = if program == "Azahar" { "azahar" } else { program };
+    let exe = if chosen.extension().is_some_and(|e| e == "app") { chosen.join("Contents/MacOS").join(inside) } else { chosen.to_path_buf() };
     let name = exe.file_name().and_then(|n| n.to_str()).unwrap_or("").to_ascii_lowercase();
-    if !exe.is_file() || !name.contains(&program.to_ascii_lowercase()) {
+    // On Linux a program called exactly "dolphin" is KDE's file manager, not the emulator.
+    let file_manager = cfg!(target_os = "linux") && program == "Dolphin" && name == "dolphin";
+    if !exe.is_file() || file_manager || !name.contains(&program.to_ascii_lowercase()) {
         return Err(if cfg!(target_os = "macos") { format!("Choose {program}.app.") } else { format!("Choose the {program} program.") });
     }
     Ok(exe)
@@ -166,6 +192,34 @@ fn find_melonds() -> Option<(PathBuf, Vec<String>)> {
     (cfg!(target_os = "linux") && flatpak.is_file() && installed).then(|| (flatpak.to_path_buf(), vec!["run".into(), "net.kuribo64.melonDS".into()]))
 }
 
+fn find_dolphin() -> Option<(PathBuf, Vec<String>)> {
+    let home = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_default();
+    let candidates: Vec<PathBuf> = if cfg!(target_os = "macos") {
+        vec!["/Applications/Dolphin.app/Contents/MacOS/Dolphin".into(), home.join("Applications/Dolphin.app/Contents/MacOS/Dolphin")]
+    } else if cfg!(windows) { vec![r"C:\Program Files\Dolphin\Dolphin.exe".into(), r"C:\Program Files\Dolphin-x64\Dolphin.exe".into()] }
+    else { ["/usr/bin/dolphin-emu", "/usr/games/dolphin-emu", "/usr/local/bin/dolphin-emu"].map(PathBuf::from).to_vec() };
+    if let Some(found) = candidates.into_iter().find(|p| p.is_file()) { return Some((found, Vec::new())); }
+    // Not yet verified on SteamOS hardware.
+    let flatpak = Path::new("/usr/bin/flatpak");
+    let installed = [PathBuf::from("/var/lib/flatpak/app/org.DolphinEmu.dolphin-emu"), home.join(".local/share/flatpak/app/org.DolphinEmu.dolphin-emu")]
+        .iter().any(|p| p.is_dir());
+    (cfg!(target_os = "linux") && flatpak.is_file() && installed).then(|| (flatpak.to_path_buf(), vec!["run".into(), "org.DolphinEmu.dolphin-emu".into()]))
+}
+
+fn find_azahar() -> Option<(PathBuf, Vec<String>)> {
+    let home = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_default();
+    let candidates: Vec<PathBuf> = if cfg!(target_os = "macos") {
+        vec!["/Applications/Azahar.app/Contents/MacOS/azahar".into(), home.join("Applications/Azahar.app/Contents/MacOS/azahar")]
+    } else if cfg!(windows) { vec![r"C:\Program Files\Azahar\azahar.exe".into()] }
+    else { ["/usr/bin/azahar", "/usr/local/bin/azahar"].map(PathBuf::from).to_vec() };
+    if let Some(found) = candidates.into_iter().find(|p| p.is_file()) { return Some((found, Vec::new())); }
+    // Not yet verified on SteamOS hardware.
+    let flatpak = Path::new("/usr/bin/flatpak");
+    let installed = [PathBuf::from("/var/lib/flatpak/app/org.azahar_emu.Azahar"), home.join(".local/share/flatpak/app/org.azahar_emu.Azahar")]
+        .iter().any(|p| p.is_dir());
+    (cfg!(target_os = "linux") && flatpak.is_file() && installed).then(|| (flatpak.to_path_buf(), vec!["run".into(), "org.azahar_emu.Azahar".into()]))
+}
+
 pub(crate) fn validate_nds_header(header: &[u8; 0x160], file_size: u64) -> Result<(), String> {
     let mut crc = 0xffffu16;
     for &byte in &header[..0x15e] {
@@ -207,7 +261,12 @@ fn check_rom(path: &Path, game: &str) -> Result<&'static str, String> {
             return Err(format!("Choose one of these {} game files: .{}.", adapter.name, adapter.extensions.join(", .")));
         }
         let metadata = std::fs::metadata(path).map_err(|e| format!("The game file could not be opened: {e}"))?;
-        if !metadata.is_file() || metadata.len() < 0x160 || metadata.len() > 512 * 1024 * 1024 {
+        let limit = match adapter.kind {
+            EmulatorKind::Dolphin => dolphin::MAX_DISC,
+            EmulatorKind::Azahar => azahar::MAX_ROM,
+            _ => 512 * 1024 * 1024,
+        };
+        if !metadata.is_file() || metadata.len() < 0x160 || metadata.len() > limit {
             return Err("That is not a usable game file.".into());
         }
         if adapter.kind == EmulatorKind::MelonDs {
@@ -225,6 +284,20 @@ fn check_rom(path: &Path, game: &str) -> Result<&'static str, String> {
             };
             if !matches { return Err(format!("The Nintendo DS game code {code} does not identify {game} (title: {title}).")); }
             return Ok("nds");
+        }
+        if adapter.kind == EmulatorKind::Azahar {
+            let rom = read_3ds(path)?;
+            if azahar::game_for(rom.title) != Some(game) {
+                return Err(format!("That game file is not {game}."));
+            }
+            return Ok(rom.format);
+        }
+        if adapter.kind == EmulatorKind::Dolphin {
+            let disc = read_disc(path)?;
+            if dolphin::game_for(&disc.code) != Some(game) {
+                return Err(format!("That disc is not {game}."));
+            }
+            return Ok(disc.format);
         }
     }
     let (expected, code): (&'static str, Option<&[u8]>) = match game {
@@ -258,6 +331,71 @@ fn check_rom(path: &Path, game: &str) -> Result<&'static str, String> {
     Ok(if extension == "gb" { "gb" } else { "gbc" })
 }
 
+fn read_disc(path: &Path) -> Result<dolphin::Disc, String> {
+    let mut header = [0u8; 0x160];
+    std::fs::File::open(path).and_then(|mut f| f.read_exact(&mut header)).map_err(|e| format!("Could not read the GameCube disc header: {e}"))?;
+    dolphin::disc(&header).ok_or_else(|| "That is not a Pokémon Colosseum or XD disc image.".into())
+}
+
+/// Runs Dolphin on the disc where it is (a disc image is large and never written to), with the
+/// session's own memory card.
+async fn launch_dolphin(emulator: &Path, prefix: &[String], source: &Path, folder: &Path, data: &Path) -> Result<(), String> {
+    let user = dolphin::user_folder(data)?;
+    let mut command = tokio::process::Command::new(emulator);
+    if let [run, app] = prefix {
+        // The flatpak sandbox must be allowed to see the session, Atlas's Dolphin folder and the disc.
+        command.arg(run).arg(format!("--filesystem={}", folder.display())).arg(format!("--filesystem={}", user.display()));
+        if let Some(discs) = source.parent() { command.arg(format!("--filesystem={}:ro", discs.display())); }
+        command.arg(app);
+    }
+    command.args(dolphin::args(source, folder, &user)?).current_dir(folder);
+    match command.status().await {
+        Err(error) => Err(format!("Dolphin could not be started: {error}")),
+        Ok(status) if !status.success() => Err("Dolphin exited unsuccessfully. The session’s memory card is kept for explicit recovery.".into()),
+        Ok(_) => Ok(()),
+    }
+}
+
+fn read_3ds(path: &Path) -> Result<azahar::Rom, String> {
+    let mut file = std::fs::File::open(path).map_err(|e| format!("The game file could not be opened: {e}"))?;
+    azahar::inspect(&mut file)
+}
+
+/// Runs a private Azahar on the game where it is, with the playthrough's SD card.
+async fn launch_azahar(emulator: &Path, prefix: &[String], source: &Path, card: &Path, data: &Path) -> Result<(), String> {
+    let (installed, data_folder) = (emulator.to_path_buf(), data.to_path_buf());
+    // The first launch copies the application, which takes a moment.
+    let (program, home) = tauri::async_runtime::spawn_blocking(move || azahar::runtime(&data_folder, &installed))
+        .await.map_err(|e| e.to_string())??;
+    azahar::point_at(&home, card)?;
+    let mut command = tokio::process::Command::new(program);
+    if let [run, app] = prefix {
+        // The flatpak sandbox must see Atlas's Azahar folder, the card and the game, and start in the folder.
+        command.arg(run).arg(format!("--cwd={}", home.display())).arg(format!("--filesystem={}", home.display()))
+            .arg(format!("--filesystem={}", card.display()));
+        if let Some(games) = source.parent() { command.arg(format!("--filesystem={}:ro", games.display())); }
+        command.arg(app);
+    }
+    command.args(AZAHAR.args(source, card)).current_dir(&home);
+    match command.status().await {
+        Err(error) => Err(format!("Azahar could not be started: {error}")),
+        Ok(status) if !status.success() => Err("Azahar exited unsuccessfully. The session is kept for explicit recovery.".into()),
+        Ok(_) => Ok(()),
+    }
+}
+
+/// Emulators that keep saves on a card of their own: bring what they wrote back to `game.sav`.
+/// Each does nothing for a session that is not its own.
+fn bring_back(session: &Path) -> Result<(), String> {
+    dolphin::collect(session)?;
+    azahar::collect(session)
+}
+/// The session's save has been accepted into Atlas.
+fn accepted(session: &Path) {
+    dolphin::clear(session);
+    azahar::release(session);
+}
+
 async fn game_name(backend: &Backend, save_id: &str) -> Result<String, String> {
     let state = call(backend, "state", json!({})).await?;
     state["saves"]
@@ -281,9 +419,11 @@ pub fn emulator_status(backend: tauri::State<'_, Backend>) -> Value {
 }
 
 /// Official download pages and Flathub ids. Atlas only links to them; the user installs.
-const DOWNLOADS: [(&str, &str, &str, &str); 2] = [
+const DOWNLOADS: [(&str, &str, &str, &str); 4] = [
     ("mGBA", "https://mgba.io/downloads.html", "io.mgba.mGBA", "Game Boy, Game Boy Color and Game Boy Advance: Red to Crystal, Ruby to Emerald."),
     ("melonDS", "https://melonds.kuribo64.net/downloads.php", "net.kuribo64.melonDS", "Nintendo DS: Diamond to Black 2 and White 2. Experimental in Atlas."),
+    ("Dolphin", "https://dolphin-emu.org/download/", "org.DolphinEmu.dolphin-emu", "GameCube: Pokémon Colosseum and XD. Experimental in Atlas."),
+    ("Azahar", "https://azahar-emu.org/", "org.azahar_emu.Azahar", "Nintendo 3DS: X to Ultra Moon, from your own decrypted game files. Experimental in Atlas."),
 ];
 pub(crate) fn download_page(name: &str) -> Option<&'static str> {
     DOWNLOADS.iter().find(|d| d.0 == name).map(|d| d.1)
@@ -295,21 +435,29 @@ pub(crate) fn setup_report(directory: &Path) -> Vec<Value> {
     ADAPTERS.iter().map(|a| {
         let (_, url, flatpak, purpose) = DOWNLOADS.iter().find(|d| d.0 == a.name).copied().unwrap_or_default();
         let found = a.discover(directory);
-        let melon = a.kind == EmulatorKind::MelonDs;
+        let (controller, isolation) = match a.kind {
+            EmulatorKind::Mgba => ("Uses the controls you set in mGBA itself.",
+                "Uses your own mGBA settings; Atlas only points its save folder at the session."),
+            EmulatorKind::MelonDs => ("Each session starts from melonDS's default controls; map a controller in melonDS's own settings during play (not kept between sessions yet).",
+                "Private settings per session: Atlas never reads or changes your own melonDS settings."),
+            EmulatorKind::Dolphin => ("Starts from Dolphin's default controls. Map a controller once in the Dolphin window Atlas opens; it is kept for Atlas sessions. Quit Dolphin when you finish.",
+                "Atlas has its own Dolphin settings folder and a memory card per session: your own Dolphin settings and cards are never read or changed."),
+            EmulatorKind::Azahar => ("Starts from Azahar's default controls. Map a controller once in the Azahar window Atlas opens; it is kept for Atlas sessions. Quit Azahar when you finish.",
+                "Atlas runs its own copy of Azahar with its own settings and an SD card per playthrough: your own Azahar settings and saves are never read or changed. Atlas holds no keys; game files must already be decrypted."),
+        };
         json!({
             "name": a.name, "purpose": purpose, "consoles": a.consoles, "extensions": a.extensions,
             "available": found.is_some(),
             "path": found.as_ref().map(|(p, args)| if args.is_empty() { p.display().to_string() } else { "Flatpak".into() }),
             "located": chosen_path(directory, a.name).is_some(),
             "downloadUrl": url, "flatpak": flatpak,
-            // Both adapters pass -f, so sessions open fullscreen.
+            // Dolphin and Azahar are installed by the player; Atlas only links to them.
+            "downloadable": !matches!(a.kind, EmulatorKind::Dolphin | EmulatorKind::Azahar),
+            // Every adapter asks for fullscreen.
             "fullscreen": true,
-            "controller": if melon { "Each session starts from melonDS's default controls; map a controller in melonDS's own settings during play (not kept between sessions yet)." }
-                else { "Uses the controls you set in mGBA itself." },
-            "isolation": if melon { "Private settings per session: Atlas never reads or changes your own melonDS settings." }
-                else { "Uses your own mGBA settings; Atlas only points its save folder at the session." },
+            "controller": controller, "isolation": isolation,
             // Only the owner's FireRed round trip on macOS (2026-11-27) is gameplay evidence so far.
-            "gameplayVerifiedOn": if melon { Vec::<&str>::new() } else { vec!["macOS"] },
+            "gameplayVerifiedOn": if a.kind == EmulatorKind::Mgba { vec!["macOS"] } else { Vec::<&str>::new() },
         })
     }).collect()
 }
@@ -467,13 +615,31 @@ pub async fn play(backend: tauri::State<'_, Backend>, save_id: String) -> Result
         .map(|g| PathBuf::from(&g.path))
         .ok_or("Choose the game file first.")?;
     let extension = check_rom(&source, &game)?;
+    let disc = if adapter.kind == EmulatorKind::Dolphin { Some(read_disc(&source)?) } else { None };
+    let cartridge = if adapter.kind == EmulatorKind::Azahar { Some(read_3ds(&source)?) } else { None };
     let _running = backend.playing.try_lock().map_err(|_| "A game is already running.")?;
 
     let session = call(&backend, "session_start", json!({"saveId": save_id})).await?;
     let folder = PathBuf::from(session["folder"].as_str().ok_or("The game session could not be prepared.")?);
-    let launched = launch(adapter, &emulator, &prefix, &source, &folder, &game, extension).await;
-    // melonDS failures keep the session open for explicit recovery; mGBA's save is always checked.
-    if adapter.kind == EmulatorKind::MelonDs { launched.clone()?; }
+    let card = azahar::card_for(&backend.directory, &save_id);
+    let prepared = match (&disc, &cartridge) {
+        (Some(disc), _) => dolphin::prepare(&folder, &disc.code),
+        (_, Some(rom)) => azahar::prepare(&folder, &card, rom.title),
+        _ => Ok(()),
+    };
+    if let Err(error) = prepared {
+        // Nothing ran and the session save is untouched, so the session closes as unchanged.
+        call(&backend, "session_finish", json!({"saveId": save_id})).await?;
+        return Err(error);
+    }
+    let launched = match adapter.kind {
+        EmulatorKind::Dolphin => launch_dolphin(&emulator, &prefix, &source, &folder, &backend.directory).await,
+        EmulatorKind::Azahar => launch_azahar(&emulator, &prefix, &source, &card, &backend.directory).await,
+        _ => launch(adapter, &emulator, &prefix, &source, &folder, &game, extension).await,
+    };
+    // Other emulators' failures keep the session open for explicit recovery; mGBA's save is always checked.
+    if adapter.kind != EmulatorKind::Mgba { launched.clone()?; }
+    bring_back(&folder)?;
     let mut games = load_games(&backend.directory);
     if let Some(entry) = games.get_mut(&save_id) {
         entry.last_played = SystemTime::now().duration_since(UNIX_EPOCH).ok().map(|d| d.as_millis() as u64);
@@ -481,6 +647,7 @@ pub async fn play(backend: tauri::State<'_, Backend>, save_id: String) -> Result
     }
     // Always settle the session: whatever the emulator saved is checked, never assumed.
     let result = call(&backend, "session_finish", json!({"saveId": save_id})).await?;
+    if result["outcome"] != "refused" { accepted(&folder); }
     launched.map(|_| result)
 }
 
@@ -498,7 +665,22 @@ pub async fn play_new(backend: tauri::State<'_, Backend>, game_id: String) -> Re
     let started = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0);
     let folder = backend.directory.join("new-games").join(format!("{}-{started}", &registered.id()[..12]));
     fs::create_dir_all(&folder).map_err(|e| format!("The new game folder could not be created: {e}"))?;
-    launch(adapter, &emulator, &prefix, &source, &folder, game, extension).await?;
+    let mut save_name = format!("{game}.sav");
+    if adapter.kind == EmulatorKind::Dolphin {
+        let disc = read_disc(&source)?;
+        dolphin::prepare(&folder, &disc.code)?;
+        launch_dolphin(&emulator, &prefix, &source, &folder, &backend.directory).await?;
+        dolphin::collect(&folder)?;
+        // The name an export offers; Dolphin reads .gci, and a game's name may hold a colon.
+        save_name = format!("{}.gci", game.split(':').next().unwrap_or(game));
+    } else if adapter.kind == EmulatorKind::Azahar {
+        let card = folder.join("sdmc");
+        azahar::prepare(&folder, &card, read_3ds(&source)?.title)?;
+        launch_azahar(&emulator, &prefix, &source, &card, &backend.directory).await?;
+        azahar::collect(&folder)?;
+    } else {
+        launch(adapter, &emulator, &prefix, &source, &folder, game, extension).await?;
+    }
     let _ = fs::remove_dir_all(folder.join("runtime"));
     let save = folder.join("game.sav");
     if !fs::metadata(&save).is_ok_and(|m| m.is_file() && m.len() > 0) {
@@ -506,7 +688,7 @@ pub async fn play_new(backend: tauri::State<'_, Backend>, game_id: String) -> Re
         return Ok(json!({"outcome": "none"}));
     }
     // The played file stays in Atlas's data folder whatever the user decides.
-    let review = crate::stage_import(&backend, save, format!("{game}.sav"), Some(source)).await?;
+    let review = crate::stage_import(&backend, save, save_name, Some(source)).await?;
     Ok(json!({"outcome": "saved", "import": review}))
 }
 
@@ -514,12 +696,29 @@ pub async fn play_new(backend: tauri::State<'_, Backend>, game_id: String) -> Re
 #[tauri::command]
 pub async fn finish_session(backend: tauri::State<'_, Backend>, save_id: String) -> Result<Value, String> {
     let _running = backend.playing.try_lock().map_err(|_| "Quit the running game first.")?;
-    call(&backend, "session_finish", json!({"saveId": save_id})).await
+    let folder = session_folder(&backend.directory, &save_id)?;
+    bring_back(&folder)?;
+    let result = call(&backend, "session_finish", json!({"saveId": save_id})).await?;
+    if result["outcome"] != "refused" { accepted(&folder); }
+    Ok(result)
+}
+/// Where the host keeps a save's session. Only a save id can name one.
+fn session_folder(data: &Path, save_id: &str) -> Result<PathBuf, String> {
+    if save_id.is_empty() || !save_id.bytes().all(|b| b.is_ascii_hexdigit() || b == b'-') {
+        return Err("That save no longer exists.".into());
+    }
+    Ok(data.join("sessions").join(save_id))
 }
 #[tauri::command]
 pub async fn discard_session(backend: tauri::State<'_, Backend>, save_id: String) -> Result<Value, String> {
     let _running = backend.playing.try_lock().map_err(|_| "Quit the running game first.")?;
-    call(&backend, "session_discard", json!({"saveId": save_id})).await
+    // Keep the played save with the discarded session if it can be told apart; the card stays either way.
+    let folder = session_folder(&backend.directory, &save_id)?;
+    let _ = bring_back(&folder);
+    let state = call(&backend, "session_discard", json!({"saveId": save_id})).await?;
+    dolphin::set_aside(&folder)?;
+    azahar::release(&folder);
+    Ok(state)
 }
 
 #[cfg(test)]
@@ -642,6 +841,84 @@ mod tests {
             vec!["-f", "-C", "savegamePath=/session", "/session/game.gba"]);
         assert_eq!(MELONDS.args(Path::new("/session/game.nds"), Path::new("/session")),
             vec!["-f", "/session/game.nds"]);
+    }
+
+    #[test]
+    fn azahar_plays_only_the_game_that_matches_the_save() {
+        let root = std::env::temp_dir().join(format!("atlas-3ds-rom-{}", std::process::id()));
+        std::fs::create_dir_all(&root).unwrap();
+        let rom = root.join("x.3ds");
+        std::fs::write(&rom, azahar::tests::rom(0x0004_0000_0005_5D00, true)).unwrap();
+        assert_eq!(adapter_for("X").unwrap().kind, EmulatorKind::Azahar);
+        assert_eq!(check_rom(&rom, "X").unwrap(), "cci");
+        assert!(check_rom(&rom, "Y").unwrap_err().contains("not Y"));
+        let app = root.join("Azahar.app");
+        std::fs::create_dir_all(app.join("Contents/MacOS")).unwrap();
+        std::fs::write(app.join("Contents/MacOS/azahar"), b"x").unwrap();
+        assert!(located_executable(&app, "Azahar").is_ok());
+        std::fs::remove_dir_all(root).unwrap();
+    }
+    /// A stand-in program plays Azahar's part: it finds the SD card in the private settings and writes there.
+    #[cfg(unix)]
+    #[test]
+    fn an_azahar_session_runs_on_the_playthroughs_card_and_returns_the_save() {
+        use std::os::unix::fs::PermissionsExt;
+        let root = std::env::temp_dir().join(format!("atlas-3ds-run-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let (session, data) = (root.join("sessions/one"), root.join("data"));
+        std::fs::create_dir_all(&session).unwrap();
+        let card = azahar::card_for(&data, "one");
+        let rom = root.join("x.3ds");
+        std::fs::write(&rom, azahar::tests::rom(0x0004_0000_0005_5D00, true)).unwrap();
+        std::fs::write(session.join("game.sav"), vec![1u8; 0x65600]).unwrap();
+        std::fs::write(root.join("played"), vec![2u8; 0x65600]).unwrap();
+        // Shaped like an installed app, so macOS makes its private copy.
+        let program = root.join("Azahar.app/Contents/MacOS/azahar");
+        std::fs::create_dir_all(program.parent().unwrap()).unwrap();
+        std::fs::write(&program, format!("#!/bin/sh\ncard=$(sed -n 's/^sdmc_directory=\"\\(.*\\)\"$/\\1/p' user/config/qt-config.ini)\n[ \"$1\" = -f ] && cp '{}' \"$(find \"$card\" -name main -path '*00000001*')\"\n", root.join("played").display())).unwrap();
+        std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).unwrap();
+        azahar::prepare(&session, &card, 0x0004_0000_0005_5D00).unwrap();
+        tauri::async_runtime::block_on(launch_azahar(&program, &[], &rom, &card, &data)).unwrap();
+        bring_back(&session).unwrap();
+        assert_eq!(std::fs::read(session.join("game.sav")).unwrap(), vec![2u8; 0x65600]);
+        assert!(data.join("emulators/azahar").is_dir());
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn dolphin_plays_only_the_disc_that_matches_the_save() {
+        let root = std::env::temp_dir().join(format!("atlas-gc-rom-{}", std::process::id()));
+        std::fs::create_dir_all(&root).unwrap();
+        let disc = root.join("disc.iso");
+        std::fs::write(&disc, dolphin::tests::iso(b"GXXE")).unwrap();
+        assert_eq!(adapter_for("XD: Gale of Darkness").unwrap().kind, EmulatorKind::Dolphin);
+        assert_eq!(check_rom(&disc, "XD: Gale of Darkness").unwrap(), "iso");
+        assert!(check_rom(&disc, "Colosseum").unwrap_err().contains("not Colosseum"));
+        assert!(check_rom(&disc, "Emerald").is_err());
+        assert!(session_folder(&root, "../other").is_err());
+        assert!(session_folder(&root, "0f3a-9c").is_ok());
+        std::fs::remove_dir_all(root).unwrap();
+    }
+    /// A stand-in program plays Dolphin's part: it writes to the memory card folder it is given.
+    #[cfg(unix)]
+    #[test]
+    fn a_dolphin_session_runs_on_its_own_card_and_returns_the_save() {
+        use std::os::unix::fs::PermissionsExt;
+        let root = std::env::temp_dir().join(format!("atlas-gc-run-{}", std::process::id()));
+        let session = root.join("sessions/one");
+        std::fs::create_dir_all(&session).unwrap();
+        let disc = root.join("disc.iso");
+        std::fs::write(&disc, dolphin::tests::iso(b"GC6E")).unwrap();
+        std::fs::write(session.join("game.sav"), dolphin::tests::gci(b"GC6E", 1)).unwrap();
+        std::fs::write(root.join("played.gci"), dolphin::tests::gci(b"GC6E", 2)).unwrap();
+        let program = root.join("Dolphin");
+        std::fs::write(&program, format!("#!/bin/sh\nfor a in \"$@\"; do case \"$a\" in Dolphin.Core.GCIFolderAPathOverride=*) cp '{}' \"${{a#*=}}/atlas.gci\";; esac; done\n", root.join("played.gci").display())).unwrap();
+        std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).unwrap();
+        dolphin::prepare(&session, "GC6E").unwrap();
+        tauri::async_runtime::block_on(launch_dolphin(&program, &[], &disc, &session, &root)).unwrap();
+        dolphin::collect(&session).unwrap();
+        assert_eq!(std::fs::read(session.join("game.sav")).unwrap(), dolphin::tests::gci(b"GC6E", 2));
+        std::fs::remove_dir_all(root).unwrap();
     }
 
     #[test]

@@ -2,6 +2,8 @@
 
 Transfers write only Atlas's managed copies, through PKForge's safe writer, after a preview tied to the save hash, with a journal and startup recovery (`API_CONTRACT.md`, `DATA_SCHEMA.md`). Update-from-file replaces only Atlas's working copy: same game and trainer; refused if a banked Pokémon appears in it (boxes or party, party read for detection only) or if a Pokémon recorded in another save appears while that save still holds it; Pokémon Atlas moved there that are absent are listed for confirmation; current copy backed up; journaled.
 
+Before any move is previewed or written, the host reopens the bytes it would write and refuses unless they hold exactly the expected number of boxed Pokémon.
+
 Export writes the working copy to a new file only and never replaces any file. In-place writes to external or original saves remain disabled until a transaction design, interruption tests and in-game validation exist.
 
 ## Product transfer and preservation rules (targets, not implemented unless stated above)

@@ -16,7 +16,7 @@ Atlas is a local-first desktop app for playing, collecting, transferring and pre
 | **Bank and transfers** | Move boxed Pokémon between saves and a permanent Bank, with a conversion preview before anything is committed |
 | **Release** | Release Pokémon recoverably, then restore them to the Bank or delete them for good |
 | **LivingDex** | Track the species held in your Bank across nine regions |
-| **Play** | Launch games in mGBA, or in melonDS (experimental), with guided first-run setup |
+| **Play** | Launch games in mGBA, or in melonDS, Dolphin and Azahar (experimental), with guided first-run setup |
 
 Planned work includes folders and Smart Boxes, more emulators, Google Drive sync, Steam Deck support and signed releases. See the [roadmap](docs/ROADMAP.md).
 

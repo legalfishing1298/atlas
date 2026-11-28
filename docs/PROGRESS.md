@@ -1,5 +1,49 @@
 # Progress
 
+## Azahar adapter for Pokémon X to Ultra Moon (2026-11-28, experimental)
+
+Branch `feature/emulator-expansion`, requested by the owner.
+
+Decrypted 3DS game files (`.3ds`, `.cci`, `.cxi`) can be added to the library; encrypted files and other 3DS games are refused, and Atlas handles no keys. Atlas runs a private Azahar (a copy of the app on macOS and Windows; its own folder on Linux) whose settings keep mapped controls and point at an SD card per playthrough. The save goes onto that card as `main` and comes back through the usual session checks. A different save already on the card is kept under `previous`. A new game's card, including what the game formats itself, stays with the playthrough once the save is added. Atlas finds or locates Azahar and links to its site; it does not download it.
+
+Files: `apps/desktop/src-tauri/src/{azahar.rs,launcher.rs,game_library.rs,setup.rs,main.rs}`, `apps/desktop/src/{games.ts,games.test.ts,api.ts,App.tsx,screens/{AddGame,Library,Preferences}.tsx}`.
+
+Verified: `npm run verify`, interface 27/27, host 49/49, Rust 44/44, including a stand-in program that reads the private settings and writes to the card. Generated headers and saves only.
+
+**Not verified: Azahar itself has never been run with this.** The main open risk: for a save imported from elsewhere, Atlas puts `main` on a card the game never formatted (no format record beside it). Whether each game then loads it is unknown; Atlas's copy is not at risk, because anything the game does returns through the same checks. Also unchecked: controllers, Windows, Linux, Steam Deck, the screens by eye. The iPhone branch needs to hide the 3DS row when merged.
+
+Limits: the save must be a decrypted `main` (as Checkpoint or JKSV export it); ORAS and later extra data stays on the card and is not in Atlas's backups; large 3DS files are identified by their first 16 MiB and length.
+
+Next: owner's Azahar and Dolphin tests.
+
+## Dolphin adapter for Colosseum and XD (2026-11-28, experimental)
+
+Branch `feature/emulator-expansion`. Owner chose Dolphin as the next emulator.
+
+Colosseum and XD disc images (`.iso`, `.gcm`, `.rvz`, `.wia`) can be added to the library; `.gci` saves are found by setup's folder scan. Play and Start New Game run Dolphin on the disc where it is, with an Atlas-owned Dolphin settings folder (controls mapped there are kept) and a memory card folder per session. The save goes onto that card, and afterwards comes back through the same checks as every session. A different region, a save that is not a `.gci`, or a card with a missing, doubled or half-written save changes nothing. Atlas finds or locates Dolphin and links to its site; it does not download it. The player's own Dolphin settings and cards are not read.
+
+Files: `apps/desktop/src-tauri/src/{dolphin.rs,launcher.rs,game_library.rs,setup.rs,main.rs}`, `apps/desktop/src/{games.ts,games.test.ts,api.ts,App.tsx,App.test.tsx,screens/{AddGame,Library,Preferences,Setup}.tsx}`.
+
+Verified: `npm run verify`, interface 26/26, Rust 35/35 including a stand-in program that writes to the session card. Generated disc headers and saves only.
+
+**Not verified: Dolphin itself has never been run with this.** No disc, no gameplay, no controller, no Windows, Linux or Steam Deck, and the interface was not looked at on screen. Follow `EMULATOR_MANUAL_TESTS.md` before calling it working. Quit Dolphin (not just the game) to return to Atlas. The iPhone branch needs to hide the GameCube row when merged.
+
+Next: owner's Dolphin test, then Azahar if wanted.
+
+## Save format coverage and a Gen 1 duplication fix (2026-11-28)
+
+Branch `feature/emulator-expansion`, from `origin/main`.
+
+**Fault fixed:** in Red, Blue and Yellow, a deposit or release that emptied the current box reported success while the Pokémon stayed in the save, if the player had never changed boxes in game (PKHeX does not write that list; see `UPSTREAM.md`). That left two copies. The host now reopens the bytes it is about to write, counts boxed Pokémon and refuses the move if the count is wrong, for every format. If a Pokémon was deposited from or released from a Red/Blue/Yellow save before this fix, check that save for it.
+
+**Coverage:** new generated-fixture tests deposit, return, export and reopen Crystal, Colosseum and XD (`.gci`), Black, Black 2, X, Omega Ruby, Sun, Ultra Sun and Brilliant Diamond, plus Gen 1. The compatibility catalog marks these as verified on generated saves only. Not covered: Sword/Shield, Legends: Arceus, Scarlet/Violet, Legends: Z-A and Let's Go (generated blanks cannot be reopened), Gold/Silver, and moves between these games.
+
+Files: `services/Atlas.Sidecar/{AtlasHost,CompatibilityCatalog}.cs`, `tests/Atlas.Sidecar.Tests/{FormatTests,GameBoyTests}.cs`, `tests/Atlas.Compatibility.Tests/CatalogTests.cs`.
+
+Verified: host 49/49, catalog 3/3, `npm run verify`. With the new check removed, both Gen 1 refusal tests fail. No gameplay validation and no real save used.
+
+Next: the owner chose Dolphin (above).
+
 ## Denser, more colourful Home with cover-art banner (2026-11-28)
 
 Branch `feature/home-color`. Owner request: less open space, more colour, real art in the top element. The banner now uses the featured game's own cover from `art/game-icons` (blurred background plus a sharp tilted cover), falling back to the drawn landscape when a game has none; no new artwork was added (no map art exists in the repository). The greeting and playthrough dots moved into the banner; the library sits in a tinted panel beside the Bank and colour-coded quick actions; the featured game's colour washes the top of the page. Verified: interface 24/24, `npm run verify`; browser check at 1280×800, light and dark, Emerald (photo cover) and HeartGold (pixel cover). Not checked in the native window.
