@@ -1,5 +1,7 @@
 # Compatibility catalog handoff
 
+**Status (Claude, 2026-11-27):** merged into `rebuild/pkforge-foundation`. `add_game` and `game_library` are wired to Add Game and the Library; `play_new` now bootstraps a new playthrough (see API_CONTRACT.md). Still open: the `compatibility` sidecar command is not yet in the Rust read-only allowlist or the interface.
+
 ## Real game adder (independent of saved progress)
 
 Call Tauri `invoke("add_game")` from Add Game, replacing the current

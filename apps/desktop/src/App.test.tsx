@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { chooseRom, confirmUpdate, emulatorStatus, exportSave, gameFiles, loadSprite, playGame, prepareUpdate, request } from './api';
+import { addGame, chooseRom, confirmImport, confirmUpdate, emulatorStatus, exportSave, gameFiles, gameLibrary, loadSprite, playGame, playNew, prepareUpdate, request } from './api';
 import { App } from './App';
 
 vi.mock('./api', () => ({
@@ -8,6 +8,8 @@ vi.mock('./api', () => ({
   spritePackStatus: vi.fn(), chooseSpritePack: vi.fn(), loadSprite: vi.fn(), exportSave: vi.fn(), prepareUpdate: vi.fn(), confirmUpdate: vi.fn(),
   emulatorStatus: vi.fn(), gameFiles: vi.fn(), chooseRom: vi.fn(), playGame: vi.fn(), finishSession: vi.fn(), discardSession: vi.fn(),
   setFullscreen: vi.fn(), isFullscreen: vi.fn(), loadGameIcon: vi.fn(),
+  addGame: vi.fn(), gameLibrary: vi.fn(), playNew: vi.fn(),
+  onGamesAdded: vi.fn(() => Promise.resolve(() => {})), onDropHover: vi.fn(() => Promise.resolve(() => {})),
 }));
 
 const mon = { slot: 0, species: 133, form: 0, gender: 0, speciesName: 'Eevee', nickname: 'EEVEE', level: 20, shiny: false };
@@ -28,6 +30,7 @@ beforeEach(() => {
   vi.mocked(loadSprite).mockResolvedValue(null);
   vi.mocked(emulatorStatus).mockResolvedValue({ available: true, name: 'mGBA' });
   vi.mocked(gameFiles).mockResolvedValue({});
+  vi.mocked(gameLibrary).mockResolvedValue([]);
   vi.mocked(playGame).mockReset();
   vi.mocked(chooseRom).mockReset();
   vi.mocked(request).mockReset();
@@ -63,7 +66,8 @@ const exact = { operationId: 'op', saveId: 's1', expectedHash: 'abc', moves: [mo
 it('offers a clean first run without invented games', async () => {
   state = { saves: [], bank: { boxCount: 1, entries: [] }, operations: [], needsAttention: false };
   render(<App />);
-  await waitFor(() => expect(screen.getByRole('button', { name: 'Add a Save' })).toBeEnabled());
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Add a Game' })).toBeEnabled());
+  expect(screen.getByRole('button', { name: 'Import a Save' })).toBeEnabled();
   expect(screen.queryByText('Emerald')).not.toBeInTheDocument();
 });
 
@@ -178,4 +182,38 @@ it('reports play progress only from the host result', async () => {
   expect(await screen.findByText('Progress saved.')).toBeInTheDocument();
   expect(screen.queryByText('Emerald is running')).not.toBeInTheDocument();
   expect(playGame).toHaveBeenCalledWith('s1');
+});
+
+const platinum = { id: 'g1', title: 'POKEMON PL', console: 'Nintendo DS', format: 'nds', gameCode: 'CPUE', revision: 0, bytes: 1, path: '/games/platinum.nds', game: 'Platinum', found: true, saves: [] };
+const firered = { ...platinum, id: 'g2', title: 'POKEMON FIRE', console: 'Game Boy Advance', format: 'gba', gameCode: 'BPRE', path: '/games/firered.gba', game: 'FireRed' };
+
+it('adds a game file and shows it without inventing a save', async () => {
+  state = { saves: [], bank: { boxCount: 1, entries: [] }, operations: [], needsAttention: false };
+  vi.mocked(addGame).mockResolvedValue(platinum);
+  vi.mocked(gameLibrary).mockResolvedValueOnce([]).mockResolvedValue([platinum]);
+  render(<App />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Add a Game' }));
+  expect(await screen.findByText('Added POKEMON PL.')).toBeInTheDocument();
+  // No emulator for DS here, so it is listed honestly and not offered as playable.
+  fireEvent.click(screen.getByRole('button', { name: 'Library' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Platinum, new game, melonDS not installed' }));
+  expect(screen.getByRole('button', { name: 'Start New Game' })).toBeDisabled();
+  expect(calls('import_save')).toHaveLength(0);
+});
+
+it('adds a new playthrough only after its first save is reviewed', async () => {
+  state = { saves: [], bank: { boxCount: 1, entries: [] }, operations: [], needsAttention: false };
+  vi.mocked(gameLibrary).mockResolvedValue([firered]);
+  vi.mocked(playNew).mockResolvedValueOnce({ outcome: 'none' });
+  render(<App />);
+  fireEvent.click(await screen.findByRole('button', { name: 'View Game' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Start New Game' }));
+  expect(await screen.findByText('No in-game save was made, so nothing was added.')).toBeInTheDocument();
+  vi.mocked(playNew).mockResolvedValueOnce({ outcome: 'saved', import: { token: 't9', filename: 'FireRed.sav', duplicate: false, review: { gameName: 'FireRed', trainer: 'RED' } } });
+  vi.mocked(confirmImport).mockResolvedValue(state as never);
+  fireEvent.click(screen.getByRole('button', { name: 'Start New Game' }));
+  expect(await screen.findByRole('dialog', { name: 'Add save' })).toBeInTheDocument();
+  expect(confirmImport).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+  await waitFor(() => expect(confirmImport).toHaveBeenCalledWith('t9', 'FireRed'));
 });

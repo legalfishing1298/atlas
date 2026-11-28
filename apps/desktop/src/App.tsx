@@ -1,19 +1,22 @@
 import { CloudOff, Settings } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import {
-  cancelImport, chooseRom, confirmImport, discardSession, emulatorStatus, finishSession, gameFiles, playGame, prepareImport, request,
-  type GameFile, type ImportPreview, type PlayResult, type Save, type State,
+  addGame, cancelImport, chooseRom, confirmImport, discardSession, emulatorStatus, finishSession, gameFiles, gameLibrary, onDropHover,
+  onGamesAdded, playGame, playNew, prepareImport, request,
+  type Emulators, type GameFile, type ImportPreview, type LibraryGame, type PlayResult, type Save, type State,
 } from './api';
 import { Dialog, SpriteVersion } from './components';
 import { useGamepadNavigation } from './gamepad';
 import { Collection } from './screens/Collection';
 import { Game } from './screens/Game';
+import { NewGame } from './screens/NewGame';
+import { Cartridge } from './art';
 import { Home } from './screens/Home';
 import { ActivityLog, Games } from './screens/Library';
 import { Preferences, type Theme } from './screens/Preferences';
 import { Transfer } from './screens/Transfer';
 
-export type Screen = 'home' | 'library' | 'game' | 'collection' | 'transfer' | 'activity' | 'settings';
+export type Screen = 'home' | 'library' | 'game' | 'newgame' | 'collection' | 'transfer' | 'activity' | 'settings';
 const TABS = [['home', 'Home'], ['library', 'Library'], ['collection', 'Collection'], ['transfer', 'Transfers'], ['activity', 'Activity']] as const;
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -22,10 +25,13 @@ export function App() {
   const [screen, setScreen] = useState<Screen>('home');
   const [state, setState] = useState<State>();
   const [files, setFiles] = useState<Record<string, GameFile>>({});
-  const [emulator, setEmulator] = useState(false);
+  const [emulator, setEmulator] = useState<Emulators>({ mgba: false, melonds: false });
+  const [library, setLibrary] = useState<LibraryGame[]>([]);
+  const [newGameId, setNewGameId] = useState('');
+  const [dropping, setDropping] = useState(false);
   const [gameId, setGameId] = useState('');
   const [target, setTarget] = useState<{ save?: string; bank?: string }>({});
-  const [running, setRunning] = useState<Save>();
+  const [running, setRunning] = useState<{ game: string | null }>();
   const [importing, setImporting] = useState<ImportPreview>();
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
@@ -42,9 +48,23 @@ export function App() {
   const refresh = useCallback(async () => {
     setState(await request<State>('state'));
     setFiles((await gameFiles()) ?? {});
+    setLibrary((await gameLibrary()) ?? []);
   }, []);
   useEffect(() => {
-    void run(async () => { await refresh(); setEmulator(!!(await emulatorStatus())?.available); });
+    void run(async () => {
+      await refresh();
+      const status = await emulatorStatus();
+      setEmulator({ mgba: !!status?.available, melonds: !!status?.adapters?.find(a => a.name === 'melonDS')?.available });
+    });
+  }, [refresh]);
+  // Game files dropped on the window: the host checks and registers them, then reports back.
+  useEffect(() => {
+    const stop = [onDropHover(setDropping), onGamesAdded(({ added, errors }) => {
+      void refresh();
+      setNotice(added.length ? `Added ${added.map(g => g.title).join(', ')}.` : '');
+      setError(errors.join(' '));
+    })];
+    return () => { stop.forEach(p => void p.then(unlisten => unlisten())); };
   }, [refresh]);
   useEffect(() => {
     localStorage.setItem('atlas.theme', theme);
@@ -63,7 +83,23 @@ export function App() {
   }, [screen, go]);
 
   const openGame = (id: string) => { go('game'); setGameId(id); };
+  const openNewGame = (id: string) => { go('newgame'); setNewGameId(id); };
   const openBoxes = (save: string) => { go('transfer'); setTarget({ save }); };
+  const addLibraryGame = () => run(async () => {
+    const added = await addGame();
+    if (added) { await refresh(); setNotice(`Added ${added.title}.`); }
+  });
+  // A game with no save: whatever it saves comes back through the same import review as a chosen file.
+  const startNew = (rom: LibraryGame) => run(async () => {
+    const name = rom.game ?? rom.title;
+    setRunning({ game: name });
+    document.documentElement.dataset.playing = 'true';
+    try {
+      const result = await playNew(rom.id);
+      if (result.outcome === 'saved') { setImporting(result.import); setName(`${name}`.slice(0, 60)); }
+      else setNotice('No in-game save was made, so nothing was added.');
+    } finally { setRunning(undefined); delete document.documentElement.dataset.playing; await refresh(); }
+  });
   const addSave = () => run(async () => {
     const preview = await prepareImport();
     if (preview) { setImporting(preview); setName(preview.filename.replace(/\.[^.]+$/, '').slice(0, 60)); }
@@ -86,7 +122,9 @@ export function App() {
   });
 
   const game = state?.saves.find(s => s.id === gameId);
-  const current = screen === 'game' ? 'library' : screen;
+  const rom = library.find(g => g.id === newGameId);
+  const newGames = library.filter(g => g.saves.length === 0);
+  const current = screen === 'game' || screen === 'newgame' ? 'library' : screen;
 
   return <SpriteVersion.Provider value={sprites}>
     <header className="bar">
@@ -101,12 +139,14 @@ export function App() {
     </header>
 
     <main data-gamepad-screen={screen}>
-      {screen !== 'home' && <button className="sr-back" data-gamepad-back onClick={() => go(screen === 'game' ? 'library' : 'home')}>Back</button>}
+      {screen !== 'home' && <button className="sr-back" data-gamepad-back onClick={() => go(screen === 'game' || screen === 'newgame' ? 'library' : 'home')}>Back</button>}
       {state?.needsAttention && <p role="alert" className="error center">An interrupted transfer needs attention. Transfers are paused.</p>}
       {error && !importing && <p role="alert" className="error center">{error}</p>}
       {notice && <p role="status" className="muted center">{notice}</p>}
-      {state && screen === 'home' && <Home state={state} files={files} emulator={emulator} busy={busy} play={play} openGame={openGame} addSave={addSave} />}
-      {state && screen === 'library' && <Games state={state} files={files} emulator={emulator} openGame={openGame} addSave={addSave} busy={busy} />}
+      {state && screen === 'home' && <Home state={state} files={files} newGames={newGames} emulator={emulator} busy={busy} play={play} openGame={openGame} openNewGame={openNewGame} addGame={addLibraryGame} importSave={addSave} />}
+      {state && screen === 'library' && <Games state={state} files={files} newGames={newGames} emulator={emulator} openGame={openGame} openNewGame={openNewGame} addGame={addLibraryGame} importSave={addSave} busy={busy} />
+      }
+      {screen === 'newgame' && rom && <NewGame rom={rom} emulator={emulator} busy={busy} start={() => startNew(rom)} importSave={addSave} />}
       {screen === 'game' && game && <Game save={game} file={files[game.id]} emulator={emulator} busy={busy}
         play={() => play(game)} openBoxes={() => openBoxes(game.id)}
         chooseFile={() => run(async () => { if (await chooseRom(game.id)) setFiles(await gameFiles()); })}
@@ -118,11 +158,13 @@ export function App() {
       {screen === 'settings' && <Preferences theme={theme} setTheme={setTheme} emulator={emulator} spritesChanged={() => setSprites(v => v + 1)} />}
     </main>
 
+    {dropping && <div className="drop-target" aria-hidden="true"><Cartridge blank /><p>Drop to add to your Library</p></div>}
+
     <p className="hints" aria-hidden="true"><b>A</b> Select <b>B</b> Back <b>L1 R1</b> Tabs</p>
 
     {running && <div className="playing" role="status">
       <h2>{running.game} is running</h2>
-      <p>Save inside the game, then quit mGBA (⌘Q on Mac) to return to Atlas.</p>
+      <p>Save inside the game, then quit the emulator (⌘Q on Mac) to return to Atlas.</p>
     </div>}
 
     {importing && <Dialog title="Add save" busy={busy} confirm="Add" disabled={importing.duplicate || !name.trim()}
@@ -130,6 +172,7 @@ export function App() {
       onConfirm={() => run(async () => {
         setState(await confirmImport(importing.token, name));
         setImporting(undefined);
+        await refresh();
         setScreen('library');
       })}>
       <p>{importing.review.gameName} · Trainer {importing.review.trainer}</p>

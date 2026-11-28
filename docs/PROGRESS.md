@@ -104,6 +104,20 @@ Library and the game page now use the Home world. Library is a wall of cartridge
 
 Verified: interface tests 13/13, `npm run verify`; Impeccable finish review "ship" after two fix rounds. Captured in Chrome with synthetic data: 1280/1440/800, light and dark, empty, 11 saves, refused session, missing game file, controller focus. Not checked in the native window or with a real controller. Known blemish: the shelf focus ring sits close to the caption's left edge.
 
+## Codex integration, game library and new playthroughs (2026-11-27)
+
+Merged Codex's `codex/compatibility-registry` (6 commits: emulator adapters, experimental melonDS, compatibility catalog, header-validated game library). It existed only locally; its one uncommitted line (making `validate_nds_header` visible) was needed to compile and is committed separately. Codex's worktree at `.local/worktrees/compatibility` is left untouched.
+
+Add Game now registers a game file (system picker or dropping files on the window) without needing a save. Library and Home list game files with no save beside playthroughs. A game page for such a file offers Start New Game: the emulator runs in `new-games/<id>-<time>/` with no save; when you quit, a save the game wrote is reviewed like Import Save and added only after you confirm, then linked to its game file. If the game saved nothing, nothing is added. Import a Save stays a separate action. Settings lists mGBA and melonDS separately.
+
+Files: `apps/desktop/src-tauri/src/{launcher.rs,game_library.rs,main.rs}`, `tauri.conf.json` (window file drop on), `apps/desktop/src/{api.ts,art.tsx,App.tsx,screens/*}`.
+
+Verified: Rust 13/13 (new: game-to-save linking; Platinum identified from its header), interface 15/15 (new: add a game without inventing a save; new playthrough added only after review), compatibility catalog 3/3, `npm run verify`. **Not verified:** a real new game in mGBA or melonDS, the drop on a real window, and whether turning on window file drop affects Transfers dragging (it uses pointer events, so it should not).
+
+Gaps: cancelling the review of a new game's first save keeps the file in `new-games/` with no way back in the interface yet; the compatibility catalog is not wired; region/hack identification relies on header codes only.
+
+Design: the user rejected the Game Boy Color cartridge look (whole concept, too sparse, preferred the earlier Apple Games style) and parked design work. `DESIGN.md` still describes it until a new direction is chosen.
+
 ## Known gaps
 
 - Interface gaps: no full Pokémon profile (double-click), multi-select, folders, filters/sorting, LivingDex, playthroughs.
@@ -115,7 +129,7 @@ Verified: interface tests 13/13, `npm run verify`; Impeccable finish review "shi
 
 ## Next
 
-Game import and new playthroughs (Add Game on the real game library, then a save bootstrap so a ROM can be played without an existing save), then the Transfer page Pokémon summary and Pokémon profiles. Then merge to `main` (with approval), a Steam Deck build and a hardware check.
+Gameplay check of a new FireRed playthrough by the owner; then the Transfer page Pokémon summary, dedicated Pokémon profiles, ribbons and journey. Then merge to `main` (with approval), a Steam Deck build and a hardware check.
 
 # Codex compatibility milestone — 2026-11-27
 

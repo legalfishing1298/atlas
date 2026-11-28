@@ -65,6 +65,41 @@ fn inspect(path: &Path) -> Result<RegisteredGame, String> {
     Ok(RegisteredGame { id, title, console: console.into(),
         format: format.into(), game_code: code, revision, bytes: count, path })
 }
+impl RegisteredGame {
+    pub(crate) fn path(&self) -> &Path { &self.path }
+    pub(crate) fn id(&self) -> &str { &self.id }
+    /// The Pokémon game this file is, from its header, in the names the emulator adapters use.
+    pub(crate) fn pokemon_game(&self) -> Option<&'static str> {
+        let code = self.game_code.get(..3).unwrap_or("");
+        Some(match (self.format.as_str(), code, self.title.as_str()) {
+            ("gba", "BPR", _) => "FireRed", ("gba", "BPG", _) => "LeafGreen", ("gba", "BPE", _) => "Emerald",
+            ("gba", "AXV", _) => "Ruby", ("gba", "AXP", _) => "Sapphire",
+            ("nds", "ADA", _) => "Diamond", ("nds", "APA", _) => "Pearl", ("nds", "CPU", _) => "Platinum",
+            ("nds", "IPK", _) => "HeartGold", ("nds", "IPG", _) => "SoulSilver", ("nds", "IRB", _) => "Black",
+            ("nds", "IRA", _) => "White", ("nds", "IRE", _) => "Black 2", ("nds", "IRD", _) => "White 2",
+            ("gb" | "gbc", _, "POKEMON RED") => "Red", ("gb" | "gbc", _, "POKEMON BLUE") => "Blue",
+            ("gb" | "gbc", _, t) if t.starts_with("POKEMON YELLOW") => "Yellow",
+            ("gb" | "gbc", _, "POKEMON_GLD") => "Gold", ("gb" | "gbc", _, "POKEMON_SLV") => "Silver",
+            ("gb" | "gbc", _, t) if t.starts_with("PM_CRYSTAL") => "Crystal",
+            _ => return None,
+        })
+    }
+}
+pub(crate) fn find(root: &Path, id: &str) -> Result<RegisteredGame, String> {
+    read(root)?.into_iter().find(|g| g.id == id).ok_or_else(|| "That game is no longer in the library.".into())
+}
+/// Registers files the user dropped on the window; each is checked like a chosen file.
+pub(crate) fn register_paths(root: &Path, paths: &[PathBuf]) -> (Vec<RegisteredGame>, Vec<String>) {
+    let (mut added, mut errors) = (vec![], vec![]);
+    for path in paths {
+        let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("A file").to_owned();
+        match inspect(path).and_then(|game| register(root, game)) {
+            Ok(game) => added.push(game),
+            Err(error) => errors.push(format!("{name}: {error}")),
+        }
+    }
+    (added, errors)
+}
 fn registry(root: &Path) -> PathBuf { root.join("device-config/rom-library.json") }
 fn read(root: &Path) -> Result<Vec<RegisteredGame>, String> {
     match fs::read(registry(root)) {
@@ -95,9 +130,17 @@ pub async fn add_game(backend: tauri::State<'_, Backend>) -> Result<Option<Regis
     register(&backend.directory, game).map(Some)
 }
 #[tauri::command]
-pub async fn game_library(backend: tauri::State<'_, Backend>) -> Result<Vec<RegisteredGame>, String> {
+pub async fn game_library(backend: tauri::State<'_, Backend>) -> Result<Vec<serde_json::Value>, String> {
     let _guard = backend.gate.lock().await;
-    read(&backend.directory)
+    let games = read(&backend.directory)?;
+    // Each game names what it is and which managed saves already play from this file.
+    Ok(games.into_iter().map(|game| {
+        let mut value = serde_json::to_value(&game).unwrap_or_default();
+        value["game"] = game.pokemon_game().into();
+        value["found"] = game.path.is_file().into();
+        value["saves"] = crate::launcher::saves_using(&backend.directory, &game.path).into();
+        value
+    }).collect())
 }
 
 #[cfg(test)]
@@ -128,6 +171,7 @@ mod tests {
         register(&root, game.clone()).unwrap();
         register(&root, game).unwrap();
         assert_eq!(read(&root).unwrap().len(), 1);
+        assert_eq!(read(&root).unwrap()[0].pokemon_game(), Some("Platinum"));
         assert!(!root.join("saves").exists());
         fs::write(&rom, b"not a game").unwrap();
         assert!(inspect(&rom).is_err());

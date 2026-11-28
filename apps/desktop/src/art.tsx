@@ -56,9 +56,17 @@ export function Cartridge({ game, blank }: { game?: string | null; blank?: boole
 
 // Matches the games the native launcher accepts.
 const MGBA = new Set(['Red', 'Blue', 'Yellow', 'Gold', 'Silver', 'Crystal', 'Ruby', 'Sapphire', 'Emerald', 'FireRed', 'LeafGreen']);
+const MELONDS = new Set(['Diamond', 'Pearl', 'Platinum', 'HeartGold', 'SoulSilver', 'Black', 'White', 'Black 2', 'White 2']);
+export type Emulators = { mgba: boolean; melonds: boolean };
 
-export const emulatorFor = (game: string | null | undefined, installed: boolean) =>
-  !game?.split('/').some(name => MGBA.has(name.trim())) ? 'No emulator yet' : installed ? 'mGBA' : 'mGBA not installed';
+/** Which emulator plays this game here, or why none can. */
+export function emulatorFor(game: string | null | undefined, emulators: Emulators) {
+  const names = game?.split('/').map(n => n.trim()) ?? [];
+  if (names.length && names.every(n => MGBA.has(n))) return emulators.mgba ? 'mGBA' : 'mGBA not installed';
+  if (names.length && names.every(n => MELONDS.has(n))) return emulators.melonds ? 'melonDS (experimental)' : 'melonDS not installed';
+  return 'No emulator yet';
+}
+export const runnable = (runs: string) => runs === 'mGBA' || runs === 'melonDS (experimental)';
 
 const relative = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' });
 /** "2 hours ago", "yesterday", "3 weeks ago". */
@@ -73,10 +81,10 @@ type SaveLike = { id: string; name: string; game: string | null; session?: strin
 type FileLike = { file: string | null; found: boolean; lastPlayed: number | null };
 
 /** One short line of state under a game: only what the player needs to know. */
-export function status(save: SaveLike, file: FileLike | undefined, emulator: boolean) {
+export function status(save: SaveLike, file: FileLike | undefined, emulator: Emulators) {
   if (save.session) return 'Session still open';
   const runs = emulatorFor(save.game, emulator);
-  if (runs !== 'mGBA') return runs;
+  if (!runnable(runs)) return runs;
   if (!file?.found) return file?.file ? 'Game file missing' : 'Needs your game file';
   return file.lastPlayed ? `Played ${playedAgo(file.lastPlayed)}` : 'Ready to play';
 }
@@ -93,7 +101,7 @@ export function ConsoleField({ game, label, children }: { game?: string | null; 
 
 /** A game standing on the shelf. The save name appears only to tell two of the same game apart. */
 export function GameSlot({ save, saves, file, emulator, open }: {
-  save: SaveLike; saves: SaveLike[]; file?: FileLike; emulator: boolean; open: (id: string) => void;
+  save: SaveLike; saves: SaveLike[]; file?: FileLike; emulator: Emulators; open: (id: string) => void;
 }) {
   const twin = saves.filter(s => s.game === save.game).length > 1;
   const line = status(save, file, emulator);
@@ -108,5 +116,24 @@ export function AddSlot({ busy, add }: { busy: boolean; add: () => void }) {
   return <button className="slot add" disabled={busy} onClick={add} aria-label="Add a game">
     <span className="cart blank"><span className="ridges" /><span className="label"><Plus size={26} /></span></span>
     <span className="ledge" /><span className="title">Add Game</span>
+  </button>;
+}
+
+type RomLike = { id: string; title: string; game: string | null; found: boolean };
+/** One line of state for a game file that has no save yet. */
+export function newGameStatus(rom: RomLike, emulators: Emulators) {
+  if (!rom.found) return 'Game file missing';
+  if (!rom.game) return 'Not a game Atlas recognises';
+  const runs = emulatorFor(rom.game, emulators);
+  return runnable(runs) ? 'No save yet' : runs;
+}
+
+/** A game file on the shelf that has no playthrough yet. */
+export function NewGameSlot({ rom, emulators, open }: { rom: RomLike; emulators: Emulators; open: (id: string) => void }) {
+  const line = newGameStatus(rom, emulators);
+  return <button className="slot" onClick={() => open(rom.id)} aria-label={`${rom.game ?? rom.title}, new game, ${line}`}>
+    <Cartridge game={rom.game ?? rom.title} /><span className="ledge" />
+    <span className="title">{rom.game ?? rom.title}</span>
+    <small>{line}</small>
   </button>;
 }

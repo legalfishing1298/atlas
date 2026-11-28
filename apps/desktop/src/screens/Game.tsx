@@ -1,15 +1,16 @@
 import { ArrowLeftRight, Play } from 'lucide-react';
 import { useState } from 'react';
 import type { GameFile, Save } from '../api';
-import { ConsoleField, status } from '../art';
+import { ConsoleField, emulatorFor, runnable, status, type Emulators } from '../art';
 import { Dialog } from '../components';
 
 export function Game({ save, file, emulator, busy, play, chooseFile, openBoxes, finish, discard }: {
-  save: Save; file?: GameFile; emulator: boolean; busy: boolean;
+  save: Save; file?: GameFile; emulator: Emulators; busy: boolean;
   play: () => void; chooseFile: () => void; openBoxes: () => void; finish: () => void; discard: () => void;
 }) {
   const [discarding, setDiscarding] = useState(false);
-  const ready = emulator && !!file?.found && !save.session;
+  const runs = emulatorFor(save.game, emulator);
+  const ready = runnable(runs) && !!file?.found && !save.session;
   const played = file?.lastPlayed ? new Date(file.lastPlayed) : null;
   return <div className="column">
     <ConsoleField game={save.game} label={save.game ?? 'Game'}>
@@ -38,7 +39,7 @@ export function Game({ save, file, emulator, busy, play, chooseFile, openBoxes, 
       <dd>{file?.file ? (file.found ? file.file : `${file.file} is missing`) : 'Not chosen'}</dd>
       <dd className="act"><button className="quiet" disabled={busy} onClick={chooseFile}>{file?.file ? 'Change…' : 'Choose file…'}</button></dd>
       <dt>Emulator</dt>
-      <dd>{emulator ? 'mGBA, fullscreen' : 'mGBA is not installed'}</dd>
+      <dd>{runnable(runs) ? `${runs}, fullscreen` : runs}</dd>
     </dl>
 
     {discarding && <Dialog title="Discard session" confirm="Discard" busy={busy} onClose={() => setDiscarding(false)}

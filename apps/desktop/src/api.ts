@@ -1,5 +1,6 @@
 import { invoke, isTauri } from '@tauri-apps/api/core';
 import { getCurrentWindow } from '@tauri-apps/api/window';
+import { listen } from '@tauri-apps/api/event';
 
 export type Save = { id: string; name: string; filename: string; session?: 'playing' | 'refused' | null; game: string | null; generation: number | null; trainer: string | null };
 export type BankEntry = { id: string; box: number; slot: number; species: number; form: number; gender: number; speciesName: string; nickname: string; level: number; shiny: boolean; generation: number; sourceName: string; addedUtc: string };
@@ -40,7 +41,7 @@ export const loadSprite = (look: { species: number; form: number; shiny: boolean
 
 export type GameFile = { file: string | null; found: boolean; lastPlayed: number | null };
 export type PlayResult = { outcome: 'updated' | 'unchanged' | 'refused'; missing: string[]; message: string | null; state: State };
-export const emulatorStatus = () => invoke<{ available: boolean; name: string }>('emulator_status');
+export const emulatorStatus = () => invoke<{ available: boolean; name: string; adapters?: { name: string; available: boolean }[] }>('emulator_status');
 export const gameFiles = () => invoke<Record<string, GameFile>>('games');
 export const chooseRom = (saveId: string) => invoke<boolean>('choose_rom', { saveId });
 export const playGame = (saveId: string) => invoke<PlayResult>('play', { saveId });
@@ -49,3 +50,19 @@ export const discardSession = (saveId: string) => invoke<State>('discard_session
 export const setFullscreen = (on: boolean) => getCurrentWindow().setFullscreen(on);
 export const isFullscreen = () => getCurrentWindow().isFullscreen();
 export const loadGameIcon = (game: string) => invoke<string | null>('game_icon', { game });
+
+/** A game file in the library, independent of any save. `saves` are managed saves that play from it. */
+export type LibraryGame = {
+  id: string; title: string; console: string; format: string; gameCode: string; revision: number; bytes: number; path: string;
+  game: string | null; found: boolean; saves: string[];
+};
+export type NewGameResult = { outcome: 'none' } | { outcome: 'saved'; import: ImportPreview };
+export type Emulators = { mgba: boolean; melonds: boolean };
+export const addGame = () => invoke<LibraryGame | null>('add_game');
+export const gameLibrary = () => invoke<LibraryGame[]>('game_library');
+export const playNew = (gameId: string) => invoke<NewGameResult>('play_new', { gameId });
+/** Game files dropped on the window are registered by the host, which reports here. */
+export const onGamesAdded = (handle: (result: { added: { title: string }[]; errors: string[] }) => void) =>
+  isTauri() ? listen<{ added: { title: string }[]; errors: string[] }>('atlas:games-added', e => handle(e.payload)) : Promise.resolve(() => {});
+export const onDropHover = (handle: (over: boolean) => void) =>
+  isTauri() ? listen<boolean>('atlas:drop-hover', e => handle(e.payload)) : Promise.resolve(() => {});

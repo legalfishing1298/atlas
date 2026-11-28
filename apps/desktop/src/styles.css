@@ -139,3 +139,7 @@ img.game-icon{object-fit:cover}img.game-icon.pixel{image-rendering:pixelated}
 .facts dt+dd:not(:has(+ .act)){grid-column:2 / 4}
 .notice{display:grid;gap:4px;padding:14px 0;border-top:1px solid var(--line)}
 ::selection{background:color-mix(in srgb,var(--accent) 30%,transparent)}
+/* A game file dragged over the window. */
+.drop-target{position:fixed;inset:0;z-index:70;display:grid;place-content:center;justify-items:center;gap:14px;background:color-mix(in srgb,var(--bg) 88%,transparent);font-weight:600;pointer-events:none}
+.drop-target .cart{width:150px}
+.page-head .quiet{margin-left:auto}

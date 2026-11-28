@@ -290,6 +290,61 @@ pub async fn choose_rom(backend: tauri::State<'_, Backend>, save_id: String) -> 
     Ok(true)
 }
 
+/// Links a managed save to the game file it plays from.
+pub(crate) fn link(directory: &Path, save_id: &str, rom: &Path) -> Result<(), String> {
+    let mut games = load_games(directory);
+    let entry = games.entry(save_id.to_owned()).or_default();
+    entry.path = rom.to_str().ok_or("That folder name is not supported.")?.to_owned();
+    entry.last_played = SystemTime::now().duration_since(UNIX_EPOCH).ok().map(|d| d.as_millis() as u64);
+    store_games(directory, &games)
+}
+/// Managed saves already linked to this game file.
+pub(crate) fn saves_using(directory: &Path, rom: &Path) -> Vec<String> {
+    let rom = rom.canonicalize().unwrap_or_else(|_| rom.to_path_buf());
+    load_games(directory).into_iter()
+        .filter(|(_, g)| Path::new(&g.path).canonicalize().map_or(false, |p| p == rom))
+        .map(|(id, _)| id).collect()
+}
+
+/// Copies the game into the session folder and runs it until the emulator quits.
+/// The emulator writes its native save as game.sav in that folder.
+async fn launch(adapter: EmulatorAdapter, emulator: &Path, prefix: &[String], source: &Path, folder: &Path, game: &str, extension: &str) -> Result<(), String> {
+    let rom = folder.join(format!("game.{extension}"));
+    if adapter.kind == EmulatorKind::MelonDs {
+        melonds_config(folder)?;
+        let bundle = emulator.parent().and_then(Path::parent).and_then(Path::parent)
+            .filter(|p| p.extension().is_some_and(|e| e == "app"))
+            .ok_or("melonDS must be installed as a macOS application bundle.")?;
+        let isolated_bundle = folder.join("runtime/melonDS.app");
+        let copied = tokio::process::Command::new("/usr/bin/ditto")
+            .arg(bundle).arg(&isolated_bundle).status().await.map_err(|e| e.to_string())?;
+        if !copied.success() { return Err("Could not prepare the private melonDS runtime. Session retained for recovery.".into()); }
+        let mut command = tokio::process::Command::new(isolated_bundle.join("Contents/MacOS/melonDS"));
+        command.args(prefix).args(adapter.args(&rom, folder)).current_dir(folder);
+        std::fs::copy(source, &rom).map_err(|e| format!("The game file could not be copied: {e}"))?;
+        check_rom(&rom, game)?;
+        return match command.status().await {
+            Err(error) => Err(format!("melonDS could not be started: {error}")),
+            Ok(status) if !status.success() => Err("melonDS exited unsuccessfully. The session save is retained for explicit recovery.".into()),
+            Ok(_) => Ok(()),
+        };
+    }
+    let launched = match std::fs::copy(source, &rom) {
+        Ok(_) => {
+            let mut command = tokio::process::Command::new(emulator);
+            if let [run, app] = prefix {
+                // The flatpak sandbox must be allowed to see the session folder.
+                command.arg(run).arg(format!("--filesystem={}", folder.display())).arg(app);
+            }
+            command.args(adapter.args(&rom, folder)).status().await
+                .map(|_| ()).map_err(|e| format!("mGBA could not be started: {e}"))
+        }
+        Err(e) => Err(format!("The game file could not be copied: {e}")),
+    };
+    let _ = std::fs::remove_file(&rom);
+    launched
+}
+
 /// Runs the game until the emulator quits, then brings the save back.
 #[tauri::command]
 pub async fn play(backend: tauri::State<'_, Backend>, save_id: String) -> Result<Value, String> {
@@ -308,48 +363,9 @@ pub async fn play(backend: tauri::State<'_, Backend>, save_id: String) -> Result
 
     let session = call(&backend, "session_start", json!({"saveId": save_id})).await?;
     let folder = PathBuf::from(session["folder"].as_str().ok_or("The game session could not be prepared.")?);
-    // mGBA keeps the save beside the game under the same name, so it gets its own copy of both.
-    let rom = folder.join(format!("game.{extension}"));
-    if adapter.kind == EmulatorKind::MelonDs {
-        melonds_config(&folder)?;
-        let bundle = emulator.parent().and_then(Path::parent).and_then(Path::parent)
-            .filter(|p| p.extension().is_some_and(|e| e == "app"))
-            .ok_or("melonDS must be installed as a macOS application bundle.")?;
-        let isolated_bundle = folder.join("runtime/melonDS.app");
-        let copied = tokio::process::Command::new("/usr/bin/ditto")
-            .arg(bundle).arg(&isolated_bundle).status().await.map_err(|e| e.to_string())?;
-        if !copied.success() { return Err("Could not prepare the private melonDS runtime. Session retained for recovery.".into()); }
-        let mut command = tokio::process::Command::new(isolated_bundle.join("Contents/MacOS/melonDS"));
-        command.args(&prefix).args(adapter.args(&rom, &folder)).current_dir(&folder);
-        std::fs::copy(&source, &rom).map_err(|e| format!("The game file could not be copied: {e}"))?;
-        check_rom(&rom, &game)?;
-        let launched = command.status().await.map_err(|e| format!("melonDS could not be started: {e}"));
-        match launched {
-            Err(error) => return Err(error),
-            Ok(status) if !status.success() => return Err("melonDS exited unsuccessfully. The session save is retained for explicit recovery.".into()),
-            _ => {}
-        }
-        // melonDS writes game.sav beside game.nds using SaveFilePath. The Atlas
-        // session created that file before launch; finish_session validates it
-        // through PKForge and retains refused data for explicit recovery.
-        let result = call(&backend, "session_finish", json!({"saveId": save_id})).await;
-        return result;
-    }
-    let launched = match std::fs::copy(&source, &rom) {
-        Ok(_) => {
-            let mut command = tokio::process::Command::new(&emulator);
-            if let [run, app] = prefix.as_slice() {
-                // The flatpak sandbox must be allowed to see the session folder.
-                command.arg(run).arg(format!("--filesystem={}", folder.display())).arg(app);
-            }
-            command.args(adapter.args(&rom, &folder))
-                .status()
-                .await
-                .map_err(|e| format!("mGBA could not be started: {e}"))
-        }
-        Err(e) => Err(format!("The game file could not be copied: {e}")),
-    };
-    let _ = std::fs::remove_file(&rom);
+    let launched = launch(adapter, &emulator, &prefix, &source, &folder, &game, extension).await;
+    // melonDS failures keep the session open for explicit recovery; mGBA's save is always checked.
+    if adapter.kind == EmulatorKind::MelonDs { launched.clone()?; }
     let mut games = load_games(&backend.directory);
     if let Some(entry) = games.get_mut(&save_id) {
         entry.last_played = SystemTime::now().duration_since(UNIX_EPOCH).ok().map(|d| d.as_millis() as u64);
@@ -358,6 +374,35 @@ pub async fn play(backend: tauri::State<'_, Backend>, save_id: String) -> Result
     // Always settle the session: whatever the emulator saved is checked, never assumed.
     let result = call(&backend, "session_finish", json!({"saveId": save_id})).await?;
     launched.map(|_| result)
+}
+
+/// Starts a game from the library with no save. Whatever the game saves comes back as an
+/// import review; nothing is added to Atlas until the user confirms it.
+#[tauri::command]
+pub async fn play_new(backend: tauri::State<'_, Backend>, game_id: String) -> Result<Value, String> {
+    let registered = crate::game_library::find(&backend.directory, &game_id)?;
+    let game = registered.pokemon_game().ok_or("Atlas doesn’t recognise this game yet.")?;
+    let adapter = *adapter_for(game).ok_or(format!("Atlas cannot launch {game} yet."))?;
+    let (emulator, prefix) = adapter.discover().ok_or(format!("{} is not installed.", adapter.name))?;
+    let source = registered.path().to_path_buf();
+    let extension = check_rom(&source, game)?;
+    if adapter.kind == EmulatorKind::MelonDs && !cfg!(target_os = "macos") {
+        return Err("melonDS isolated runtime provisioning is currently implemented only for macOS.".into());
+    }
+    let _running = backend.playing.try_lock().map_err(|_| "A game is already running.")?;
+    let started = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0);
+    let folder = backend.directory.join("new-games").join(format!("{}-{started}", &registered.id()[..12]));
+    fs::create_dir_all(&folder).map_err(|e| format!("The new game folder could not be created: {e}"))?;
+    launch(adapter, &emulator, &prefix, &source, &folder, game, extension).await?;
+    let _ = fs::remove_dir_all(folder.join("runtime"));
+    let save = folder.join("game.sav");
+    if !fs::metadata(&save).is_ok_and(|m| m.is_file() && m.len() > 0) {
+        let _ = fs::remove_dir_all(&folder);
+        return Ok(json!({"outcome": "none"}));
+    }
+    // The played file stays in Atlas's data folder whatever the user decides.
+    let review = crate::stage_import(&backend, save, format!("{game}.sav"), Some(source)).await?;
+    Ok(json!({"outcome": "saved", "import": review}))
 }
 
 /// For a session left open by a crash, or one whose save was refused.
@@ -385,6 +430,23 @@ mod tests {
         bytes[0x15e..0x160].copy_from_slice(&crc.to_le_bytes());
     }
 
+    #[test]
+    fn a_new_playthrough_links_its_save_to_the_game_file() {
+        let root = std::env::temp_dir().join(format!("atlas-link-{}", std::process::id()));
+        std::fs::create_dir_all(&root).unwrap();
+        let rom = root.join("emerald.gba");
+        std::fs::write(&rom, b"rom").unwrap();
+        assert!(saves_using(&root, &rom).is_empty());
+        link(&root, "s1", &rom).unwrap();
+        assert_eq!(saves_using(&root, &rom), vec!["s1".to_string()]);
+        assert!(load_games(&root)["s1"].last_played.is_some());
+        // A different file with the same name elsewhere is not the same game file.
+        let other = root.join("copy");
+        std::fs::create_dir_all(&other).unwrap();
+        std::fs::write(other.join("emerald.gba"), b"rom").unwrap();
+        assert!(saves_using(&root, &other.join("emerald.gba")).is_empty());
+        std::fs::remove_dir_all(root).unwrap();
+    }
     #[test]
     fn a_game_file_must_belong_to_the_save() {
         let root = std::env::temp_dir().join(format!("atlas-rom-test-{}", std::process::id()));

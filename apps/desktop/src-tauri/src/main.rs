@@ -32,6 +32,8 @@ struct PendingImport {
     path: PathBuf,
     filename: String,
     bytes: Vec<u8>,
+    /// A new playthrough's game file, linked to the save once it is imported.
+    rom: Option<PathBuf>,
 }
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -228,6 +230,7 @@ async fn prepare_save_import(backend: tauri::State<'_, Backend>) -> Result<Optio
         path,
         filename,
         bytes,
+        rom: None,
     });
     Ok(Some(result))
 }
@@ -261,9 +264,31 @@ async fn confirm_save_import(
         .await
         .map_err(|e| e.to_string())??;
     unchanged(&prepared.bytes, &current)?;
+    let before = match prepared.rom { Some(_) => save_ids(&call(&backend, "state", json!({})).await?), None => vec![] };
     let state = call(&backend, "import_save", json!({"name":name,"filename":prepared.filename,"bytes":base64::engine::general_purpose::STANDARD.encode(&prepared.bytes)})).await?;
+    // A new playthrough keeps playing from the game file it started from.
+    if let Some(rom) = &prepared.rom {
+        if let [added] = save_ids(&state).into_iter().filter(|id| !before.contains(id)).collect::<Vec<_>>().as_slice() {
+            launcher::link(&backend.directory, added, rom)?;
+        }
+    }
     *pending = None;
     Ok(state)
+}
+fn save_ids(state: &Value) -> Vec<String> {
+    state["saves"].as_array().map(|saves| saves.iter().filter_map(|s| s["id"].as_str().map(str::to_owned)).collect()).unwrap_or_default()
+}
+/// Reviews a save Atlas found itself (a new playthrough's first save) exactly like a chosen file.
+pub(crate) async fn stage_import(backend: &Backend, path: PathBuf, filename: String, rom: Option<PathBuf>) -> Result<Value, String> {
+    let mut pending = backend.pending.lock().await;
+    *pending = None;
+    let read_path = path.clone();
+    let bytes = tauri::async_runtime::spawn_blocking(move || read_stable(&read_path)).await.map_err(|e| e.to_string())??;
+    let preview = call(backend, "inspect_save", json!({"bytes":base64::engine::general_purpose::STANDARD.encode(&bytes)})).await?;
+    let token = backend.next_token.fetch_add(1, Ordering::Relaxed).to_string();
+    let result = json!({"token":token,"filename":filename,"review":preview["review"],"duplicate":preview["duplicate"]});
+    *pending = Some(PendingImport { update: None, token, path, filename, bytes, rom });
+    Ok(result)
 }
 /// Choose a played copy of a managed save and ask the host what replacing it would change.
 #[tauri::command]
@@ -302,6 +327,7 @@ async fn prepare_save_update(
         path,
         filename,
         bytes,
+        rom: None,
     });
     Ok(Some(result))
 }
@@ -509,6 +535,28 @@ fn main() {
             });
             Ok(())
         })
+        // Game files dropped on the window come straight from the system, never as paths from the page.
+        .on_window_event(|window, event| {
+            use tauri::{DragDropEvent, Emitter, WindowEvent};
+            let WindowEvent::DragDrop(drop) = event else { return };
+            match drop {
+                DragDropEvent::Enter { .. } => { let _ = window.emit("atlas:drop-hover", true); }
+                DragDropEvent::Leave => { let _ = window.emit("atlas:drop-hover", false); }
+                DragDropEvent::Drop { paths, .. } => {
+                    let _ = window.emit("atlas:drop-hover", false);
+                    let (window, paths) = (window.clone(), paths.clone());
+                    tauri::async_runtime::spawn(async move {
+                        let backend = window.state::<Backend>();
+                        let directory = backend.directory.clone();
+                        let _guard = backend.gate.lock().await;
+                        let result = tauri::async_runtime::spawn_blocking(move || game_library::register_paths(&directory, &paths)).await;
+                        let (added, errors) = result.unwrap_or_else(|e| (vec![], vec![e.to_string()]));
+                        let _ = window.emit("atlas:games-added", json!({"added": added, "errors": errors}));
+                    });
+                }
+                _ => {}
+            }
+        })
         .invoke_handler(tauri::generate_handler![
             atlas_request,
             prepare_save_import,
@@ -527,6 +575,7 @@ fn main() {
             game_library::game_library,
             launcher::choose_rom,
             launcher::play,
+            launcher::play_new,
             launcher::finish_session,
             launcher::discard_session,
         ])
