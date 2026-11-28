@@ -1,14 +1,14 @@
 import { ChevronLeft, ChevronRight, Play, Plus } from 'lucide-react';
 import { useState } from 'react';
 import type { GameFile, Save, State } from '../api';
-import { Backdrop, GameIcon } from '../art';
+import { Backdrop, GameTile } from '../art';
 
 /** Most recently played first, then most recently added. */
 export const byRecency = (saves: Save[], files: Record<string, GameFile>) =>
   [...saves].reverse().sort((a, b) => (files[b.id]?.lastPlayed ?? 0) - (files[a.id]?.lastPlayed ?? 0));
 
-export function Home({ state, files, play, openGame, addSave, busy }: {
-  state: State; files: Record<string, GameFile>; play: (save: Save) => void; openGame: (id: string) => void;
+export function Home({ state, files, emulator, play, openGame, addSave, busy }: {
+  state: State; files: Record<string, GameFile>; emulator: boolean; play: (save: Save) => void; openGame: (id: string) => void;
   addSave: () => void; busy: boolean;
 }) {
   const games = byRecency(state.saves, files);
@@ -49,9 +49,7 @@ export function Home({ state, files, play, openGame, addSave, busy }: {
     <section aria-labelledby="games-title">
       <h2 id="games-title">{games.some(g => files[g.id]?.lastPlayed) ? 'Continue Playing' : 'Your Games'}</h2>
       <div className="icon-row">
-        {games.map(g => <button key={g.id} className="app" onClick={() => openGame(g.id)} aria-label={`${g.game}, ${g.name}`}>
-          <GameIcon game={g.game} /><span>{g.game}</span><small>{g.name}</small>
-        </button>)}
+        {games.map(g => <GameTile key={g.id} save={g} saves={games} emulator={emulator} open={openGame} />)}
         <button className="app add" disabled={busy} onClick={addSave} aria-label="Add a game"><span className="game-icon"><Plus size={30} /></span><span>Add Game</span></button>
       </div>
     </section>

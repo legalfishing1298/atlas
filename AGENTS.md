@@ -5,7 +5,7 @@ Atlas is a local-first Pokémon gameplay, collection, transfer, and preservation
 ## Non-negotiable boundaries
 
 - Never access or modify a personal save, ROM, collection, key, firmware, credential, or cloud account without explicit authorization. Tests use disposable generated fixtures.
-- Never distribute ROMs, keys, firmware, personal saves, or Pokémon artwork without verified redistribution rights.
+- Never distribute ROMs, keys, firmware or personal saves. Pokémon artwork needs verified redistribution rights, with one exception the owner chose on 2026-11-27: `art/` in this private repository, for non-commercial use among friends. Do not add other artwork, publish the repository or builds publicly, or copy `art/` elsewhere without asking.
 - Party Pokémon are out of scope. Only boxed Pokémon may be displayed or transferred.
 - A drag or preview only stages work. Do not report success before the backend verifies and commits it.
 - Preserve immutable native data, permanent Atlas identity, provenance, backups, and one active logical location. Reject ambiguity rather than duplicate ownership.

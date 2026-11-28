@@ -47,4 +47,4 @@ GitHub Actions and Releases are not set up yet.
 - [Upstream index](docs/UPSTREAM.md) and [PKForge parity](docs/PKFORGE_PARITY.md).
 - [Testing](docs/TESTING.md), [compatibility](docs/COMPATIBILITY.md), [security](docs/SECURITY.md), and [third-party notices](docs/THIRD_PARTY_NOTICES.md).
 
-No ROMs, console keys, firmware, personal saves, or Pokémon artwork are distributed. Licensing, artwork rights, packaging, and actual gameplay/native-write validation remain release gates.
+No ROMs, console keys, firmware or personal saves are included. This private repository carries Pokémon artwork in `art/` for non-commercial use among friends; see `art/README.md` before sharing anything further. Licensing, artwork rights, packaging, and actual gameplay/native-write validation remain release gates.

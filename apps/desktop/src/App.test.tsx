@@ -7,7 +7,7 @@ vi.mock('./api', () => ({
   request: vi.fn(), prepareImport: vi.fn(), confirmImport: vi.fn(), cancelImport: vi.fn(),
   spritePackStatus: vi.fn(), chooseSpritePack: vi.fn(), loadSprite: vi.fn(), exportSave: vi.fn(), prepareUpdate: vi.fn(), confirmUpdate: vi.fn(),
   emulatorStatus: vi.fn(), gameFiles: vi.fn(), chooseRom: vi.fn(), playGame: vi.fn(), finishSession: vi.fn(), discardSession: vi.fn(),
-  setFullscreen: vi.fn(), isFullscreen: vi.fn(),
+  setFullscreen: vi.fn(), isFullscreen: vi.fn(), loadGameIcon: vi.fn(),
 }));
 
 const mon = { slot: 0, species: 133, form: 0, gender: 0, speciesName: 'Eevee', nickname: 'EEVEE', level: 20, shiny: false };
@@ -156,6 +156,7 @@ it('replaces a save only after the review is confirmed', async () => {
 
 it('asks for a game file before offering Play', async () => {
   render(<App />);
+  expect(await screen.findByRole('button', { name: 'Emerald, Hoenn, mGBA' })).toBeInTheDocument();
   expect(await screen.findByRole('button', { name: 'Set Up' })).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'View Game' }));
   expect(screen.getByRole('button', { name: 'Play' })).toBeDisabled();

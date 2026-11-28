@@ -1,15 +1,13 @@
 import { Plus } from 'lucide-react';
 import type { State } from '../api';
-import { GameIcon } from '../art';
+import { GameTile } from '../art';
 
-export function Games({ state, openGame, addSave, busy }: { state: State; openGame: (id: string) => void; addSave: () => void; busy: boolean }) {
+export function Games({ state, emulator, openGame, addSave, busy }: { state: State; emulator: boolean; openGame: (id: string) => void; addSave: () => void; busy: boolean }) {
   return <>
     <h1 className="page-title">Library</h1>
     {state.saves.length === 0 && <p className="muted">No games yet. Add a save file: Atlas keeps its own copy and never changes your original.</p>}
     <div className="icon-grid">
-      {state.saves.map(s => <button key={s.id} className="app" onClick={() => openGame(s.id)} aria-label={`${s.game}, ${s.name}`}>
-        <GameIcon game={s.game} /><span>{s.game}</span><small>{s.name}</small>
-      </button>)}
+      {state.saves.map(s => <GameTile key={s.id} save={s} saves={state.saves} emulator={emulator} open={openGame} />)}
       <button className="app add" disabled={busy} onClick={addSave} aria-label="Add a game"><span className="game-icon"><Plus size={30} /></span><span>Add Game</span></button>
     </div>
   </>;

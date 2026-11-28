@@ -48,3 +48,4 @@ export const finishSession = (saveId: string) => invoke<PlayResult>('finish_sess
 export const discardSession = (saveId: string) => invoke<State>('discard_session', { saveId });
 export const setFullscreen = (on: boolean) => getCurrentWindow().setFullscreen(on);
 export const isFullscreen = () => getCurrentWindow().isFullscreen();
+export const loadGameIcon = (game: string) => invoke<string | null>('game_icon', { game });

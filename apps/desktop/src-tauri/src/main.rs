@@ -12,6 +12,9 @@ mod launcher;
 use tauri::Manager;
 use tokio::{io::AsyncWriteExt, process::Command, sync::Mutex};
 
+/// Artwork shipped with this private build (`art/`), used when the user has none of their own.
+static BUNDLED_ART: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
+
 struct Backend {
     directory: PathBuf,
     executable: PathBuf,
@@ -335,6 +338,38 @@ async fn export_save(
     let path = file.path().to_str().ok_or("That folder name is not supported.")?.to_owned();
     call(&backend, "export_save", json!({"saveId":save_id,"path":path})).await.map(Some)
 }
+/// "240px-Let's_Go_Eevee_Icon.jpg" and "Let's Go, Eevee!" both reduce to "letsgoeevee".
+fn icon_key(name: &str) -> String {
+    let name = name.to_ascii_lowercase();
+    let name = name.strip_prefix("240px-").unwrap_or(&name);
+    let name = name.strip_suffix("_icon").unwrap_or(name);
+    name.chars().filter(char::is_ascii_alphanumeric).collect()
+}
+/// A game icon the user installed in Atlas's own data. Atlas ships none.
+fn read_game_icon(directory: &Path, game: &str) -> Option<String> {
+    // A save that fits either of a pair is named for both; use the first with an icon.
+    let wanted: Vec<String> = game.split('/').map(|g| icon_key(g.trim())).filter(|k| !k.is_empty()).collect();
+    let files: Vec<PathBuf> = std::fs::read_dir(directory.join("game-icons")).ok()?.filter_map(|e| e.ok().map(|e| e.path())).collect();
+    let path = wanted.iter().find_map(|key| {
+        files.iter().find(|p| p.file_stem().and_then(|s| s.to_str()).is_some_and(|s| &icon_key(s) == key))
+    })?;
+    if std::fs::metadata(path).ok()?.len() > 1_048_576 {
+        return None;
+    }
+    let bytes = std::fs::read(path).ok()?;
+    let kind = if bytes.starts_with(&[0x89, b'P', b'N', b'G']) {
+        "png"
+    } else if bytes.starts_with(&[0xFF, 0xD8, 0xFF]) {
+        "jpeg"
+    } else {
+        return None;
+    };
+    Some(format!("data:image/{kind};base64,{}", base64::engine::general_purpose::STANDARD.encode(bytes)))
+}
+#[tauri::command]
+fn game_icon(backend: tauri::State<'_, Backend>, game: String) -> Option<String> {
+    read_game_icon(&backend.directory, &game).or_else(|| BUNDLED_ART.get().and_then(|art| read_game_icon(art, &game)))
+}
 fn sprite_config_path(directory: &Path) -> PathBuf {
     directory.join("device-config").join("sprite-pack.json")
 }
@@ -349,7 +384,9 @@ fn locate_pokemon_sprite_root(selected: &Path) -> Option<PathBuf> {
 }
 /// A folder the user chose, else a pack installed in Atlas's own data (never shipped with Atlas).
 fn load_sprite_root(directory: &Path) -> Option<PathBuf> {
-    chosen_sprite_root(directory).or_else(|| locate_pokemon_sprite_root(&directory.join("sprites")))
+    chosen_sprite_root(directory)
+        .or_else(|| locate_pokemon_sprite_root(&directory.join("sprites")))
+        .or_else(|| BUNDLED_ART.get().and_then(|art| locate_pokemon_sprite_root(&art.join("sprites"))))
 }
 fn chosen_sprite_root(directory: &Path) -> Option<PathBuf> {
     let bytes = std::fs::read(sprite_config_path(directory)).ok()?;
@@ -446,6 +483,12 @@ fn main() {
                     .join("sidecar")
                     .join(executable_name)
             };
+            let art = if cfg!(debug_assertions) {
+                PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../art")
+            } else {
+                app.path().resource_dir()?.join("art")
+            };
+            let _ = BUNDLED_ART.set(art);
             app.manage(Backend {
                 playing: Mutex::new(()),
                 directory,
@@ -467,6 +510,7 @@ fn main() {
             configure_sprite_pack,
             sprite_pack_status,
             pokemon_sprite,
+            game_icon,
             launcher::emulator_status,
             launcher::games,
             launcher::choose_rom,
@@ -480,6 +524,21 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn game_icons_match_by_name_and_only_serve_images() {
+        let root = std::env::temp_dir().join(format!("atlas-icon-test-{}", std::process::id()));
+        let icons = root.join("game-icons");
+        std::fs::create_dir_all(&icons).unwrap();
+        std::fs::write(icons.join("240px-FireRed_Icon.jpg"), [0xFF, 0xD8, 0xFF, 0]).unwrap();
+        std::fs::write(icons.join("Black_2_Icon.png"), [0x89, b'P', b'N', b'G']).unwrap();
+        std::fs::write(icons.join("Black_Icon.png"), b"not an image").unwrap();
+        assert!(read_game_icon(&root, "FireRed / LeafGreen").unwrap().starts_with("data:image/jpeg"));
+        assert!(read_game_icon(&root, "Black 2").unwrap().starts_with("data:image/png"));
+        assert!(read_game_icon(&root, "Black").is_none());
+        assert!(read_game_icon(&root, "Emerald").is_none());
+        assert!(read_game_icon(&root, "../secret").is_none());
+        std::fs::remove_dir_all(root).unwrap();
+    }
     #[test]
     fn stale_source_is_rejected() {
         assert!(unchanged(b"original", b"changed").is_err());

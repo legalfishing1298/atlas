@@ -1,4 +1,5 @@
-import { useId } from 'react';
+import { useEffect, useId, useState } from 'react';
+import { loadGameIcon } from './api';
 
 /** Original artwork drawn for Atlas. No official game art or logos. */
 const LOOKS: Record<string, [string, string, 'gem' | 'flame' | 'leaf' | 'drop' | 'orb' | 'star']> = {
@@ -20,7 +21,26 @@ const SHAPES = {
   star: <path d="m50 18 9 22 24 2-18 16 6 24-21-13-21 13 6-24-18-16 24-2Z" />,
 };
 
+const icons = new Map<string, Promise<string | null>>();
+
+/** The user's own icon for this game if they installed one, else Atlas's drawing. */
 export function GameIcon({ game }: { game: string | null | undefined }) {
+  const [source, setSource] = useState<string | null>(null);
+  const [pixel, setPixel] = useState(false);
+  useEffect(() => {
+    let live = true;
+    setSource(null);
+    if (!game) return;
+    if (!icons.has(game)) icons.set(game, Promise.resolve(loadGameIcon(game)).catch(() => null));
+    void icons.get(game)!.then(found => { if (live) setSource(found ?? null); });
+    return () => { live = false; };
+  }, [game]);
+  return source
+    ? <img className={pixel ? 'game-icon pixel' : 'game-icon'} src={source} alt="" draggable={false} onLoad={e => setPixel(e.currentTarget.naturalWidth <= 64)} />
+    : <DrawnIcon game={game} />;
+}
+
+function DrawnIcon({ game }: { game: string | null | undefined }) {
   const id = useId();
   const [light, dark, shape] = lookFor(game);
   return <svg className="game-icon" viewBox="0 0 100 100" aria-hidden="true">
@@ -48,4 +68,21 @@ export function Backdrop({ game }: { game?: string | null }) {
     <path d="M0 420c220-60 420 30 640 0s380-50 560-10v70H0Z" fill="#0b0b12" />
     <g fill="#fff">{[[620, 70], [700, 130], [980, 60], [1060, 150], [560, 190], [1130, 90], [900, 40]].map(([x, y]) => <circle key={x} cx={x} cy={y} r="2" opacity=".8" />)}</g>
   </svg>;
+}
+
+// Matches the games the native launcher accepts.
+const MGBA = new Set(['Red', 'Blue', 'Yellow', 'Gold', 'Silver', 'Crystal', 'Ruby', 'Sapphire', 'Emerald', 'FireRed', 'LeafGreen']);
+
+export const emulatorFor = (game: string | null | undefined, installed: boolean) =>
+  !game?.split('/').some(name => MGBA.has(name.trim())) ? 'No emulator yet' : installed ? 'mGBA' : 'mGBA not installed';
+
+/** Icon, game name and emulator. The save name appears only when it is needed to tell two apart. */
+export function GameTile({ save, saves, emulator, open }: {
+  save: { id: string; name: string; game: string | null }; saves: { game: string | null }[]; emulator: boolean; open: (id: string) => void;
+}) {
+  const runs = emulatorFor(save.game, emulator);
+  const twin = saves.filter(s => s.game === save.game).length > 1;
+  return <button className="app" onClick={() => open(save.id)} aria-label={`${save.game}, ${save.name}, ${runs}`}>
+    <GameIcon game={save.game} /><span>{save.game}</span><small>{runs}</small>{twin && <small>{save.name}</small>}
+  </button>;
 }

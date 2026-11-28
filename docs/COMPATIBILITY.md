@@ -9,4 +9,4 @@ PKForge parses many formats and hacks; Atlas claims only what it has tested itse
 | FireRed (one real save) | Tested | Tested on a temporary copy | Received and deposited a generated record | Not tested |
 | Everything else, incl. ROM hacks | Untested in Atlas | Untested | Untested | Untested |
 
-Play: FireRed launched from Atlas in mGBA on macOS and loaded the save (user report, 2026-11-27); return of new progress unconfirmed. Other games untested. External/original save writing and enhanced rendering: not supported. "Legal" from PKForge's check is not proof of official legitimacy.
+Play: FireRed launched from Atlas in mGBA on macOS and loaded the save (user report, 2026-11-27); in-game progress returned to Atlas (user report). Other games untested. External/original save writing and enhanced rendering: not supported. "Legal" from PKForge's check is not proof of official legitimacy.

@@ -19,4 +19,4 @@ PKForge, PKForge-PKHeX, FullDex, OpenHome, PKVault, PkManager, OpenHomeNX, EmuDe
 
 ## Artwork and game data
 
-Pokémon sprites, models, game artwork, logos, sounds, ROMs, firmware, BIOS files, and keys have rights independent of software source licenses. Atlas currently bundles only user-supplied Atlas branding. The production direction is 2D-only; no Pokémon 3D model pack may be downloaded or bundled for Atlas. User-selected local assets remain device-local and are not evidence of redistribution rights.
+Pokémon sprites, models, game artwork, logos, sounds, ROMs, firmware, BIOS files, and keys have rights independent of software source licenses. Atlas bundles its own branding and, by owner decision for private use only, Pokémon artwork in `art/` (rights unverified; see `art/README.md`). The production direction is 2D-only; no Pokémon 3D model pack may be downloaded or bundled for Atlas. User-selected local assets remain device-local and are not evidence of redistribution rights.

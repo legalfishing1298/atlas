@@ -45,7 +45,7 @@ Limits: daycare and other special storage are not scanned for second copies; Gen
 
 ## Staged transfers (done)
 
-User feedback: sprites missing, and one Apply after moving everything. Transfers now stages moves in both directions (drag or click, undo by clicking), then reviews and applies them as one atomic operation with one backup; refused moves stay put. Local sprites are picked up from the data folder; the user's PokeAPI copy is installed in `.local/development/sprites` (not in Git). Staged moves are discarded when leaving the screen. Native HTML drag-and-drop proved unreliable in the macOS webview, so dragging uses pointer events (`src/drag.ts`), which also covers touch (untested on hardware). Verified in the native app on generated data: drags in both directions, a three-move apply, one journal entry and one backup, automatic sprites. Packaged builds have no sprites until a folder is chosen; shipping artwork needs a rights decision.
+User feedback: sprites missing, and one Apply after moving everything. Transfers now stages moves in both directions (drag or click, undo by clicking), then reviews and applies them as one atomic operation with one backup; refused moves stay put. Local sprites are picked up from the data folder; the user's PokeAPI copy is installed in `.local/development/sprites` (not in Git). Staged moves are discarded when leaving the screen. Native HTML drag-and-drop proved unreliable in the macOS webview, so dragging uses pointer events (`src/drag.ts`), which also covers touch (untested on hardware). Verified in the native app on generated data: drags in both directions, a three-move apply, one journal entry and one backup, automatic sprites. Artwork is now bundled (see below).
 
 ## Redesign and Play (2026-11-27)
 
@@ -53,13 +53,21 @@ Done: Apple Games style shell (tabs, hero, game icons, Library, game page), Stea
 
 Flow: user picks their own game file (header must match the save) → host locks the save and writes a session copy → mGBA runs fullscreen with its save path in that folder → on quit the host checks the played save like "Update from file"; refusals are kept for the user to retry or set aside.
 
-Verified: `npm run verify`; mGBA writes its save where directed (generated test ROM); new home screen in the native app. **User confirmed (2026-11-27):** Play from Atlas ran their FireRed game on macOS and loaded their save. Not yet confirmed: that progress saved in game returned to Atlas after quitting.
+Verified: `npm run verify`; mGBA writes its save where directed (generated test ROM); new home screen in the native app. **User confirmed (2026-11-27):** Play from Atlas ran their FireRed game on macOS and loaded their save. The user then confirmed the full round trip: progress saved in game returned to Atlas.
 
 **Not verified:** controller hardware, fullscreen, Linux, Steam Deck, Windows. Known risks: the Gamepad API may be unavailable in the Linux webview; mGBA's controller mapping is its own; a new game with no save cannot be started yet.
 
+## Game tiles
+
+Home and Library show icon, game name and emulator (save name only when two share a game). Not checked on screen after this change.
+
+## Artwork (2026-11-27)
+
+At the owner's decision, sprites and game icons are committed in `art/` and bundled (private, non-commercial; rights unverified; keep the repository private and review before any wider release). A user-chosen or data-folder pack still takes priority. No icons exist for Emerald, Ruby, Sapphire, Red, Blue, Yellow, Gold, Silver or Crystal.
+
 ## Known gaps
 
-- Interface gaps: no full Pokémon profile (double-click), multi-select, folders, filters/sorting, LivingDex, playthroughs. Sprites require a user-chosen folder.
+- Interface gaps: no full Pokémon profile (double-click), multi-select, folders, filters/sorting, LivingDex, playthroughs.
 - Backward conversion can rewrite met location/origin where the older format cannot hold them. PKForge reports it as a warning; decide whether Atlas allows it.
 - PKForge.Engine references Auto Legality Mod. The host exposes none of it, but it ships in the binary.
 - Pinned/noted backups, restore, ROM hacks, LivingDex, item bank, trade evolutions are not wired up.
@@ -68,4 +76,4 @@ Verified: `npm run verify`; mGBA writes its save where directed (generated test 
 
 ## Next
 
-Confirm that in-game progress returns after Play. Then merge to `main`, and Steam Deck build and hardware check.
+Merge to `main` (with approval), then a Steam Deck build and hardware check. Then merge to `main`, and Steam Deck build and hardware check.
