@@ -405,6 +405,11 @@ footer .quiet{white-space:nowrap;flex:none}
 .q-import{background:color-mix(in srgb,var(--focus) 12%,var(--surface))!important}.q-import>svg{background:var(--focus);color:#fff!important}
 @media (max-width:1000px){.home-grid{grid-template-columns:1fr}.home-side{grid-template-columns:1fr 1fr}.home .quick{grid-template-columns:1fr}}
 @media (max-width:760px){.home-side{grid-template-columns:1fr}.hero-cover{width:120px;opacity:.9}}
+/* Phone width (iPhone portrait): the cover sits above the text as a small tilted card instead of beside it. */
+@media (max-width:600px){.hero.with-art{flex-direction:column;align-items:stretch;justify-content:flex-end}
+  .hero.with-art .hero-cover{position:relative;top:auto;right:auto;align-self:flex-start;width:92px;height:92px;max-height:none;opacity:1;
+    margin:20px 0 -4px clamp(20px,3.5vw,36px);transform:rotate(-3deg);animation:none}
+  .hero.with-art::after{background:linear-gradient(0deg,color-mix(in srgb,var(--game-deep) 90%,transparent) 0%,color-mix(in srgb,var(--game-deep) 60%,transparent) 60%,transparent 100%)}}
 /* iPhone app (apps/ios sets data-platform=ios and draws the page edge to edge): keep content clear of the status bar,
    notch and home bar, and let the sidebar's colour run into the notch side. Desktop never matches these rules. */
 :root[data-platform=ios] body{background:linear-gradient(90deg,var(--side) env(safe-area-inset-left),var(--bg) env(safe-area-inset-left))}
