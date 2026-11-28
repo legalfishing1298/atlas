@@ -416,3 +416,16 @@ it('Dolphin is found like the others and is never downloaded by Atlas', async ()
   expect(screen.getByRole('button', { name: 'Official site' })).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Download' })).toBeNull();
 });
+
+it('Eden asks for the player’s own keys and firmware, and Atlas links to neither it nor them', async () => {
+  const eden = { name: 'Eden' as const, downloadable: false, purpose: 'Nintendo Switch', consoles: ['Nintendo Switch'], available: false, path: null, located: false,
+    downloadUrl: '', flatpak: '', fullscreen: true, controller: 'Defaults.', isolation: 'Add prod.keys from your own console.', gameplayVerifiedOn: [] };
+  vi.mocked(setupStatus).mockResolvedValue({ completed: false, platform: 'macos', steamDeck: false, emulators: [eden] });
+  render(<App />);
+  await screen.findByRole('heading', { name: 'Set up Atlas' });
+  fireEvent.click(screen.getByRole('button', { name: /Next/ }));
+  fireEvent.click(await screen.findByRole('button', { name: /Eden/ }));
+  expect(screen.getByText(/your own console/)).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Download' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Official site' })).toBeNull();
+});

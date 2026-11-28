@@ -9,7 +9,7 @@ use std::{fs, path::{Path, PathBuf}};
 const MAX_DEPTH: usize = 6;
 const MAX_ENTRIES: usize = 20_000;
 const MAX_CANDIDATES: usize = 200;
-const GAME_EXTENSIONS: [&str; 11] = ["gb", "gbc", "gba", "nds", "iso", "gcm", "rvz", "wia", "3ds", "cci", "cxi"];
+const GAME_EXTENSIONS: [&str; 13] = ["gb", "gbc", "gba", "nds", "iso", "gcm", "rvz", "wia", "3ds", "cci", "cxi", "nsp", "xci"];
 /// Native save files emulators write. Content is only read when the user asks to review one.
 const SAVE_EXTENSIONS: [&str; 4] = ["sav", "srm", "dsv", "gci"];
 /// Smallest Pokémon save (Game Boy, 32 KiB) to the largest DS save (512 KiB) plus emulator footers.
@@ -275,9 +275,10 @@ mod tests {
     fn setup_reports_every_adapter_with_an_official_page_and_honest_isolation() {
         let root = std::env::temp_dir().join(format!("atlas-setup-report-{}", std::process::id()));
         let report = launcher::setup_report(&root);
-        assert_eq!(report.iter().map(|r| r["name"].as_str().unwrap()).collect::<Vec<_>>(), ["mGBA", "melonDS", "Dolphin", "Azahar"]);
+        assert_eq!(report.iter().map(|r| r["name"].as_str().unwrap()).collect::<Vec<_>>(), ["mGBA", "melonDS", "Dolphin", "Azahar", "Eden"]);
         for r in &report {
-            assert!(r["downloadUrl"].as_str().unwrap().starts_with("https://"));
+            let url = r["downloadUrl"].as_str().unwrap();
+            assert!(url.starts_with("https://") || (url.is_empty() && r["name"] == "Eden"));
             assert_eq!(r["fullscreen"], true);
             assert_eq!(r["located"], false);
         }
@@ -289,5 +290,6 @@ mod tests {
         assert_eq!((&report[3]["downloadable"], &report[3]["gameplayVerifiedOn"]), (&json!(false), &json!([])));
         assert_eq!(launcher::download_page("melonDS"), Some("https://melonds.kuribo64.net/downloads.php"));
         assert!(launcher::download_page("https://evil.example").is_none());
+        assert!(launcher::download_page("Eden").is_none());
     }
 }

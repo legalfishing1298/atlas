@@ -1,5 +1,5 @@
 //! Device-local ROM registration, independent of native saves and Pokémon ownership.
-use crate::{azahar, Backend, dolphin, launcher::validate_nds_header};
+use crate::{azahar, Backend, dolphin, eden, launcher::validate_nds_header};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::{fs, io::Read, path::{Path, PathBuf}};
@@ -28,8 +28,8 @@ pub(crate) fn inspect(path: &Path) -> Result<RegisteredGame, String> {
     let path = path.canonicalize().map_err(|e| e.to_string())?;
     let mut file = fs::File::open(&path).map_err(|e| e.to_string())?;
     let metadata = file.metadata().map_err(|e| e.to_string())?;
-    if !metadata.is_file() || !(0x160..=azahar::MAX_ROM).contains(&metadata.len()) {
-        return Err("Choose a regular GB/GBC/GBA/DS/3DS game file, or a Colosseum or XD disc image.".into());
+    if !metadata.is_file() || !(0x160..=eden::MAX_ROM).contains(&metadata.len()) {
+        return Err("Choose a regular game file Atlas supports.".into());
     }
     let mut header = [0u8; 0x160];
     file.read_exact(&mut header).map_err(|e| e.to_string())?;
@@ -40,12 +40,18 @@ pub(crate) fn inspect(path: &Path) -> Result<RegisteredGame, String> {
         std::io::Seek::seek(&mut file, std::io::SeekFrom::Start(header.len() as u64)).map_err(|e| e.to_string())?;
         Some(rom)
     } else { None };
-    let limit = if cartridge.is_some() { azahar::MAX_ROM } else if disc.is_some() { dolphin::MAX_DISC } else { MAX_GAME };
+    let switch = eden::format_of(&header);
+    let limit = if switch.is_some() { eden::MAX_ROM } else if cartridge.is_some() { azahar::MAX_ROM } else if disc.is_some() { dolphin::MAX_DISC } else { MAX_GAME };
     if metadata.len() > limit {
         return Err("Choose a regular GB/GBC/GBA/DS game file no larger than 512 MiB.".into());
     }
-    let large = cartridge.is_some();
-    let (console, format, title, code, revision) = if let Some(rom) = cartridge {
+    let large = cartridge.is_some() || switch.is_some();
+    let (console, format, title, code, revision) = if let Some(format) = switch {
+        let name = path.file_stem().and_then(|n| n.to_str()).unwrap_or("");
+        let game = eden::game_from_filename(name)
+            .ok_or("Switch game files can’t be read inside. Put the Pokémon game’s name (or title ID) in the file name, one game only.")?;
+        ("Nintendo Switch", format, game.to_owned(), String::new(), 0)
+    } else if let Some(rom) = cartridge {
         let name = azahar::game_for(rom.title).unwrap_or("3DS game");
         ("Nintendo 3DS", rom.format, name.to_owned(), format!("{:016X}", rom.title), rom.revision)
     } else if let Some(disc) = disc {
@@ -105,6 +111,7 @@ impl RegisteredGame {
             ("gb" | "gbc", _, "POKEMON_GLD") => "Gold", ("gb" | "gbc", _, "POKEMON_SLV") => "Silver",
             ("gb" | "gbc", _, t) if t.starts_with("PM_CRYSTAL") => "Crystal",
             ("iso" | "rvz" | "wia", _, _) => dolphin::game_for(&self.game_code)?,
+            ("nsp" | "xci", _, title) => eden::game_from_filename(title)?,
             ("cci" | "cxi", _, _) => azahar::game_for(u64::from_str_radix(&self.game_code, 16).ok()?)?,
             _ => return None,
         })

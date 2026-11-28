@@ -11,7 +11,7 @@ test('Colosseum and XD play only through Dolphin, and say so when it is missing'
     expect(emulatorFor(game, { ...none, dolphin: true })).toBe('Dolphin (experimental)');
     expect(runnable(emulatorFor(game, { ...none, dolphin: true }))).toBe(true);
   }
-  expect(emulatorFor('Sword', { ...none, dolphin: true })).toBe('No emulator yet');
+  expect(emulatorFor('Battle Revolution', { ...none, dolphin: true })).toBe('No emulator yet');
 });
 
 test('3DS games play only through Azahar', () => {
@@ -25,4 +25,13 @@ test('on iPhone a missing emulator is never presented as something to install', 
   const native = vi.spyOn(api, 'isNative').mockReturnValue(true);
   for (const game of ['Colosseum', 'Ultra Sun']) expect(emulatorFor(game, { mgba: true, melonds: false })).toBe('Play not on iPhone yet');
   native.mockRestore();
+});
+
+test('every Switch game is played through Eden, whatever its punctuation', () => {
+  const none = { mgba: true, melonds: true };
+  for (const game of ["Let's Go, Pikachu!", 'Sword', 'Brilliant Diamond', 'Legends: Arceus', 'Violet', 'Legends: Z-A']) {
+    expect(consoleOf(game)).toBe('Switch');
+    expect(emulatorFor(game, none)).toBe('Eden not installed');
+    expect(runnable(emulatorFor(game, { ...none, eden: true }))).toBe(true);
+  }
 });

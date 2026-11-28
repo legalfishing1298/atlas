@@ -80,7 +80,7 @@ fn read_optional(path: &Path) -> Result<Option<Vec<u8>>, String> {
     }
 }
 /// Writes through a temporary file in `scratch`, so the target is never half written.
-fn replace(target: &Path, bytes: &[u8], scratch: &Path) -> Result<(), String> {
+pub(crate) fn replace(target: &Path, bytes: &[u8], scratch: &Path) -> Result<(), String> {
     let temporary = scratch.join(format!("atlas-{}.tmp", stamp()));
     fs::write(&temporary, bytes).and_then(|_| fs::File::open(&temporary)?.sync_all())
         .and_then(|_| fs::rename(&temporary, target))
@@ -173,35 +173,41 @@ fn copy_folder(from: &Path, to: &Path) -> std::io::Result<()> {
 /// The program Atlas runs and the folder it runs it from. The copy is refreshed when the installed
 /// program changes; the `user` folder beside it is never touched by a refresh.
 pub(crate) fn runtime(data: &Path, installed: &Path) -> Result<(PathBuf, PathBuf), String> {
-    let home = home(data);
-    fs::create_dir_all(&home).map_err(|e| format!("Atlas could not prepare Azahar’s folder: {e}"))?;
+    private_runtime(home(data), installed, "Azahar", "azahar")
+}
+
+/// Emulators that keep a `user` folder beside themselves run from a private copy on macOS and
+/// Windows; on Linux they only need to be started in `home`. Shared with the Eden adapter.
+pub(crate) fn private_runtime(home: PathBuf, installed: &Path, name: &str, mac_program: &str) -> Result<(PathBuf, PathBuf), String> {
+    fs::create_dir_all(&home).map_err(|e| format!("Atlas could not prepare {name}’s folder: {e}"))?;
     if !(cfg!(target_os = "macos") || cfg!(windows)) { return Ok((installed.to_path_buf(), home)); }
     let meta = fs::metadata(installed).map_err(|e| e.to_string())?;
     let modified = meta.modified().ok().and_then(|t| t.duration_since(UNIX_EPOCH).ok()).map(|d| d.as_secs()).unwrap_or(0);
     let version = format!("{}|{}|{modified}", installed.display(), meta.len());
     let record = home.join("atlas-copy.txt");
-    let private = if cfg!(target_os = "macos") { home.join("Azahar.app/Contents/MacOS/azahar") }
-        else { home.join(installed.file_name().ok_or("Azahar’s program has no name.")?) };
+    let app = format!("{name}.app");
+    let private = if cfg!(target_os = "macos") { home.join(&app).join("Contents/MacOS").join(mac_program) }
+        else { home.join(installed.file_name().ok_or("The emulator’s program has no name.")?) };
     if private.is_file() && fs::read_to_string(&record).is_ok_and(|v| v == version) { return Ok((private, home)); }
-    let failed = "Atlas could not make its private copy of Azahar.";
+    let failed = format!("Atlas could not make its private copy of {name}.");
     let _ = fs::remove_file(&record);
     if cfg!(target_os = "macos") {
         let bundle = installed.parent().and_then(Path::parent).and_then(Path::parent)
             .filter(|p| p.extension().is_some_and(|e| e == "app"))
-            .ok_or("Azahar must be installed as a macOS application.")?;
-        let copy = home.join("Azahar.app");
-        if copy.exists() { fs::remove_dir_all(&copy).map_err(|_| failed)?; }
-        let status = std::process::Command::new("/usr/bin/ditto").arg(bundle).arg(&copy).status().map_err(|_| failed)?;
-        if !status.success() { return Err(failed.into()); }
+            .ok_or_else(|| format!("{name} must be installed as a macOS application."))?;
+        let copy = home.join(&app);
+        if copy.exists() { fs::remove_dir_all(&copy).map_err(|_| failed.clone())?; }
+        let status = std::process::Command::new("/usr/bin/ditto").arg(bundle).arg(&copy).status().map_err(|_| failed.clone())?;
+        if !status.success() { return Err(failed); }
     } else {
-        copy_folder(installed.parent().ok_or(failed)?, &home).map_err(|_| failed)?;
+        copy_folder(installed.parent().ok_or_else(|| failed.clone())?, &home).map_err(|_| failed.clone())?;
     }
     fs::write(record, version).map_err(|e| e.to_string())?;
     Ok((private, home))
 }
 
 /// Sets keys in one section of a Qt settings file, leaving everything else as it was.
-fn set_ini(text: &str, section: &str, values: &[(&str, String)]) -> String {
+pub(crate) fn set_ini(text: &str, section: &str, values: &[(&str, String)]) -> String {
     let header = format!("[{section}]");
     let mine = |line: &str| line.split_once('=').is_some_and(|(key, _)| {
         let key = key.trim();
