@@ -9,4 +9,4 @@ PKForge parses many formats and hacks; Atlas claims only what it has tested itse
 | FireRed (one real save) | Tested | Tested on a temporary copy | Received and deposited a generated record | Not tested |
 | Everything else, incl. ROM hacks | Untested in Atlas | Untested | Untested | Untested |
 
-External/original save writing, enhanced rendering and emulators: not supported. "Legal" from PKForge's check is not proof of official legitimacy.
+Play: mGBA launcher for Game Boy, Color and Advance exists but has not completed a verified game session. External/original save writing and enhanced rendering: not supported. "Legal" from PKForge's check is not proof of official legitimacy.

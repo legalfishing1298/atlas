@@ -12,6 +12,7 @@ One JSON line `{version:1, method, payload}` → `{version:1, ok, result | error
 | `export_save` | Native command only: the system dialog picks a path; existing files and Atlas's data folder are refused; the new file is hash-verified |
 | `preview_batch` | `{saveId, expectedHash, moves[]}` → per-move refusal, changes, warnings, legality; writes nothing |
 | `apply_batch` | `{operationId, saveId, expectedHash, moves[]}` → state; all moves in one write, or none |
+| `session_start` / `session_finish` / `session_discard` | Native launcher only. A session locks its save against moves, export and update |
 | `bank_detail` | `{bankId}` → read-only facts, IVs/EVs, moves, `atlasId`, observed `journey` |
 
 Sprites come from the native `configure_sprite_pack` / `sprite_pack_status` / `pokemon_sprite` commands, reading only the user-chosen folder.

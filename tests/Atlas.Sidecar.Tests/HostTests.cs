@@ -464,6 +464,52 @@ public sealed class HostTests : IDisposable
         Assert.Equal(written ? 0 : 2, Count(reopened, saveId));
     }
 
+    private string SessionSave(string saveId) => Path.Combine(root, "sessions", saveId, "game.sav");
+    private static string SessionState(AtlasHost host) => J(host.State()).GetProperty("saves")[0].GetProperty("session").GetString() ?? "none";
+    private static async Task<string> Finish(AtlasHost host, string saveId) => J(await host.FinishSessionAsync(saveId)).GetProperty("outcome").GetString()!;
+
+    [Fact] public async Task APlaySessionLocksTheSaveAndBringsPlayedProgressBack()
+    {
+        using var host = Open();
+        var saveId = Import(host, "emerald", Fixture(GameVersion.E, true));
+        host.StartSession(saveId);
+        Assert.Equal(CopyOf(saveId), File.ReadAllBytes(SessionSave(saveId)));
+        Assert.Equal("playing", SessionState(host));
+        Assert.Throws<InvalidOperationException>(() => host.StartSession(saveId));
+        Assert.Throws<InvalidOperationException>(() => host.PreviewDeposit(saveId, 0, 0, HashOf(host, saveId)));
+        Assert.Throws<InvalidOperationException>(() => host.ExportSave(saveId, Path.Combine(Path.GetTempPath(), "never.sav")));
+
+        var played = Played(CopyOf(saveId), save => { var pk = save.GetBoxSlotAtIndex(0, 0); pk.CurrentLevel = 33; pk.RefreshChecksum(); save.SetBoxSlotAtIndex(pk, 0, 0, EntityImportSettings.None); });
+        File.WriteAllBytes(SessionSave(saveId), played);
+        Assert.Equal("updated", await Finish(host, saveId));
+        Assert.Equal(played, CopyOf(saveId));
+        Assert.Equal("none", SessionState(host));
+
+        host.StartSession(saveId);
+        Assert.Equal("unchanged", await Finish(host, saveId));
+    }
+
+    [Fact] public async Task ARefusedSessionSaveIsKeptAndTheSaveStaysLockedUntilDiscarded()
+    {
+        using var host = Open();
+        var original = Fixture(GameVersion.E, true);
+        var saveId = Import(host, "emerald", original);
+        await Deposit(host, saveId);
+        var held = CopyOf(saveId);
+        host.StartSession(saveId);
+        // A restored emulator state that brings the banked Pokémon back.
+        File.WriteAllBytes(SessionSave(saveId), original);
+        Assert.Equal("refused", await Finish(host, saveId));
+        Assert.Equal(held, CopyOf(saveId));
+        Assert.Equal("refused", SessionState(host));
+        Assert.Throws<InvalidOperationException>(() => host.PreviewDeposit(saveId, 0, 0, HashOf(host, saveId)));
+
+        host.DiscardSession(saveId);
+        Assert.Equal("none", SessionState(host));
+        Assert.Equal(original, File.ReadAllBytes(Directory.GetFiles(Path.Combine(root, "sessions", "kept")).Single()));
+        Assert.Equal(1, Bank(host).GetArrayLength());
+    }
+
     /// <summary>Writes a generated save for out-of-process checks, only when asked by environment.</summary>
     [Fact] public void ExportsGeneratedFixtureOnRequest()
     {

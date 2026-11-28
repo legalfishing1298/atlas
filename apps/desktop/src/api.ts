@@ -1,6 +1,7 @@
 import { invoke, isTauri } from '@tauri-apps/api/core';
+import { getCurrentWindow } from '@tauri-apps/api/window';
 
-export type Save = { id: string; name: string; filename: string; game: string | null; generation: number | null; trainer: string | null };
+export type Save = { id: string; name: string; filename: string; session?: 'playing' | 'refused' | null; game: string | null; generation: number | null; trainer: string | null };
 export type BankEntry = { id: string; box: number; slot: number; species: number; form: number; gender: number; speciesName: string; nickname: string; level: number; shiny: boolean; generation: number; sourceName: string; addedUtc: string };
 export type Operation = { id: string; kind: 'deposit' | 'withdraw' | 'update'; status: 'prepared' | 'committed' | 'aborted' | 'conflict'; at: string; speciesName: string; saveName: string | null };
 export type State = { saves: Save[]; bank: { boxCount: number; entries: BankEntry[] }; operations: Operation[]; needsAttention: boolean };
@@ -36,3 +37,14 @@ export const spritePackStatus = () => invoke<SpritePack>('sprite_pack_status');
 export const chooseSpritePack = () => invoke<SpritePack | null>('configure_sprite_pack');
 export const loadSprite = (look: { species: number; form: number; shiny: boolean; gender: number }) =>
   invoke<{ source: string; exact: boolean } | null>('pokemon_sprite', look);
+
+export type GameFile = { file: string | null; found: boolean; lastPlayed: number | null };
+export type PlayResult = { outcome: 'updated' | 'unchanged' | 'refused'; missing: string[]; message: string | null; state: State };
+export const emulatorStatus = () => invoke<{ available: boolean; name: string }>('emulator_status');
+export const gameFiles = () => invoke<Record<string, GameFile>>('games');
+export const chooseRom = (saveId: string) => invoke<boolean>('choose_rom', { saveId });
+export const playGame = (saveId: string) => invoke<PlayResult>('play', { saveId });
+export const finishSession = (saveId: string) => invoke<PlayResult>('finish_session', { saveId });
+export const discardSession = (saveId: string) => invoke<State>('discard_session', { saveId });
+export const setFullscreen = (on: boolean) => getCurrentWindow().setFullscreen(on);
+export const isFullscreen = () => getCurrentWindow().isFullscreen();

@@ -1,54 +1,59 @@
-import { ArrowLeftRight, Activity, Box, ChevronRight, CloudOff, Settings } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Play, Plus } from 'lucide-react';
 import { useState } from 'react';
-import type { State } from '../api';
-import { Landscape } from '../components';
-import type { Screen } from '../App';
+import type { GameFile, Save, State } from '../api';
+import { Backdrop, GameIcon } from '../art';
 
-export function Home({ state, go, openSave, addSave, busy }: {
-  state?: State; go: (screen: Screen) => void; openSave: (id: string) => void; addSave: () => void; busy: boolean;
+/** Most recently played first, then most recently added. */
+export const byRecency = (saves: Save[], files: Record<string, GameFile>) =>
+  [...saves].reverse().sort((a, b) => (files[b.id]?.lastPlayed ?? 0) - (files[a.id]?.lastPlayed ?? 0));
+
+export function Home({ state, files, play, openGame, addSave, busy }: {
+  state: State; files: Record<string, GameFile>; play: (save: Save) => void; openGame: (id: string) => void;
+  addSave: () => void; busy: boolean;
 }) {
-  const [cloud, setCloud] = useState(false);
-  const saves = state?.saves ?? [];
-  const last = state?.operations[0];
-  const stored = state?.bank.entries.length ?? 0;
-  const shortcuts = [
-    { to: 'collection' as const, icon: Box, label: 'My Collection', note: `${stored} Pokémon stored` },
-    { to: 'transfer' as const, icon: ArrowLeftRight, label: 'Transfer', note: 'Move Pokémon between saves' },
-    { to: 'activity' as const, icon: Activity, label: 'Activity', note: last ? `${last.kind === 'update' ? 'A save was updated' : `${last.speciesName} ${last.kind === 'deposit' ? 'moved to the Bank' : 'moved into a save'}`}${last.status === 'committed' ? '' : ' (not completed)'}` : 'Nothing yet' },
-  ];
-  return <div className="home">
-    <nav className="home-tools" aria-label="Status and settings">
-      <button className="icon" aria-label="Sync status" aria-expanded={cloud} onClick={() => setCloud(!cloud)}><CloudOff size={17} /></button>
-      <button className="icon" aria-label="Settings" onClick={() => go('settings')}><Settings size={17} /></button>
-      {cloud && <p className="popover" role="status">Saved on this device only. Google Drive sync isn’t available yet.</p>}
-    </nav>
-    <section className="hero">
-      <Landscape />
-      <div className="brand">
-        <img src="/atlas-logo.png" alt="" />
-        <h1>Atlas</h1>
-        <p>Play. Collect. Transfer. Anywhere.</p>
-        <button className="pill" disabled={busy || !state} onClick={() => (saves.length ? go('games') : addSave())}>{saves.length ? 'Open Games' : 'Add a Save'}</button>
+  const games = byRecency(state.saves, files);
+  const [index, setIndex] = useState(0);
+  const featured = games[Math.min(index, games.length - 1)];
+  const file = featured && files[featured.id];
+  const ready = !!file?.found && !featured?.session;
+  const step = (by: number) => setIndex((Math.min(index, games.length - 1) + by + games.length) % games.length);
+
+  return <>
+    <section className="hero" aria-label="Featured">
+      <Backdrop game={featured?.game} />
+      <div className="hero-text">
+        {featured ? <>
+          <p className="eyebrow">{featured.session ? 'Needs attention' : file?.lastPlayed ? 'Continue Playing' : file?.found ? 'Ready to Play' : 'Set Up'}</p>
+          <h1>{featured.game}</h1>
+          <p>{featured.name}</p>
+          <div className="hero-actions">
+            <button className="pill" disabled={busy} onClick={() => (ready ? play(featured) : openGame(featured.id))}>
+              {ready ? <><Play size={16} fill="currentColor" /> Play</> : 'Set Up'}
+            </button>
+            <button className="glass" onClick={() => openGame(featured.id)}>View Game</button>
+          </div>
+        </> : <>
+          <img src="/atlas-logo.png" alt="" />
+          <h1>Atlas</h1>
+          <p>Play. Collect. Transfer. Anywhere.</p>
+          <div className="hero-actions"><button className="pill" disabled={busy} onClick={addSave}>Add a Save</button></div>
+        </>}
       </div>
+      {games.length > 1 && <>
+        <button className="hero-arrow left" aria-label="Previous game" onClick={() => step(-1)}><ChevronLeft /></button>
+        <button className="hero-arrow right" aria-label="Next game" onClick={() => step(1)}><ChevronRight /></button>
+        <div className="dots" aria-hidden="true">{games.map((g, i) => <span key={g.id} className={g.id === featured?.id ? 'on' : ''} data-i={i} />)}</div>
+      </>}
     </section>
 
     <section aria-labelledby="games-title">
-      <h2 id="games-title">{saves.length ? 'Your Games' : 'Get started'}</h2>
-      {saves.length === 0
-        ? <p className="muted">Add a save file to see your Pokémon. Atlas works on its own copy and never changes your original.</p>
-        : <div className="cards">{saves.slice(-3).reverse().map(s =>
-          <button key={s.id} className="game-card" data-game={s.game ?? ''} onClick={() => openSave(s.id)}>
-            <strong>{s.game}</strong><small>{s.name}</small>
-          </button>)}</div>}
-    </section>
-
-    <section className="shortcuts" aria-label="Sections">
-      {shortcuts.map(({ to, icon: Icon, label, note }) =>
-        <button key={to} aria-label={label} onClick={() => go(to)}>
-          <span className="tile"><Icon size={18} /></span>
-          <span className="label"><strong>{label}</strong><small>{note}</small></span>
-          <ChevronRight size={16} />
+      <h2 id="games-title">{games.some(g => files[g.id]?.lastPlayed) ? 'Continue Playing' : 'Your Games'}</h2>
+      <div className="icon-row">
+        {games.map(g => <button key={g.id} className="app" onClick={() => openGame(g.id)} aria-label={`${g.game}, ${g.name}`}>
+          <GameIcon game={g.game} /><span>{g.game}</span><small>{g.name}</small>
         </button>)}
+        <button className="app add" disabled={busy} onClick={addSave} aria-label="Add a game"><span className="game-icon"><Plus size={30} /></span><span>Add Game</span></button>
+      </div>
     </section>
-  </div>;
+  </>;
 }

@@ -64,12 +64,14 @@ export function gamepadDirection(
 const selector =
   "button:not(:disabled), input:not(:disabled), select:not(:disabled), summary, [tabindex]:not([tabindex='-1'])";
 function focusableElements(): HTMLElement[] {
-  return [...document.querySelectorAll<HTMLElement>(selector)].filter(
+  // An open dialog keeps focus inside itself.
+  const scope: ParentNode = document.querySelector("dialog[open]") ?? document;
+  return [...scope.querySelectorAll<HTMLElement>(selector)].filter(
     (element) => {
       const rect = element.getBoundingClientRect();
       const style = getComputedStyle(element);
       return (
-        rect.width > 0 &&
+        rect.width > 1 &&
         rect.height > 0 &&
         style.visibility !== "hidden" &&
         style.display !== "none"
@@ -106,6 +108,7 @@ export function useGamepadNavigation() {
     let priorDirection: Direction | null = null;
     let priorAccept = false;
     let priorBack = false;
+    let priorTab = 0;
     let repeatedAt = 0;
     const resetInput = () => {
       document.documentElement.dataset.input = "pointer";
@@ -113,7 +116,15 @@ export function useGamepadNavigation() {
     window.addEventListener("pointerdown", resetInput);
     const poll = (time: number) => {
       const pad = [...navigator.getGamepads()].find(Boolean);
-      if (pad) {
+      // While a game runs, its controller input must not also drive Atlas.
+      if (pad && !document.documentElement.dataset.playing) {
+        // Shoulder buttons move between the top tabs.
+        const tab = pad.buttons[4]?.pressed ? -1 : pad.buttons[5]?.pressed ? 1 : 0;
+        if (tab && tab !== priorTab && !document.querySelector("dialog[open]")) {
+          document.documentElement.dataset.input = "gamepad";
+          window.dispatchEvent(new CustomEvent("atlas:tab", { detail: tab }));
+        }
+        priorTab = tab;
         const buttons = pad.buttons.map((button) => button.pressed);
         const direction = gamepadDirection(buttons, pad.axes);
         const repeated =

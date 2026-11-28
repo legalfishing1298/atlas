@@ -1,11 +1,13 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { confirmUpdate, exportSave, loadSprite, prepareUpdate, request } from './api';
+import { chooseRom, confirmUpdate, emulatorStatus, exportSave, gameFiles, loadSprite, playGame, prepareUpdate, request } from './api';
 import { App } from './App';
 
 vi.mock('./api', () => ({
   request: vi.fn(), prepareImport: vi.fn(), confirmImport: vi.fn(), cancelImport: vi.fn(),
   spritePackStatus: vi.fn(), chooseSpritePack: vi.fn(), loadSprite: vi.fn(), exportSave: vi.fn(), prepareUpdate: vi.fn(), confirmUpdate: vi.fn(),
+  emulatorStatus: vi.fn(), gameFiles: vi.fn(), chooseRom: vi.fn(), playGame: vi.fn(), finishSession: vi.fn(), discardSession: vi.fn(),
+  setFullscreen: vi.fn(), isFullscreen: vi.fn(),
 }));
 
 const mon = { slot: 0, species: 133, form: 0, gender: 0, speciesName: 'Eevee', nickname: 'EEVEE', level: 20, shiny: false };
@@ -24,6 +26,10 @@ beforeEach(() => {
   items = [item];
   state = { saves, bank: { boxCount: 1, entries: [] }, operations: [], needsAttention: false };
   vi.mocked(loadSprite).mockResolvedValue(null);
+  vi.mocked(emulatorStatus).mockResolvedValue({ available: true, name: 'mGBA' });
+  vi.mocked(gameFiles).mockResolvedValue({});
+  vi.mocked(playGame).mockReset();
+  vi.mocked(chooseRom).mockReset();
   vi.mocked(request).mockReset();
   vi.mocked(request).mockImplementation((async (method: string) => {
     if (method === 'state') return state;
@@ -39,8 +45,8 @@ afterEach(cleanup);
 
 async function openTransfer() {
   render(<App />);
-  await screen.findByRole('button', { name: 'Open Games' });
-  fireEvent.click(screen.getByRole('button', { name: 'Transfer' }));
+  await screen.findByRole('button', { name: 'View Game' });
+  fireEvent.click(screen.getByRole('button', { name: 'Transfers' }));
   return screen.findByRole('button', { name: 'Eevee, save slot 1' });
 }
 async function stage() {
@@ -58,7 +64,6 @@ it('offers a clean first run without invented games', async () => {
   state = { saves: [], bank: { boxCount: 1, entries: [] }, operations: [], needsAttention: false };
   render(<App />);
   await waitFor(() => expect(screen.getByRole('button', { name: 'Add a Save' })).toBeEnabled());
-  expect(screen.getByText('0 Pokémon stored')).toBeInTheDocument();
   expect(screen.queryByText('Emerald')).not.toBeInTheDocument();
 });
 
@@ -110,8 +115,8 @@ it('only stages when a Pokémon is dragged to the Bank', async () => {
 it('shows real stored facts and carries the selection into a transfer', async () => {
   state = { saves, bank: { boxCount: 1, entries: [stored] }, operations: [], needsAttention: false };
   render(<App />);
-  await screen.findByRole('button', { name: 'Open Games' });
-  fireEvent.click(screen.getByRole('button', { name: 'My Collection' }));
+  await screen.findByRole('button', { name: 'View Game' });
+  fireEvent.click(screen.getByRole('button', { name: 'Collection' }));
   fireEvent.click(await screen.findByRole('button', { name: 'Eevee, Bank slot 1' }));
   expect(await screen.findByText('Tackle')).toBeInTheDocument();
   expect(screen.getByRole('heading', { name: 'Journey' })).toBeInTheDocument();
@@ -147,4 +152,29 @@ it('replaces a save only after the review is confirmed', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Replace' }));
   expect(await screen.findByText('Save updated.')).toBeInTheDocument();
   expect(confirmUpdate).toHaveBeenNthCalledWith(2, 't1');
+});
+
+it('asks for a game file before offering Play', async () => {
+  render(<App />);
+  expect(await screen.findByRole('button', { name: 'Set Up' })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'View Game' }));
+  expect(screen.getByRole('button', { name: 'Play' })).toBeDisabled();
+  vi.mocked(chooseRom).mockResolvedValue(true);
+  vi.mocked(gameFiles).mockResolvedValue({ s1: { file: 'emerald.gba', found: true, lastPlayed: null } });
+  fireEvent.click(screen.getByRole('button', { name: 'Choose file…' }));
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Play' })).toBeEnabled());
+});
+
+it('reports play progress only from the host result', async () => {
+  vi.mocked(gameFiles).mockResolvedValue({ s1: { file: 'emerald.gba', found: true, lastPlayed: 1 } });
+  let finish!: (value: never) => void;
+  vi.mocked(playGame).mockReturnValue(new Promise(resolve => { finish = resolve; }));
+  render(<App />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Play' }));
+  expect(await screen.findByText('Emerald is running')).toBeInTheDocument();
+  expect(screen.queryByText(/Progress saved/)).not.toBeInTheDocument();
+  finish({ outcome: 'updated', missing: [], message: null, state } as never);
+  expect(await screen.findByText('Progress saved.')).toBeInTheDocument();
+  expect(screen.queryByText('Emerald is running')).not.toBeInTheDocument();
+  expect(playGame).toHaveBeenCalledWith('s1');
 });

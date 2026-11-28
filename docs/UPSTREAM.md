@@ -12,6 +12,11 @@ Record exact revision, license, relevant source locations, tests, integration me
 - Tests: see `PROGRESS.md`. Desktop gaps filled by Atlas: save file access, crash recovery.
 - Upstream app orchestration to consult before writing similar code: `src/PKForge.App/Services/TransferService.cs`, `MauiProgram.cs` (service wiring).
 
+### mGBA (external emulator)
+
+- `https://mgba.io`, 0.10.5, MPL-2.0. Installed on the development Mac via Homebrew cask (notarized). Not bundled or modified.
+- Method: `launcher.rs` runs `mGBA -f -C savegamePath=<session> <session>/game.<ext>`. Save location behavior verified with a generated ROM. Linux paths and flatpak are written but untested.
+
 ## Local research clones
 
 Isolated under ignored `.local/upstream/` (a fresh clone of Atlas does not have them). Recorded 2026-11-27. License column is from each repository's license file or README, not a compatibility review. Nothing here is built, tested or integrated.

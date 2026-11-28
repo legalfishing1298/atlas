@@ -1,75 +1,136 @@
-import { Activity, ArrowLeftRight, Box, ChevronLeft, Gamepad2, Settings } from 'lucide-react';
-import { useEffect, useState } from 'react';
-import { cancelImport, confirmImport, prepareImport, request, type ImportPreview, type State } from './api';
+import { CloudOff, Settings } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
+import {
+  cancelImport, chooseRom, confirmImport, discardSession, emulatorStatus, finishSession, gameFiles, playGame, prepareImport, request,
+  type GameFile, type ImportPreview, type PlayResult, type Save, type State,
+} from './api';
 import { Dialog, SpriteVersion } from './components';
 import { useGamepadNavigation } from './gamepad';
 import { Collection } from './screens/Collection';
+import { Game } from './screens/Game';
 import { Home } from './screens/Home';
 import { ActivityLog, Games } from './screens/Library';
 import { Preferences, type Theme } from './screens/Preferences';
 import { Transfer } from './screens/Transfer';
 
-export type Screen = 'home' | 'games' | 'collection' | 'transfer' | 'activity' | 'settings';
-const SECTIONS = [
-  ['games', 'Games', Gamepad2], ['collection', 'Collection', Box], ['transfer', 'Transfers', ArrowLeftRight],
-  ['activity', 'Activity', Activity], ['settings', 'Settings', Settings],
-] as const;
+export type Screen = 'home' | 'library' | 'game' | 'collection' | 'transfer' | 'activity' | 'settings';
+const TABS = [['home', 'Home'], ['library', 'Library'], ['collection', 'Collection'], ['transfer', 'Transfers'], ['activity', 'Activity']] as const;
+const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 export function App() {
   useGamepadNavigation();
   const [screen, setScreen] = useState<Screen>('home');
   const [state, setState] = useState<State>();
+  const [files, setFiles] = useState<Record<string, GameFile>>({});
+  const [emulator, setEmulator] = useState(false);
+  const [gameId, setGameId] = useState('');
   const [target, setTarget] = useState<{ save?: string; bank?: string }>({});
+  const [running, setRunning] = useState<Save>();
   const [importing, setImporting] = useState<ImportPreview>();
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [cloud, setCloud] = useState(false);
   const [theme, setTheme] = useState<Theme>(() => (localStorage.getItem('atlas.theme') as Theme) || 'system');
   const [sprites, setSprites] = useState(0);
 
   const run = async (task: () => Promise<void>) => {
-    setBusy(true); setError('');
-    try { await task(); } catch (e) { setError(e instanceof Error ? e.message : String(e)); } finally { setBusy(false); }
+    setBusy(true); setError(''); setNotice('');
+    try { await task(); } catch (e) { setError(message(e)); } finally { setBusy(false); }
   };
-  useEffect(() => { void run(async () => setState(await request<State>('state'))); }, []);
+  const refresh = useCallback(async () => {
+    setState(await request<State>('state'));
+    setFiles((await gameFiles()) ?? {});
+  }, []);
+  useEffect(() => {
+    void run(async () => { await refresh(); setEmulator(!!(await emulatorStatus())?.available); });
+  }, [refresh]);
   useEffect(() => {
     localStorage.setItem('atlas.theme', theme);
     if (theme === 'system') delete document.documentElement.dataset.theme;
     else document.documentElement.dataset.theme = theme;
   }, [theme]);
 
-  const go = (next: Screen) => { setTarget({}); setError(''); setScreen(next); };
-  const openSave = (save: string) => { setTarget({ save }); setScreen('transfer'); };
+  const go = useCallback((next: Screen) => { setTarget({}); setError(''); setNotice(''); setCloud(false); setScreen(next); window.scrollTo?.(0, 0); }, []);
+  useEffect(() => {
+    const onTab = (e: Event) => {
+      const at = TABS.findIndex(([id]) => id === (screen === 'game' ? 'library' : screen));
+      go(TABS[(Math.max(at, 0) + (e as CustomEvent<number>).detail + TABS.length) % TABS.length]![0]);
+    };
+    window.addEventListener('atlas:tab', onTab);
+    return () => window.removeEventListener('atlas:tab', onTab);
+  }, [screen, go]);
+
+  const openGame = (id: string) => { go('game'); setGameId(id); };
+  const openBoxes = (save: string) => { go('transfer'); setTarget({ save }); };
   const addSave = () => run(async () => {
     const preview = await prepareImport();
     if (preview) { setImporting(preview); setName(preview.filename.replace(/\.[^.]+$/, '').slice(0, 60)); }
   });
-  const title = SECTIONS.find(([id]) => id === screen)?.[1];
+  // Reports only what the host confirmed after the emulator closed.
+  const settle = async (result: PlayResult) => {
+    setState(result.state);
+    if (result.outcome === 'refused') setError(result.message ?? 'The played save was not accepted.');
+    else setNotice(result.outcome === 'updated'
+      ? `Progress saved.${result.missing.length ? ` No longer in the save: ${result.missing.join(', ')}.` : ''}`
+      : 'No new in-game save, so nothing changed.');
+    setFiles((await gameFiles()) ?? {});
+  };
+  const play = (save: Save) => run(async () => {
+    setRunning(save);
+    document.documentElement.dataset.playing = 'true';
+    try { await settle(await playGame(save.id)); }
+    catch (e) { await refresh(); throw e; }
+    finally { setRunning(undefined); delete document.documentElement.dataset.playing; }
+  });
+
+  const game = state?.saves.find(s => s.id === gameId);
+  const current = screen === 'game' ? 'library' : screen;
 
   return <SpriteVersion.Provider value={sprites}>
-    {screen !== 'home' && <header className="topbar">
-      <button className="quiet" data-gamepad-back onClick={() => go('home')}><ChevronLeft size={16} /> Home</button>
-      <h1>{title}</h1>
-      <nav aria-label="Sections">{SECTIONS.map(([id, label, Icon]) =>
-        <button key={id} className="icon" aria-label={label} title={label} aria-current={screen === id ? 'page' : undefined} onClick={() => go(id)}><Icon size={17} /></button>)}</nav>
-    </header>}
-    <main>
+    <header className="bar">
+      <button className="mark" aria-label="Atlas home" onClick={() => go('home')}><img src="/atlas-logo.png" alt="" /></button>
+      <nav aria-label="Sections">{TABS.map(([id, label]) =>
+        <button key={id} aria-current={current === id ? 'page' : undefined} onClick={() => go(id)}>{label}</button>)}</nav>
+      <div className="tools">
+        <button className="round" aria-label="Sync status" aria-expanded={cloud} onClick={() => setCloud(!cloud)}><CloudOff size={18} /></button>
+        <button className="round" aria-label="Settings" aria-current={screen === 'settings' ? 'page' : undefined} onClick={() => go('settings')}><Settings size={18} /></button>
+        {cloud && <p className="popover" role="status">Saved on this device only. Google Drive sync isn’t available yet.</p>}
+      </div>
+    </header>
+
+    <main data-gamepad-screen={screen}>
+      {screen !== 'home' && <button className="sr-back" data-gamepad-back onClick={() => go(screen === 'game' ? 'library' : 'home')}>Back</button>}
       {state?.needsAttention && <p role="alert" className="error center">An interrupted transfer needs attention. Transfers are paused.</p>}
       {error && !importing && <p role="alert" className="error center">{error}</p>}
-      {screen === 'home' && <Home state={state} go={go} openSave={openSave} addSave={addSave} busy={busy} />}
-      {state && screen === 'games' && <Games state={state} openSave={openSave} addSave={addSave} busy={busy} />}
-      {state && screen === 'collection' && <Collection state={state} move={bank => { setTarget({ bank }); setScreen('transfer'); }} />}
+      {notice && <p role="status" className="muted center">{notice}</p>}
+      {state && screen === 'home' && <Home state={state} files={files} busy={busy} play={play} openGame={openGame} addSave={addSave} />}
+      {state && screen === 'library' && <Games state={state} openGame={openGame} addSave={addSave} busy={busy} />}
+      {screen === 'game' && game && <Game save={game} file={files[game.id]} emulator={emulator} busy={busy}
+        play={() => play(game)} openBoxes={() => openBoxes(game.id)}
+        chooseFile={() => run(async () => { if (await chooseRom(game.id)) setFiles(await gameFiles()); })}
+        finish={() => run(async () => settle(await finishSession(game.id)))}
+        discard={() => run(async () => { setState(await discardSession(game.id)); })} />}
+      {state && screen === 'collection' && <Collection state={state} move={bank => { go('transfer'); setTarget({ bank }); }} />}
       {state && screen === 'transfer' && <Transfer state={state} setState={setState} initialSave={target.save} initialBank={target.bank} />}
       {state && screen === 'activity' && <ActivityLog state={state} />}
-      {screen === 'settings' && <Preferences theme={theme} setTheme={setTheme} spritesChanged={() => setSprites(v => v + 1)} />}
+      {screen === 'settings' && <Preferences theme={theme} setTheme={setTheme} emulator={emulator} spritesChanged={() => setSprites(v => v + 1)} />}
     </main>
+
+    <p className="hints" aria-hidden="true"><b>A</b> Select <b>B</b> Back <b>L1 R1</b> Tabs</p>
+
+    {running && <div className="playing" role="status">
+      <h2>{running.game} is running</h2>
+      <p>Save inside the game, then quit mGBA (⌘Q on Mac) to return to Atlas.</p>
+    </div>}
 
     {importing && <Dialog title="Add save" busy={busy} confirm="Add" disabled={importing.duplicate || !name.trim()}
       onClose={() => { void cancelImport(importing.token); setImporting(undefined); setError(''); }}
       onConfirm={() => run(async () => {
         setState(await confirmImport(importing.token, name));
         setImporting(undefined);
-        setScreen('games');
+        setScreen('library');
       })}>
       <p>{importing.review.gameName} · Trainer {importing.review.trainer}</p>
       {importing.duplicate && <p>This save is already in Atlas.</p>}

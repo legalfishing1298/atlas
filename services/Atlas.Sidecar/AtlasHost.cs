@@ -26,7 +26,7 @@ public sealed class AtlasHost : IDisposable
     public AtlasHost(string directory)
     {
         root = Path.GetFullPath(directory);
-        foreach (var name in new[] { "saves", "originals", "native", "journal" }) Directory.CreateDirectory(Path.Combine(root, name));
+        foreach (var name in new[] { "saves", "originals", "native", "journal", "sessions" }) Directory.CreateDirectory(Path.Combine(root, name));
         gate = new FileStream(Path.Combine(root, ".lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
         var history = new FilePokemonHistoryStore(Path.Combine(root, FilePokemonHistoryStore.Folder));
         access = new ManagedSaveAccess(Path.Combine(root, "saves"));
@@ -49,6 +49,9 @@ public sealed class AtlasHost : IDisposable
             "inspect_save" => PreviewSave(p.GetProperty("bytes").GetBytesFromBase64()),
             "import_save" => ImportSave(Text("name"), p.GetProperty("bytes").GetBytesFromBase64(), Text("filename")),
             "read_save" => ReadSave(Text("saveId")),
+            "session_start" => StartSession(Text("saveId")),
+            "session_finish" => await FinishSessionAsync(Text("saveId")),
+            "session_discard" => DiscardSession(Text("saveId")),
             "preview_batch" => PreviewBatch(Text("saveId"), Text("expectedHash"), Moves(p)),
             "apply_batch" => await ApplyBatchAsync(Text("operationId"), Text("saveId"), Text("expectedHash"), Moves(p)),
             "backups" => await BackupsAsync(Text("saveId")),
@@ -98,7 +101,7 @@ public sealed class AtlasHost : IDisposable
         {
             var bytes = File.ReadAllBytes(access.PathFor(s.Id));
             var description = engine.TryDescribe(bytes, s.Filename);
-            return new { s.Id, s.Name, s.Filename, game = description?.GameName, generation = description?.Generation, trainer = description?.TrainerName };
+            return new { s.Id, s.Name, s.Filename, session = ReadSession(s.Id)?.Status, game = description?.GameName, generation = description?.Generation, trainer = description?.TrainerName };
         }).ToList(),
         bank = new
         {
@@ -230,6 +233,7 @@ public sealed class AtlasHost : IDisposable
     public object ExportSave(string saveId, string path)
     {
         RequireNoConflict();
+        RequireNotPlaying(saveId);
         var (bytes, sha) = Current(saveId);
         if (!engine.Validate(bytes)) throw new InvalidOperationException("Atlas's copy of this save failed validation and was not exported.");
         if (!Path.IsPathFullyQualified(path)) throw new InvalidOperationException("Choose where to save the exported file.");
@@ -277,6 +281,7 @@ public sealed class AtlasHost : IDisposable
     private UpdatePlan PlanUpdate(string saveId, byte[] bytes)
     {
         RequireNoConflict();
+        RequireNotPlaying(saveId);
         var save = Find(saveId);
         var (current, currentSha) = Current(saveId);
         var incoming = Describe(bytes, save.Filename);
@@ -354,6 +359,82 @@ public sealed class AtlasHost : IDisposable
                 identities.Apply(identity.Id, print, Location.Save(saveId));
     }
 
+    // ---------- play sessions ----------
+
+    private sealed record Session(string Status, string BeforeSha256, DateTimeOffset StartedAt);
+
+    private string SessionFolder(string saveId) => Path.Combine(root, "sessions", Find(saveId).Id);
+    private Session? ReadSession(string saveId) => Json.Read<Session>(Path.Combine(root, "sessions", saveId, "session.json"));
+
+    /// <summary>A running or unreturned game owns its save: nothing else may change or copy it.</summary>
+    private void RequireNotPlaying(string saveId)
+    {
+        if (ReadSession(Find(saveId).Id) is not null)
+            throw new InvalidOperationException("This save is in use by a game. Quit the game, or finish its session on the game’s page.");
+    }
+
+    /// <summary>Puts a copy of the save where the emulator will read and write it.</summary>
+    public object StartSession(string saveId)
+    {
+        RequireNoConflict();
+        RequireNotPlaying(saveId);
+        var (bytes, sha) = Current(saveId);
+        var folder = SessionFolder(saveId);
+        Directory.CreateDirectory(folder);
+        var savePath = Path.Combine(folder, "game.sav");
+        AtomicFile.Write(savePath, bytes);
+        Json.Write(Path.Combine(folder, "session.json"), new Session("playing", sha, DateTimeOffset.UtcNow));
+        return new { folder, savePath };
+    }
+
+    /// <summary>
+    /// Brings the emulator's save back through the same checks as an update from file. A save that
+    /// cannot be accepted stays in the session folder, with the session open, until the user decides.
+    /// </summary>
+    public async Task<object> FinishSessionAsync(string saveId)
+    {
+        var session = ReadSession(Find(saveId).Id) ?? throw new InvalidOperationException("This save has no open game session.");
+        var folder = SessionFolder(saveId);
+        var marker = Path.Combine(folder, "session.json");
+        var savePath = Path.Combine(folder, "game.sav");
+        var played = File.Exists(savePath) ? File.ReadAllBytes(savePath) : null;
+        var current = Current(saveId).Sha256;
+        if (played is null || Hash.Of(played) == session.BeforeSha256 || Hash.Of(played) == current)
+        {
+            File.Delete(marker);
+            return new { outcome = "unchanged", missing = Array.Empty<string>(), message = (string?)null, state = State() };
+        }
+        try
+        {
+            if (current != session.BeforeSha256) throw new InvalidOperationException("Atlas’s copy changed while the game was open.");
+            File.Delete(marker); // the lock lifts only for this update
+            var missing = PlanUpdate(saveId, played).Missing;
+            await UpdateSaveAsync(saveId, played, current);
+            return new { outcome = "updated", missing = missing.ToArray(), message = (string?)null, state = State() };
+        }
+        catch (Exception error) when (error is InvalidOperationException or IOException)
+        {
+            Json.Write(marker, session with { Status = "refused" });
+            return new { outcome = "refused", missing = Array.Empty<string>(), message = (string?)error.Message, state = State() };
+        }
+    }
+
+    /// <summary>Closes a session without taking its save. The played file is kept, never deleted.</summary>
+    public object DiscardSession(string saveId)
+    {
+        _ = ReadSession(Find(saveId).Id) ?? throw new InvalidOperationException("This save has no open game session.");
+        var folder = SessionFolder(saveId);
+        var savePath = Path.Combine(folder, "game.sav");
+        if (File.Exists(savePath))
+        {
+            var kept = Path.Combine(root, "sessions", "kept");
+            Directory.CreateDirectory(kept);
+            File.Move(savePath, Path.Combine(kept, $"{saveId}-{DateTimeOffset.UtcNow:yyyyMMdd-HHmmss-fff}.sav"));
+        }
+        File.Delete(Path.Combine(folder, "session.json"));
+        return State();
+    }
+
     // ---------- planning ----------
 
     private void RequireNoConflict()
@@ -419,6 +500,7 @@ public sealed class AtlasHost : IDisposable
     private Batch Plan(string saveId, string expectedHash, IReadOnlyList<TransferMove> moves)
     {
         RequireNoConflict();
+        RequireNotPlaying(saveId);
         if (moves.Count is 0 or > 200) throw new InvalidOperationException("Choose between 1 and 200 moves.");
         var session = Open(saveId, expectedHash, out var bytes);
         try

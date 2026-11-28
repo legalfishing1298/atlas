@@ -8,6 +8,7 @@ use std::{
     sync::atomic::{AtomicU64, Ordering},
     time::Duration,
 };
+mod launcher;
 use tauri::Manager;
 use tokio::{io::AsyncWriteExt, process::Command, sync::Mutex};
 
@@ -17,6 +18,8 @@ struct Backend {
     gate: Mutex<()>,
     pending: Mutex<Option<PendingImport>>,
     next_token: AtomicU64,
+    /// Held while a game runs: one at a time.
+    playing: Mutex<()>,
 }
 struct PendingImport {
     /// Set when the file replaces an existing managed save: its id and the reviewed hash.
@@ -444,6 +447,7 @@ fn main() {
                     .join(executable_name)
             };
             app.manage(Backend {
+                playing: Mutex::new(()),
                 directory,
                 executable,
                 gate: Mutex::new(()),
@@ -463,6 +467,12 @@ fn main() {
             configure_sprite_pack,
             sprite_pack_status,
             pokemon_sprite,
+            launcher::emulator_status,
+            launcher::games,
+            launcher::choose_rom,
+            launcher::play,
+            launcher::finish_session,
+            launcher::discard_session,
         ])
         .run(tauri::generate_context!())
         .expect("Atlas desktop failed to start");
@@ -515,6 +525,9 @@ mod tests {
             "export_save",
             "preview_update",
             "update_save",
+            "session_start",
+            "session_finish",
+            "session_discard",
         ] {
             assert!(!allowed_method(forbidden));
         }
