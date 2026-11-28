@@ -16,6 +16,20 @@ Each session runs melonDS with a private configuration in the session folder: ma
 
 Supported game families: Diamond/Pearl/Platinum, HeartGold/SoulSilver, Black/White, Black 2/White 2. Limits: .nds only, no archives, no FullDex, no automatic installation, no gameplay yet verified on any platform.
 
+## Dolphin — experimental, never yet run (Colosseum and XD)
+
+Install Dolphin from dolphin-emu.org (Steam Deck and Linux: Flathub, `org.DolphinEmu.dolphin-emu`) and open it once so the system allows it. You need your own disc image (.iso, .gcm, .rvz or .wia). Use a copy of a save, never the only one.
+
+1. Settings > Dolphin shows Ready (or use Locate…). Add the disc image; it appears as Colosseum or XD.
+2. **New game:** Start New Game. Expect Dolphin fullscreen with no statistics or update prompts. Save in game, quit **Dolphin** (not just the game). Expect the Add Save review; confirm it.
+3. **Continue:** Play again. Expect your progress. Save, quit, expect "Progress saved".
+4. **Existing save:** in your own Dolphin, Tools > Memory Card Manager, export the save as `.gci`. Add that file with Import a Save, choose the matching disc, Play. Expect your progress.
+5. **Transfer:** move one boxed Pokémon to the Bank, play and check it is gone in game; move it back and check again.
+6. Map a controller in the Dolphin window, quit, play again: the mapping should still be there.
+7. Confirm your own Dolphin settings and memory cards are unchanged, and the disc image's date is unchanged.
+8. Try a disc from another region than the save: expect refusal before Dolphin starts.
+9. If Dolphin crashes, expect a retained session with Bring back save or Discard session.
+
 ## First-run setup
 
 Use a disposable folder with copies, never the only copy of a save.

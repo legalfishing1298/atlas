@@ -1,5 +1,5 @@
 //! Device-local ROM registration, independent of native saves and Pokémon ownership.
-use crate::{Backend, launcher::validate_nds_header};
+use crate::{Backend, dolphin, launcher::validate_nds_header};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::{fs, io::Read, path::{Path, PathBuf}};
@@ -27,12 +27,19 @@ pub(crate) fn inspect(path: &Path) -> Result<RegisteredGame, String> {
     let path = path.canonicalize().map_err(|e| e.to_string())?;
     let mut file = fs::File::open(&path).map_err(|e| e.to_string())?;
     let metadata = file.metadata().map_err(|e| e.to_string())?;
-    if !metadata.is_file() || !(0x160..=MAX_GAME).contains(&metadata.len()) {
-        return Err("Choose a regular GB/GBC/GBA/DS game file no larger than 512 MiB.".into());
+    if !metadata.is_file() || !(0x160..=dolphin::MAX_DISC).contains(&metadata.len()) {
+        return Err("Choose a regular GB/GBC/GBA/DS game file, or a Colosseum or XD disc image.".into());
     }
     let mut header = [0u8; 0x160];
     file.read_exact(&mut header).map_err(|e| e.to_string())?;
-    let (console, format, title, code, revision) = if validate_nds_header(&header, metadata.len()).is_ok() {
+    let disc = dolphin::disc(&header);
+    let limit = if disc.is_some() { dolphin::MAX_DISC } else { MAX_GAME };
+    if metadata.len() > limit {
+        return Err("Choose a regular GB/GBC/GBA/DS game file no larger than 512 MiB.".into());
+    }
+    let (console, format, title, code, revision) = if let Some(disc) = disc {
+        ("GameCube", disc.format, disc.title, disc.code, disc.revision)
+    } else if validate_nds_header(&header, metadata.len()).is_ok() {
         ("Nintendo DS", "nds", printable(&header[..12]), printable(&header[12..16]), header[0x1e])
     } else if header[0xb2] == 0x96 && metadata.len() <= 32 * 1024 * 1024
         && header[0xa0..0xbd].iter().fold(0u8, |v, b| v.wrapping_sub(*b)).wrapping_sub(0x19) == header[0xbd] {
@@ -43,7 +50,7 @@ pub(crate) fn inspect(path: &Path) -> Result<RegisteredGame, String> {
         (if color { "Game Boy Color" } else { "Game Boy" }, if color { "gbc" } else { "gb" },
             printable(&header[0x134..if color { 0x143 } else { 0x144 }]), String::new(), header[0x14c])
     } else {
-        return Err("No supported game header was found. Choose an unpacked GB/GBC/GBA/DS ROM, not a save, archive or emulator state.".into());
+        return Err("No supported game header was found. Choose an unpacked GB/GBC/GBA/DS ROM or a Colosseum or XD disc image (.iso, .gcm, .rvz, .wia), not a save, archive or emulator state.".into());
     };
     if title.is_empty() { return Err("The game header has no title.".into()); }
     let mut hash = Sha256::new();
@@ -54,7 +61,7 @@ pub(crate) fn inspect(path: &Path) -> Result<RegisteredGame, String> {
         let n = file.read(&mut buffer).map_err(|e| e.to_string())?;
         if n == 0 { break; }
         count += n as u64;
-        if count > MAX_GAME { return Err("Game changed or exceeds 512 MiB.".into()); }
+        if count > limit { return Err("The game changed or is too large.".into()); }
         hash.update(&buffer[..n]);
     }
     let after = file.metadata().map_err(|e| e.to_string())?;
@@ -83,6 +90,7 @@ impl RegisteredGame {
             ("gb" | "gbc", _, t) if t.starts_with("POKEMON YELLOW") => "Yellow",
             ("gb" | "gbc", _, "POKEMON_GLD") => "Gold", ("gb" | "gbc", _, "POKEMON_SLV") => "Silver",
             ("gb" | "gbc", _, t) if t.starts_with("PM_CRYSTAL") => "Crystal",
+            ("iso" | "rvz" | "wia", _, _) => dolphin::game_for(&self.game_code)?,
             _ => return None,
         })
     }
@@ -148,6 +156,18 @@ pub async fn game_library(backend: tauri::State<'_, Backend>) -> Result<Vec<serd
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn a_colosseum_disc_registers_and_other_gamecube_discs_do_not() {
+        let root = std::env::temp_dir().join(format!("atlas-library-gc-{}", std::process::id()));
+        fs::create_dir_all(&root).unwrap();
+        let disc = root.join("colosseum.iso");
+        fs::write(&disc, dolphin::tests::iso(b"GC6E")).unwrap();
+        let game = inspect(&disc).unwrap();
+        assert_eq!((game.console(), game.pokemon_game()), ("GameCube", Some("Colosseum")));
+        fs::write(&disc, dolphin::tests::iso(b"GZLE")).unwrap();
+        assert!(inspect(&disc).is_err());
+        fs::remove_dir_all(root).unwrap();
+    }
     #[test]
     fn registers_large_ds_rom_without_save_and_deduplicates() {
         let root = std::env::temp_dir().join(format!("atlas-library-{}", std::process::id()));

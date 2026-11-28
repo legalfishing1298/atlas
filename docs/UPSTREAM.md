@@ -102,9 +102,19 @@ Evaluate PokeSprite and PokeAPI sprites for exact 2D variant coverage and redist
 
 `SAV1.GetFinalData` calls `PokeList1.MergeSingles` with `isDestInitialized: false` until the cartridge's "has changed boxes" bit is set; for an emptied box that returns without writing, for both the bank copy and the current-box buffer, so the old record survives. Gen 2 (`PokeList2`) was not affected in the generated test. Atlas does not edit upstream: `AtlasHost.RequireWritten` refuses any move whose written bytes do not hold the expected number of boxed records. Not reported upstream.
 
+## Dolphin adapter (source `44a1e006d`, read 2026-11-28; never run by Atlas)
+
+GPL-2.0-or-later; not bundled, modified or downloaded. Facts used by `src-tauri/src/dolphin.rs`:
+
+- `Core.GCIFolderAPathOverride` (`HW/EXI/EXI_DeviceMemoryCard.cpp`) is used verbatim as slot A's folder, without a region subfolder, and created if missing.
+- `-C <System>.<Section>.<Key>=<Value>` (`UICommon/CommandLineParse.cpp`) applies to that run only and cuts the value at a second `=`. The main system is `Dolphin`.
+- Slot A defaults to a GCI memory card folder (`Core.SlotA`). The enum value differs between versions, so Atlas removes a changed `SlotA` line from its own `Dolphin.ini` rather than passing a number.
+- `HW/GCMemcard/GCMemcardDirectory.cpp`: a save is a 0x40-byte header plus 0x2000-byte blocks (count at 0x38, big-endian), rewritten in place without an atomic rename; new saves are named from the header; a save deleted in game is renamed `.gci.deleted`.
+- Disc header: game code at 0, magic `C2339F3D` at 0x1C, title at 0x20. RVZ/WIA keep a copy at 0x58 (`DiscIO/WIABlob.h`).
+- `-b` hides the main window, which would leave no way to map controls, so Atlas does not pass it.
+
 ## Emulator facts for later adapters (source read 2026-11-28, nothing integrated or run)
 
-- Dolphin (`Source/Core/UICommon/CommandLineParse.cpp`, `Core/Config/MainSettings.cpp`): `-u <user folder>`, `-C <System.Section.Key=value>`, `-b`, `-e <file>`; slot A defaults to a GCI memory card folder, with `Core.GCIFolderAPath` and an override key; `SkipIPL` defaults to true.
 - Azahar 2127.0.1 (`src/common/file_util.cpp`): a `user` folder beside the program (Windows) or in the working directory (macOS, Linux) is used instead of the user's own. How to place a save into a fresh emulated SD card was not checked.
 - Cemu latest release v2.6; Mupen64Plus latest 2.6.0. Neither plays a game whose Pokémon storage Atlas could move, apart from N64 Pokémon Stadium.
 

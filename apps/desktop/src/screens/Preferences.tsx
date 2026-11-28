@@ -9,8 +9,8 @@ type Tab = 'general' | 'emulation' | 'appearance' | 'about';
 const TABS = [['general', 'General'], ['emulation', 'Emulation'], ['appearance', 'Appearance'], ['about', 'About']] as const;
 
 export function Preferences({ theme, setTheme, spritesChanged, emulator, melonPath, locate, openSetup, scenery, setScenery }: {
-  theme: Theme; setTheme: (t: Theme) => void; spritesChanged: () => void; emulator: { mgba: boolean; melonds: boolean };
-  melonPath: string | null; locate: (name: 'mGBA' | 'melonDS') => void; openSetup: () => void; scenery: boolean; setScenery: (on: boolean) => void;
+  theme: Theme; setTheme: (t: Theme) => void; spritesChanged: () => void; emulator: { mgba: boolean; melonds: boolean; dolphin?: boolean };
+  melonPath: string | null; locate: (name: 'mGBA' | 'melonDS' | 'Dolphin') => void; openSetup: () => void; scenery: boolean; setScenery: (on: boolean) => void;
 }) {
   const [tab, setTab] = useState<Tab>('general');
   const [pack, setPack] = useState<SpritePack>();
@@ -28,6 +28,7 @@ export function Preferences({ theme, setTheme, spritesChanged, emulator, melonPa
   const emulators = [
     ['mGBA', 'Game Boy, Color and Advance', emulator.mgba, emulator.mgba ? 'Ready' : 'Not installed'],
     ['melonDS', 'Nintendo DS · experimental', emulator.melonds, emulator.melonds ? `Ready${melonPath ? ` · ${melonPath}` : ''}` : 'Not found'],
+    ['Dolphin', 'GameCube: Colosseum and XD · experimental', !!emulator.dolphin, emulator.dolphin ? 'Ready' : 'Not found'],
   ] as const;
   return <>
     <h1 className="page-title">Settings</h1>
@@ -48,7 +49,7 @@ export function Preferences({ theme, setTheme, spritesChanged, emulator, melonPa
         <span className={ready ? 'ready' : 'muted'}>{ready && <Check size={15} />} {line}</span>
         <button onClick={() => locate(name)}>Locate…</button>
       </li>)}
-        <li><span><Cpu size={18} /><span><strong>Azahar, Dolphin and more</strong><small>3DS, GameCube and Wii support is planned.</small></span></span><span className="muted">Not available yet</span></li>
+        <li><span><Cpu size={18} /><span><strong>Azahar and more</strong><small>3DS and Wii support is planned.</small></span></span><span className="muted">Not available yet</span></li>
       </ul>
     </>}
     {tab === 'appearance' && <ul className="list settings">

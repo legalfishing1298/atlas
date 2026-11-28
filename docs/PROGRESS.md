@@ -1,5 +1,19 @@
 # Progress
 
+## Dolphin adapter for Colosseum and XD (2026-11-28, experimental)
+
+Branch `feature/emulator-expansion`. Owner chose Dolphin as the next emulator.
+
+Colosseum and XD disc images (`.iso`, `.gcm`, `.rvz`, `.wia`) can be added to the library; `.gci` saves are found by setup's folder scan. Play and Start New Game run Dolphin on the disc where it is, with an Atlas-owned Dolphin settings folder (controls mapped there are kept) and a memory card folder per session. The save goes onto that card, and afterwards comes back through the same checks as every session. A different region, a save that is not a `.gci`, or a card with a missing, doubled or half-written save changes nothing. Atlas finds or locates Dolphin and links to its site; it does not download it. The player's own Dolphin settings and cards are not read.
+
+Files: `apps/desktop/src-tauri/src/{dolphin.rs,launcher.rs,game_library.rs,setup.rs,main.rs}`, `apps/desktop/src/{games.ts,games.test.ts,api.ts,App.tsx,App.test.tsx,screens/{AddGame,Library,Preferences,Setup}.tsx}`.
+
+Verified: `npm run verify`, interface 26/26, Rust 35/35 including a stand-in program that writes to the session card. Generated disc headers and saves only.
+
+**Not verified: Dolphin itself has never been run with this.** No disc, no gameplay, no controller, no Windows, Linux or Steam Deck, and the interface was not looked at on screen. Follow `EMULATOR_MANUAL_TESTS.md` before calling it working. Quit Dolphin (not just the game) to return to Atlas. The iPhone branch needs to hide the GameCube row when merged.
+
+Next: owner's Dolphin test, then Azahar if wanted.
+
 ## Save format coverage and a Gen 1 duplication fix (2026-11-28)
 
 Branch `feature/emulator-expansion`, from `origin/main`.
@@ -12,7 +26,7 @@ Files: `services/Atlas.Sidecar/{AtlasHost,CompatibilityCatalog}.cs`, `tests/Atla
 
 Verified: host 49/49, catalog 3/3, `npm run verify`. With the new check removed, both Gen 1 refusal tests fail. No gameplay validation and no real save used.
 
-Next: owner chooses the emulator adapter to build (recommended: Dolphin for Colosseum and XD; then Azahar). Not started.
+Next: the owner chose Dolphin (above).
 
 ## Denser, more colourful Home with cover-art banner (2026-11-28)
 

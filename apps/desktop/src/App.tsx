@@ -37,7 +37,8 @@ export function App() {
   const checkEmulators = useCallback(async () => {
     const status = await emulatorStatus();
     const melon = status?.adapters?.find(a => a.name === 'melonDS');
-    setEmulator({ mgba: !!status?.available, melonds: !!melon?.available });
+    const dolphin = status?.adapters?.find(a => a.name === 'Dolphin');
+    setEmulator({ mgba: !!status?.available, melonds: !!melon?.available, dolphin: !!dolphin?.available });
     setMelonPath(melon?.path ?? null);
   }, []);
   const [dropping, setDropping] = useState(false);

@@ -107,7 +107,7 @@ export function Setup({ reviewSave, added, done }: {
         <p className="muted">{selected.isolation} {selected.controller} Opens fullscreen.</p>
         {!selected.gameplayVerifiedOn.length && <p className="muted">Not yet tested in play on any platform.</p>}
         <div className="actions">
-          {!selected.available && <button className="primary" disabled={busy} onClick={() => run(async () => setPlan(await emulatorDownloadPlan(selected.name)))}><Download size={15} /> Download</button>}
+          {!selected.available && selected.downloadable !== false && <button className="primary" disabled={busy} onClick={() => run(async () => setPlan(await emulatorDownloadPlan(selected.name)))}><Download size={15} /> Download</button>}
           {!selected.available && <button className="quiet" disabled={busy} onClick={() => run(() => openDownloadPage(selected.name))}>Official site</button>}
           <button disabled={busy} onClick={() => run(async () => { if (await locateEmulator(selected.name)) await refresh(); })}><MapPin size={15} /> Locate…</button>
           <button className="quiet" disabled={busy} onClick={() => run(refresh)}>Check again</button>

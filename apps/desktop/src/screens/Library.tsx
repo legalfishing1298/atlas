@@ -40,7 +40,7 @@ export function Games({ state, files, newGames, emulator, openGame, openNewGame,
     .filter(i => filter === 'all' || (filter === 'favorites' ? favorites.includes(i.id) : i.console === filter))
     .filter(i => `${i.game} ${i.playthrough}`.toLowerCase().includes(needle))
     .sort((a, b) => (sort === 'recent' ? b.played - a.played : 0) || a.game.localeCompare(b.game) || a.playthrough.localeCompare(b.playthrough));
-  const consoles = (['GB', 'GBA', 'DS', 'Other'] as const).map(c => [c, all.filter(i => i.console === c).length] as const).filter(([, n]) => n > 0);
+  const consoles = (['GB', 'GBA', 'GC', 'DS', 'Other'] as const).map(c => [c, all.filter(i => i.console === c).length] as const).filter(([, n]) => n > 0);
   const toggle = (id: string) => setFavorites(list => {
     const next = list.includes(id) ? list.filter(x => x !== id) : [...list, id];
     localStorage.setItem('atlas.favoriteGames', JSON.stringify(next));
