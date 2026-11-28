@@ -6,6 +6,7 @@ import { Dialog, Loading, Pager, Shiny, Sprite, Types } from '../components';
 import { genderMark } from '../games';
 import { BallIcon, ItemIcon, OriginMark, RibbonStrip } from '../pokesprite';
 import { displayName } from './Collection';
+import { ReleaseDialog, type ReleaseTarget } from '../release';
 import { useSlotDrag } from '../drag';
 
 type Look = { species: number; form: number; shiny: boolean; gender: number; speciesName: string };
@@ -14,7 +15,7 @@ const plural = (n: number) => `${n} move${n === 1 ? '' : 's'}`;
 const text = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 /** What the selected Pokémon is and, from the host's own dry run, what moving it would do. */
-function Summary({ facts, where, check, openProfile }: { facts?: Pokemon; where: string; check?: { item?: BatchItem; error?: string; note?: string }; openProfile: (id: string) => void }) {
+function Summary({ facts, where, check, openProfile, release }: { facts?: Pokemon; where: string; check?: { item?: BatchItem; error?: string; note?: string }; openProfile: (id: string) => void; release?: () => void }) {
   if (!facts) return <aside className="inspector summary" aria-label="Selected Pokémon"><Loading label="Reading…" /></aside>;
   const name = displayName(facts);
   const met = [facts.metLocation, facts.metLevel ? `Lv. ${facts.metLevel}` : '', facts.metDate].filter(Boolean).join(' · ');
@@ -52,7 +53,11 @@ function Summary({ facts, where, check, openProfile }: { facts?: Pokemon; where:
         {item.legality && <p className="muted">Legality check: {item.legality}</p>}
       </>)}
       {!check && <p className="muted">Checking…</p>}
-      {facts.atlasId && <button onClick={() => openProfile(facts.atlasId!)}>View Profile</button>}
+      <div className="actions">
+        {facts.atlasId && <button onClick={() => openProfile(facts.atlasId!)}>View Profile</button>}
+        <button className="quiet danger" disabled={!release || facts.protected} title={facts.protected ? 'Turn off protection to release it.' : !release ? 'Apply or clear staged moves first.' : undefined}
+          onClick={release}>Release…</button>
+      </div>
     </div>
   </aside>;
 }
@@ -87,6 +92,7 @@ export function Transfer({ state, setState, initialSave, initialBank, openProfil
   const [notice, setNotice] = useState('');
   // Set only after the host confirms a write: the Poké Ball clicks shut for that, never before.
   const [caught, setCaught] = useState(0);
+  const [releasing, setReleasing] = useState<{ target: ReleaseTarget; name: string }>();
   const latest = useRef('');
 
   const run = async (task: () => Promise<void>) => {
@@ -344,7 +350,19 @@ export function Transfer({ state, setState, initialSave, initialBank, openProfil
       </section>
     </div>
 
-    {summary && <Summary facts={summary.facts} where={summary.where} check={check?.key === checkKey ? check : undefined} openProfile={openProfile} />}
+    {summary && <Summary facts={summary.facts} where={summary.where} check={check?.key === checkKey ? check : undefined} openProfile={openProfile}
+      release={staged.length || busy || !contents || !box || !summary.facts ? undefined : () => setReleasing({
+        name: displayName(summary.facts!),
+        target: selectedSave ? { kind: 'save', saveId, box: box.index, slot: selectedSave.slot, hash: contents.hash, place: summary.where }
+          : { kind: 'bank', bankId: fromBank!, place: 'the Atlas Bank' },
+      })} />}
+
+    {releasing && <ReleaseDialog name={releasing.name} target={releasing.target} onClose={() => setReleasing(undefined)}
+      onDone={next => {
+        setReleasing(undefined); setState(next); setFromSave(undefined); setFromBank(undefined);
+        setNotice(`${releasing.name} was released. You can restore it from Released on the Pokémon screen.`);
+        void run(() => load(saveId));
+      }} />}
 
     {drag.ghost && dragLook && <div className="drag-ghost" aria-hidden="true" style={{ left: drag.ghost.x, top: drag.ghost.y }}><Sprite box look={dragLook} /></div>}
 

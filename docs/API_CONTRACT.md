@@ -57,3 +57,10 @@ limitations and the pending production allowlist integration.
 Boxed save records, `bank_detail` and `pokemon_profile` also include `originMark` (PKHeX `OriginMark` name, empty when the games show none; never derived from the record's current game), `ballId`, `heldItemId` (national item index), `affixedRibbon` (PKHeX ribbon property shown as a title, or null) and `earned` (`{id, isMark, count}` for each ribbon or mark the record stores). Ribbon lists contain only stored properties; PKHeX's computed Gen 3 Memory ribbon counts are excluded. `item` is named by the national index, which fixes Gen 3 item names.
 
 Native command `pokesprite_icon(kind, key)` returns a data URI or null. Kinds: `pokemon` (`species:shiny:female`, base form only), `ribbon` (PKHeX property, or `RibbonCountG3Cool:2` for one tier), `origin`, `ball`, `item`. Paths come only from `art/pokesprite/map.json`.
+
+# Releasing Pokémon (recoverable)
+
+- A save release is a batch move `{kind:"release", box, slot}` through `preview_batch` and `apply_batch`: the same review, single scoped write, backup, journal and interruption recovery as a deposit, but the record goes to Atlas's Released store (`released/`, a PKForge `FileBankService`) instead of the Bank. Protected Pokémon are refused.
+- `release_bank {operationId, bankIds[]}` moves Bank records to Released; `restore_released {operationId, releasedIds[]}` moves them back to the first free Bank slots; `purge_released {operationId, releasedIds[]}` removes them from Atlas for good. Each is journaled (kinds `bank-release`, `restore`, `purge`), copies before removing, is idempotent per operation id, and is finished or undone by recovery.
+- Identity locations gain `released` and `gone`. A record matching a released identity is refused with "Restore it from Released"; one matching a purged identity is refused rather than taken in as new.
+- `state.released` lists released Pokémon. `pokemon_profile` includes `place` (`bank`/`released` with id, or `save` with saveId, box, slot and hash) and opens released Pokémon.

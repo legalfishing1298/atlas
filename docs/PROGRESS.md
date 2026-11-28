@@ -1,5 +1,15 @@
 # Progress
 
+## Release, restore and empty (2026-11-28)
+
+Branch `feature/release-pokemon`. Owner decisions: releases are recoverable, and work from the Bank and from save boxes. Release buttons are on the Pokémon screen's inspector, the Pokémon profile and the Transfer summary; the Pokémon screen's Released filter lists released Pokémon with Restore to the Bank and Delete for good (confirmed, cannot be undone). Save releases are previewed by the host and applied as the exact reviewed request, with a backup; nothing changes before Release is pressed. Protected Pokémon cannot be released.
+
+Files: `services/Atlas.Sidecar/{AtlasHost,Identities}.cs`, `apps/desktop/src-tauri/src/main.rs` (allowlist), `apps/desktop/src/{release.tsx,api.ts,screens/Collection.tsx,screens/Profile.tsx,screens/Transfer.tsx,screens/Library.tsx}`.
+
+Verified: host 35/35 (new: Bank release recoverable until emptied, protected refused, retry idempotent, purged Pokémon refused if it reappears; save release reviewed, backed up and restorable; interrupted save release and Bank release each end with exactly one copy), interface 24/24 (new: Bank release only after confirming, restore; save release applies the reviewed request), `npm run verify`.
+
+Needs the owner's validation: releasing from a real save, then playing that save to confirm the Pokémon is gone in game and the save loads normally; restoring and moving it back. Releasing from a Gen 1–2 save (list-packed boxes) relies on PKForge's slot release order and has fixture coverage only for Gen 3.
+
 ## PokéSprite icons, ribbons, marks and origin (2026-11-28)
 
 Branch `feature/wireframe-ui` (PR 5). Bundled PokéSprite `c5aaa61` under `art/pokesprite` with the owner's authorization, through `scripts/pokesprite-import.mjs` (explicit `map.json`). Box grids, Home, LivingDex and game pages use PokéSprite box icons for base forms and fall back to the sprite folder's exact file, then the name. The profile shows origin game, origin mark and current location as separate rows; earned ribbons and marks with names, descriptions and mark titles; the affixed title ("Leafy the Peckish"); ball and held-item icons. The Pokémon inspector and the Transfer summary show the same in compact form.
