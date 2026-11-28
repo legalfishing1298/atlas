@@ -89,12 +89,13 @@ export function Games({ state, files, newGames, emulator, openGame, openNewGame,
   </>;
 }
 
-const KIND = { deposit: 'moved to the Bank from', withdraw: 'moved into' };
+const KIND = { deposit: 'moved to the Bank from', withdraw: 'moved into', release: 'was released from', 'bank-release': 'was released from', restore: 'was restored to', purge: 'was removed for good from' };
+const PLACE = { 'bank-release': 'the Bank', restore: 'the Bank', purge: 'Released' } as Record<string, string>;
 const OUTCOME = { committed: '', prepared: ' · unfinished', aborted: ' · not completed', conflict: ' · needs attention' };
 
 export function Operations({ operations }: { operations: State['operations'] }) {
   return <ul className="list">{operations.map(o => <li key={o.id} className={o.status}>
-    <span>{o.kind === 'update' ? `${o.saveName ?? 'A save'} was updated` : `${o.speciesName} ${KIND[o.kind]} ${o.saveName ?? 'a save'}`}{OUTCOME[o.status]}</span>
+    <span>{o.kind === 'update' ? `${o.saveName ?? 'A save'} was updated` : `${o.speciesName} ${KIND[o.kind]} ${PLACE[o.kind] ?? o.saveName ?? 'a save'}`}{OUTCOME[o.status]}</span>
     <time dateTime={o.at}>{new Date(o.at).toLocaleString()}</time>
   </li>)}</ul>;
 }

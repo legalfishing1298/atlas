@@ -368,3 +368,8 @@ footer .quiet{white-space:nowrap;flex:none}
 .title-line{font-size:13px;font-weight:600;color:var(--muted);font-style:italic}
 .ribbon-note p{margin-top:4px;font-size:13px}
 .ps-icon.smooth{image-rendering:auto}
+
+/* Release: a quiet, clearly worded action; released Pokémon look faded until restored. */
+.danger{color:var(--danger)}.danger:hover:not(:disabled){background:color-mix(in srgb,var(--danger) 10%,transparent)}
+.portrait.released .sprite,.released-sprite .sprite{filter:grayscale(.6);opacity:.75}
+.inspector.summary .check .actions{margin-top:6px}

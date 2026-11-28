@@ -365,3 +365,40 @@ it('shows only the ribbons, marks, title and origin mark the record holds', asyn
   expect(screen.getByText('A mark for a peckish Pokémon.')).toBeInTheDocument();
   expect(screen.getByText(/Shown as its title/)).toBeInTheDocument();
 });
+
+it('releases from the Bank only after confirming, and can restore it', async () => {
+  const releasedEntry = { id: 'r1', atlasId: 'a1', species: 133, speciesName: 'Eevee', nickname: 'EEVEE', level: 20, shiny: false, form: 0, gender: 0, generation: 3, sourceName: 'Hoenn', releasedUtc: '2026-11-28T00:00:00Z' };
+  state = { saves, bank: { boxCount: 1, entries: [{ ...stored, atlasId: 'a1' }] }, released: [], operations: [], needsAttention: false };
+  render(<App />);
+  await screen.findByRole('button', { name: 'View Game' });
+  fireEvent.click(screen.getByRole('button', { name: 'Pokémon' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Eevee, Bank slot 1' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Release…' }));
+  expect(await screen.findByRole('dialog', { name: 'Release Eevee' })).toBeInTheDocument();
+  expect(calls('release_bank')).toHaveLength(0);
+  state = { saves, bank: { boxCount: 1, entries: [] }, released: [releasedEntry], operations: [], needsAttention: false };
+  fireEvent.click(screen.getByRole('button', { name: 'Release' }));
+  expect(await screen.findByText(/Eevee was released/)).toBeInTheDocument();
+  expect(calls('release_bank')).toHaveLength(1);
+  expect(calls('release_bank')[0]![1]).toMatchObject({ bankIds: ['b1'] });
+  fireEvent.click(screen.getByRole('button', { name: /Released/ }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Eevee, released' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Restore to the Bank' }));
+  await waitFor(() => expect(calls('restore_released')).toHaveLength(1));
+  expect(calls('restore_released')[0]![1]).toMatchObject({ releasedIds: ['r1'] });
+  expect(calls('purge_released')).toHaveLength(0);
+});
+
+it('reviews a release from a save and applies exactly that reviewed request', async () => {
+  fireEvent.click(await openTransfer());
+  await screen.findByText('Can move to the Atlas Bank.');
+  fireEvent.click(screen.getByRole('button', { name: 'Release…' }));
+  await screen.findByRole('dialog', { name: 'Release Eevee' });
+  await waitFor(() => expect(calls('preview_batch').some(([, p]) => (p as { moves: { kind: string }[] }).moves[0]!.kind === 'release')).toBe(true));
+  expect(calls('apply_batch')).toHaveLength(0);
+  await screen.findByText(/backs up this save first/);
+  fireEvent.click(screen.getByRole('button', { name: 'Release' }));
+  await waitFor(() => expect(calls('apply_batch')).toHaveLength(1));
+  expect(calls('apply_batch')[0]![1]).toEqual({ operationId: 'op', saveId: 's1', expectedHash: 'abc', moves: [{ kind: 'release', box: 0, slot: 0 }] });
+  expect(await screen.findByText(/Eevee was released/)).toBeInTheDocument();
+});

@@ -166,9 +166,9 @@ export function App() {
         chooseFile={() => run(async () => { if (await chooseRom(game.id)) setFiles(await gameFiles()); })}
         finish={() => run(async () => settle(await finishSession(game.id)))}
         discard={() => run(async () => { setState(await discardSession(game.id)); })} />}
-      {state && screen === 'pokemon' && <Collection state={state} move={bank => { go('transfer'); setTarget({ bank }); }} openProfile={openProfile} refresh={() => void refresh()} />}
+      {state && screen === 'pokemon' && <Collection state={state} setState={setState} move={bank => { go('transfer'); setTarget({ bank }); }} openProfile={openProfile} refresh={() => void refresh()} />}
       {state && screen === 'transfer' && <Transfer state={state} setState={setState} initialSave={target.save} initialBank={target.bank} openProfile={openProfile} />}
-      {screen === 'profile' && profileId && <Profile atlasId={profileId} back={() => go(profileFrom)} backLabel={profileFrom === 'transfer' ? 'Transfer' : 'Pokémon'} />}
+      {screen === 'profile' && profileId && <Profile atlasId={profileId} back={() => go(profileFrom)} backLabel={profileFrom === 'transfer' ? 'Transfer' : 'Pokémon'} setState={setState} />}
       {state && screen === 'livingdex' && <LivingDex state={state} />}
       {screen === 'events' && <Events />}
       {state && screen === 'activity' && <ActivityLog state={state} />}

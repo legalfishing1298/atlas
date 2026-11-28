@@ -1,6 +1,7 @@
-import { ChevronLeft, Flag, House, Sparkles } from 'lucide-react';
+import { ChevronLeft, Feather, Flag, House, Sparkles, Undo2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { pokemonProfile, setPokemonNotes, type PokemonProfile } from '../api';
+import { pokemonProfile, request, setPokemonNotes, type PokemonProfile, type State } from '../api';
+import { newOperationId, ReleaseDialog } from '../release';
 import { Cover, PokeBall } from '../art';
 import { Loading, Shiny, Sprite, Tabs, Types } from '../components';
 import { dexNumber, genderMark, TYPE_COLORS } from '../games';
@@ -34,21 +35,26 @@ function Radar({ stats }: { stats: number[] }) {
 const JOURNEY = {
   registered: [<House key="i" size={16} />, 'Arrived in Atlas'], deposit: [<PokeBall key="i" size={16} />, 'Stored in the Atlas Bank'],
   withdraw: [<Flag key="i" size={16} />, 'Set off on a new adventure'], update: [<Sparkles key="i" size={16} />, 'Seen again after play'],
+  release: [<Feather key="i" size={16} />, 'Released'], 'bank-release': [<Feather key="i" size={16} />, 'Released'],
+  restore: [<Undo2 key="i" size={16} />, 'Restored to the Atlas Bank'],
 } as const;
 
-export function Profile({ atlasId, back, backLabel }: { atlasId: string; back: () => void; backLabel: string }) {
+export function Profile({ atlasId, back, backLabel, setState }: { atlasId: string; back: () => void; backLabel: string; setState: (s: State) => void }) {
   const [profile, setProfile] = useState<PokemonProfile>();
   const [error, setError] = useState('');
   const [tab, setTab] = useState<Tab>('overview');
   const [ribbon, setRibbon] = useState<{ id: string; tier?: number }>();
   const [text, setText] = useState('');
   const [saved, setSaved] = useState('');
+  const [releasing, setReleasing] = useState(false);
+  const [reload, setReload] = useState(0);
+  const [done, setDone] = useState('');
   useEffect(() => {
     let live = true;
     setProfile(undefined); setError('');
     pokemonProfile(atlasId).then(p => { if (live) { setProfile(p); setText(p.notes?.notes ?? ''); } }).catch(e => { if (live) setError(e instanceof Error ? e.message : String(e)); });
     return () => { live = false; };
-  }, [atlasId]);
+  }, [atlasId, reload]);
 
   const head = <button className="link back" data-gamepad-back onClick={back}><ChevronLeft size={16} /> {backLabel}</button>;
   if (error) return <>{head}<p role="alert" className="error">{error}</p></>;
@@ -77,6 +83,13 @@ export function Profile({ atlasId, back, backLabel }: { atlasId: string; back: (
         {title && <p className="title-line">{displayName(p)} {title}</p>}
         <p className="type-row"><Types types={p.types} /><span className="level">Lv. {p.level}</span></p>
         <Marks atlasId={atlasId} />
+        <div className="actions">
+          {p.place?.kind === 'released'
+            ? <button onClick={() => { const id = p.place!.kind === 'released' ? p.place!.id : ''; void request<State>('restore_released', { operationId: newOperationId(), releasedIds: [id] })
+              .then(state => { setState(state); setDone(`${displayName(p)} is back in the Atlas Bank.`); setReload(r => r + 1); }).catch(e => setDone(String(e))); }}>Restore to the Bank</button>
+            : p.place && <button className="quiet danger" disabled={p.notes?.protected} title={p.notes?.protected ? 'Turn off protection to release it.' : undefined} onClick={() => setReleasing(true)}>Release…</button>}
+        </div>
+        {done && <p role="status" className="muted">{done}</p>}
       </div>
       <dl className="origin">
         <dt>OT</dt><dd>{p.originalTrainer || 'Unknown'}</dd>
@@ -87,6 +100,9 @@ export function Profile({ atlasId, back, backLabel }: { atlasId: string; back: (
       </dl>
     </section>
 
+    {releasing && p.place && p.place.kind !== 'released' && <ReleaseDialog name={displayName(p)}
+      target={p.place.kind === 'bank' ? { kind: 'bank', bankId: p.place.id, place: 'the Atlas Bank' } : { kind: 'save', saveId: p.place.saveId, box: p.place.box, slot: p.place.slot, hash: p.place.hash, place: p.where }}
+      onClose={() => setReleasing(false)} onDone={state => { setReleasing(false); setState(state); setDone(`${displayName(p)} was released. You can restore it from Released.`); setReload(r => r + 1); }} />}
     <Tabs label="Profile sections" tabs={TABS} value={tab} onChange={setTab} />
 
     {tab === 'overview' && <div className="overview three">

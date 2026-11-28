@@ -66,6 +66,10 @@ const METHODS: &[&str] = &[
     "apply_batch",
     "backups",
     "bank_detail",
+    // Recoverable release: Bank to Released, back, or emptied for good. Each is journaled; none edits a Pokémon.
+    "release_bank",
+    "restore_released",
+    "purge_released",
 ];
 fn allowed_method(method: &str) -> bool {
     METHODS.contains(&method)
@@ -701,6 +705,9 @@ mod tests {
         assert!(allowed_method("preview_batch"));
         assert!(allowed_method("apply_batch"));
         assert!(allowed_method("bank_detail"));
+        assert!(allowed_method("release_bank"));
+        assert!(allowed_method("restore_released"));
+        assert!(allowed_method("purge_released"));
         assert!(allowed_method("pokemon_notes"));
         assert!(allowed_method("pokemon_profile"));
         assert!(allowed_method("set_pokemon_notes"));

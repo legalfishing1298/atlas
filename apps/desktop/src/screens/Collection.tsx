@@ -1,12 +1,14 @@
-import { ArrowLeftRight, Heart, Lock, Search, Shield } from 'lucide-react';
+import { ArrowLeftRight, Feather, Heart, Lock, Search, Shield, Undo2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { pokemonNotes, request, setPokemonNotes, type BankEntry, type BankFacts, type PokemonNotes, type State } from '../api';
+import { pokemonNotes, request, setPokemonNotes, type BankEntry, type BankFacts, type PokemonNotes, type ReleasedEntry, type State } from '../api';
+import { Dialog } from '../components';
+import { newOperationId, ReleaseDialog } from '../release';
 import { PokeBall } from '../art';
 import { Empty, Loading, Pager, Shiny, Sprite, Types } from '../components';
 import { dexNumber, genderMark } from '../games';
 import { BallIcon, ItemIcon, OriginMark, RibbonStrip } from '../pokesprite';
 
-type Filter = 'all' | 'shiny' | 'protected';
+type Filter = 'all' | 'shiny' | 'protected' | 'released';
 type Sort = 'box' | 'dex' | 'level' | 'name' | 'recent';
 const SORTS: Record<Exclude<Sort, 'box'>, (a: BankEntry, b: BankEntry) => number> = {
   dex: (a, b) => a.species - b.species, level: (a, b) => b.level - a.level,
@@ -35,9 +37,42 @@ export function Marks({ atlasId, onChange }: { atlasId: string; onChange?: (n: P
   </div>;
 }
 
-export function Collection({ state, move, openProfile, refresh }: {
-  state: State; move: (bankId: string) => void; openProfile: (atlasId: string) => void; refresh: () => void;
+/** Released Pokémon: restore one to the Bank, or remove it from Atlas for good after a clear confirmation. */
+function ReleasedPanel({ entry, setState, cleared }: { entry: ReleasedEntry; setState: (s: State) => void; cleared: (text: string) => void }) {
+  const [purging, setPurging] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [operationId] = useState(newOperationId);
+  const name = displayName(entry);
+  const act = async (method: 'restore_released' | 'purge_released', text: string) => {
+    setBusy(true); setError('');
+    try { setState(await request<State>(method, { operationId, releasedIds: [entry.id] })); setPurging(false); cleared(text); }
+    catch (e) { setError(`${e instanceof Error ? e.message : String(e)} Nothing is confirmed.`); } finally { setBusy(false); }
+  };
+  return <>
+    <div className="portrait released"><Sprite look={entry} /></div>
+    <div><p className="dex">{dexNumber(entry.species)}</p><h2>{name}</h2>
+      <p className="muted">Lv. {entry.level} · from {entry.sourceName}</p>
+      <p className="muted">Released {new Date(entry.releasedUtc).toLocaleDateString()}</p></div>
+    {error && <p role="alert" className="error">{error}</p>}
+    <div className="actions">
+      <button className="primary" disabled={busy} onClick={() => void act('restore_released', `${name} is back in the Atlas Bank.`)}><Undo2 size={15} /> Restore to the Bank</button>
+      <button className="quiet danger" disabled={busy} onClick={() => setPurging(true)}>Delete for good…</button>
+    </div>
+    {purging && <Dialog title={`Delete ${name} for good`} busy={busy} confirm={error ? 'Retry' : 'Delete for good'} onClose={() => setPurging(false)}
+      onConfirm={() => void act('purge_released', `${name} was removed from Atlas.`)}>
+      <p>{name} will be removed from Atlas permanently. This can’t be undone from Atlas.</p>
+      <p className="muted">If the same Pokémon turns up again in an old save, Atlas will recognise it and won’t take it in as new.</p>
+      {error && <p role="alert" className="error">{error}</p>}
+    </Dialog>}
+  </>;
+}
+
+export function Collection({ state, setState, move, openProfile, refresh }: {
+  state: State; setState: (s: State) => void; move: (bankId: string) => void; openProfile: (atlasId: string) => void; refresh: () => void;
 }) {
+  const [releasing, setReleasing] = useState(false);
+  const [said, setSaid] = useState('');
   const [box, setBox] = useState(0);
   const [slide, setSlide] = useState<'left' | 'right'>();
   const [query, setQuery] = useState('');
@@ -62,6 +97,8 @@ export function Collection({ state, move, openProfile, refresh }: {
   const matches = (e: BankEntry) => `${e.speciesName} ${e.nickname} ${e.sourceName}`.toLowerCase().includes(needle)
     && (filter === 'all' || (filter === 'shiny' ? e.shiny : !!e.protected));
   const flat = !!needle || filter !== 'all' || sort !== 'box';
+  const releasedList = (state.released ?? []).filter(e => `${e.speciesName} ${e.nickname} ${e.sourceName}`.toLowerCase().includes(needle));
+  const chosenReleased = filter === 'released' ? state.released?.find(e => e.id === selected) : undefined;
   const choose = (id: string) => { setSelected(id); setBounce(b => b + 1); };
   const slot = (e: BankEntry | undefined, key: string | number, label: string) =>
     <button key={key} className={e && e.id === selected ? 'selected' : ''} disabled={!e} aria-label={e ? `${e.speciesName}, ${label}` : `Empty ${label}`}
@@ -82,7 +119,8 @@ export function Collection({ state, move, openProfile, refresh }: {
     </header>
     <div className="filters">
       <div className="chips" role="group" aria-label="Filter">
-        {(['all', 'shiny', 'protected'] as const).map(f => <button key={f} aria-pressed={filter === f} onClick={() => setFilter(f)}>{f === 'all' ? 'All' : f === 'shiny' ? 'Shiny' : 'Protected'}</button>)}
+        {(['all', 'shiny', 'protected'] as const).map(f => <button key={f} aria-pressed={filter === f} onClick={() => { setFilter(f); setSelected(undefined); }}>{f === 'all' ? 'All' : f === 'shiny' ? 'Shiny' : 'Protected'}</button>)}
+        <button aria-pressed={filter === 'released'} onClick={() => { setFilter('released'); setSelected(undefined); }}><Feather size={13} /> Released <i>{state.released?.length ?? 0}</i></button>
       </div>
       <span className="spacer" />
       <select aria-label="Sort" value={sort} onChange={e => setSort(e.target.value as Sort)}>
@@ -91,17 +129,24 @@ export function Collection({ state, move, openProfile, refresh }: {
     </div>
     <div className="split">
       <section aria-label="Bank">
-        {flat
+        {said && <p role="status" className="toast">{said}</p>}
+        {filter === 'released'
+          ? (releasedList.length ? <div className="grid">{releasedList.map(e => <button key={e.id} className={e.id === selected ? 'selected' : ''}
+              aria-label={`${e.speciesName}, released`} onClick={() => choose(e.id)}><span className="hop released-sprite" key={e.id === selected ? bounce : 0}><Sprite box look={e} /></span></button>)}</div>
+            : <Empty art={<Feather size={40} />} title="Nobody here"><p>Pokémon you release wait here until you restore them or delete them for good.</p></Empty>)
+          : flat
           ? <div className="grid">{found.map(e => slot(e, e.id, `Bank ${e.box + 1}, slot ${e.slot + 1}`))}</div>
           : <>
             <Pager title={`Bank ${box + 1}`} index={box} count={state.bank.boxCount} onChange={turn} />
             <div className={`grid box-${slide ?? 'still'}`} key={box}>{Array.from({ length: 30 }, (_, i) => slot(state.bank.entries.find(e => e.box === box && e.slot === i), i, `Bank slot ${i + 1}`))}</div>
           </>}
-        {flat && found.length === 0 && <p className="muted center">No Pokémon match.</p>}
+        {filter !== 'released' && flat && found.length === 0 && <p className="muted center">No Pokémon match.</p>}
       </section>
 
       <aside className="inspector" aria-label="Pokémon details">
-        {!entry ? (state.bank.entries.length
+        {filter === 'released' ? (chosenReleased ? <ReleasedPanel key={chosenReleased.id} entry={chosenReleased} setState={setState} cleared={text => { setSelected(undefined); setSaid(text); }} />
+          : <Empty art={<Feather size={36} />} title="Released Pokémon"><p>Choose one to restore it.</p></Empty>)
+        : !entry ? (state.bank.entries.length
           ? <Empty art={<PokeBall size={40} />} title="Choose a Pokémon"><p>Its details appear here. Double-click for its profile.</p></Empty>
           : <Empty art={<span className="sleepy"><PokeBall size={40} /><i>z</i><i>z</i></span>} title="No Pokémon in the Bank yet"><p>There’s room for plenty of friends. Use Transfer to bring some over from a save.</p></Empty>)
           : <>
@@ -130,7 +175,10 @@ export function Collection({ state, move, openProfile, refresh }: {
             <div className="actions">
               {entry.atlasId && <button onClick={() => openProfile(entry.atlasId!)}>View Profile</button>}
               <button className="primary" disabled={entry.protected} onClick={() => move(entry.id)}><ArrowLeftRight size={15} /> Move to a save…</button>
+              <button className="quiet danger" disabled={entry.protected} title={entry.protected ? 'Turn off protection to release it.' : undefined} onClick={() => setReleasing(true)}>Release…</button>
             </div>
+            {releasing && <ReleaseDialog name={displayName(entry)} target={{ kind: 'bank', bankId: entry.id, place: 'the Atlas Bank' }} onClose={() => setReleasing(false)}
+              onDone={next => { setReleasing(false); setState(next); setSelected(undefined); setSaid(`${displayName(entry)} was released. You can restore it from Released.`); }} />}
           </>}
       </aside>
     </div>

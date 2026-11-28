@@ -4,8 +4,10 @@ import { listen } from '@tauri-apps/api/event';
 
 export type Save = { id: string; name: string; filename: string; session?: 'playing' | 'refused' | null; game: string | null; generation: number | null; trainer: string | null };
 export type BankEntry = { id: string; atlasId?: string | null; protected?: boolean; box: number; slot: number; species: number; form: number; gender: number; speciesName: string; nickname: string; level: number; shiny: boolean; generation: number; sourceName: string; addedUtc: string };
-export type Operation = { id: string; kind: 'deposit' | 'withdraw' | 'update'; status: 'prepared' | 'committed' | 'aborted' | 'conflict'; at: string; speciesName: string; saveName: string | null };
-export type State = { saves: Save[]; bank: { boxCount: number; entries: BankEntry[] }; operations: Operation[]; needsAttention: boolean };
+export type Operation = { id: string; kind: 'deposit' | 'withdraw' | 'update' | 'release' | 'bank-release' | 'restore' | 'purge'; status: 'prepared' | 'committed' | 'aborted' | 'conflict'; at: string; speciesName: string; saveName: string | null };
+/** A Pokémon the player released; kept until restored or emptied. */
+export type ReleasedEntry = { id: string; atlasId?: string | null; species: number; speciesName: string; nickname: string; level: number; shiny: boolean; form: number; gender: number; generation: number; sourceName: string; releasedUtc: string };
+export type State = { saves: Save[]; bank: { boxCount: number; entries: BankEntry[] }; released?: ReleasedEntry[]; operations: Operation[]; needsAttention: boolean };
 export type Pokemon = {
   slot: number; species: number; form: number; gender: number; speciesName: string; nickname: string; level: number; shiny: boolean;
   originalTrainer: string; ivs: number[]; evs: number[]; nature: string; ability: string; item: string; moves: string[];
@@ -24,7 +26,7 @@ export type SaveBox = { index: number; name: string; slotCount: number; pokemon:
 export type SaveContents = { saveId: string; hash: string; readOnlyReason: string | null; boxes: SaveBox[] };
 export type Backup = { backupId: string; createdUtc: string; changeDescription: string | null };
 /** A requested move. A deposit leaves save (box, slot); a withdrawal fills it from the Bank. */
-export type Move = { kind: 'deposit' | 'withdraw'; box: number; slot: number; bankId?: string; bankBox?: number; bankSlot?: number };
+export type Move = { kind: 'deposit' | 'withdraw' | 'release'; box: number; slot: number; bankId?: string; bankBox?: number; bankSlot?: number };
 export type BatchItem = { move: Move; speciesName: string; nickname: string; refusal: string | null; returning: boolean; changes: string[]; warnings: string[]; backwards: boolean; legality: string | null };
 export type BatchPlan = { operationId: string; saveId: string; expectedHash: string; items: BatchItem[] };
 export type ImportPreview = { token: string; filename: string; duplicate: boolean; review: { gameName: string; trainer: string } };
@@ -87,7 +89,9 @@ export type PokemonProfile = Pokemon & {
   atlasId: string; where: string; stats: number[]; abilityEffect: string;
   moveDetails: { id: number; name: string; type: string; category: string; power: number; accuracy: number; pp: number; effect: string }[];
   ribbonList: { id: string; name: string; isMark: boolean; earned: boolean; count: number | null; obtainable: boolean }[];
-  journey: { at: string; kind: 'registered' | 'deposit' | 'withdraw' | 'update'; saveName: string | null; game: string | null }[];
+  journey: { at: string; kind: 'registered' | 'deposit' | 'withdraw' | 'update' | 'release' | 'bank-release' | 'restore'; saveName: string | null; game: string | null }[];
+  /** Where it is now, so the right action is offered. */
+  place?: { kind: 'bank'; id: string } | { kind: 'released'; id: string } | { kind: 'save'; saveId: string; box: number; slot: number; hash: string };
   notes: PokemonNotes;
 };
 export const pokemonProfile = (atlasId: string) => request<PokemonProfile>('pokemon_profile', { atlasId });

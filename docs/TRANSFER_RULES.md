@@ -12,3 +12,8 @@ Export writes the working copy to a new file only and never replaces any file. I
 - Technically compatible routes outside Pokémon HOME may be offered, clearly separated from official legality. Never falsify encounter data or provenance.
 - ROM-hack initial targets: Crystal Clear, FireRed & LeafGreen Plus, Renegade Platinum Classic, Blaze Black 2 Redux Classic. Verify exact versions; ROM-hack provenance is permanent.
 - The backend, not only the UI, blocks generation, stat editing, shiny toggles, cloning, item creation, encounter manipulation, legalization and manual ribbons.
+
+## Releasing
+
+Release is an ownership change and follows the transfer rules: a save release is reviewed by the host, written in one scoped write after a backup, journaled and recoverable. Released Pokémon are kept in Atlas's Released store with their identity until the player restores them or deletes them for good. A deleted Pokémon's identity is kept, so the same Pokémon found again in an old save is refused instead of being taken in as new. Protected Pokémon cannot be released.
+
