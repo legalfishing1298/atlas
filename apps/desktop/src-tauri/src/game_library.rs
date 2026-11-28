@@ -61,7 +61,8 @@ fn inspect(path: &Path) -> Result<RegisteredGame, String> {
     if count != metadata.len() || after.len() != metadata.len() || after.modified().ok() != metadata.modified().ok() {
         return Err("The game changed while being inspected. Try again after the copy finishes.".into());
     }
-    Ok(RegisteredGame { id: format!("{:x}", hash.finalize()), title, console: console.into(),
+    let id = hash.finalize().iter().map(|b| format!("{b:02x}")).collect::<String>();
+    Ok(RegisteredGame { id, title, console: console.into(),
         format: format.into(), game_code: code, revision, bytes: count, path })
 }
 fn registry(root: &Path) -> PathBuf { root.join("device-config/rom-library.json") }
