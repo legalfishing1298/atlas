@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { addGame, addScannedGames, downloadEmulator, emulatorDownloadPlan, finishSetup, reviewScannedSave, scanFolder, setupStatus, chooseRom, confirmImport, confirmUpdate, emulatorStatus, exportSave, gameFiles, gameLibrary, loadSprite, playGame, playNew, pokemonProfile, prepareUpdate, request } from './api';
+import { addGame, addScannedGames, downloadEmulator, emulatorDownloadPlan, finishSetup, reviewScannedSave, scanFolder, setupStatus, chooseRom, confirmImport, confirmUpdate, emulatorStatus, exportSave, gameFiles, gameLibrary, loadSprite, playGame, newGameSaves, playNew, reviewNewGameSave, pokemonProfile, prepareUpdate, request } from './api';
 import { App } from './App';
 
 vi.mock('./api', () => ({
@@ -9,6 +9,7 @@ vi.mock('./api', () => ({
   emulatorStatus: vi.fn(), gameFiles: vi.fn(), chooseRom: vi.fn(), playGame: vi.fn(), finishSession: vi.fn(), discardSession: vi.fn(),
   setFullscreen: vi.fn(), isFullscreen: vi.fn(), loadGameIcon: vi.fn(), pokespriteIcon: vi.fn(() => Promise.resolve(null)),
   addGame: vi.fn(), gameLibrary: vi.fn(), pokemonNotes: vi.fn(() => new Promise(() => {})), setPokemonNotes: vi.fn(), pokemonProfile: vi.fn(), playNew: vi.fn(), locateEmulator: vi.fn(),
+  newGameSaves: vi.fn(), reviewNewGameSave: vi.fn(),
   setupStatus: vi.fn(), finishSetup: vi.fn(), openDownloadPage: vi.fn(), scanFolder: vi.fn(), addScannedGames: vi.fn(), reviewScannedSave: vi.fn(), emulatorDownloadPlan: vi.fn(), downloadEmulator: vi.fn(),
   isNative: vi.fn(() => false), onGamesAdded: vi.fn(() => Promise.resolve(() => {})), onDropHover: vi.fn(() => Promise.resolve(() => {})),
 }));
@@ -222,6 +223,19 @@ it('adds a new playthrough only after its first save is reviewed', async () => {
   expect(confirmImport).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: 'Add' }));
   await waitFor(() => expect(confirmImport).toHaveBeenCalledWith('t9', 'FireRed'));
+});
+
+it('offers a new game save again after its review was cancelled', async () => {
+  state = { saves: [], bank: { boxCount: 1, entries: [] }, operations: [], needsAttention: false };
+  vi.mocked(gameLibrary).mockResolvedValue([firered]);
+  vi.mocked(newGameSaves).mockResolvedValue([{ id: 'abc-1', started: 1, trainer: 'RED' }]);
+  vi.mocked(reviewNewGameSave).mockResolvedValue({ token: 't10', filename: 'FireRed.sav', duplicate: false, review: { gameName: 'FireRed', trainer: 'RED' } } as never);
+  render(<App />);
+  fireEvent.click(await screen.findByRole('button', { name: 'View Game' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Review…' }));
+  expect(await screen.findByRole('dialog', { name: 'Add save' })).toBeInTheDocument();
+  expect(reviewNewGameSave).toHaveBeenCalledWith(firered.id, 'abc-1');
+  expect(confirmImport).not.toHaveBeenCalled();
 });
 
 it('summarises the selected Pokémon from the host and its own dry run', async () => {

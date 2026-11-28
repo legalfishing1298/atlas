@@ -747,14 +747,11 @@ pub async fn play_new(backend: tauri::State<'_, Backend>, game_id: String) -> Re
     let started = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0);
     let folder = backend.directory.join("new-games").join(format!("{}-{started}", &registered.id()[..12]));
     fs::create_dir_all(&folder).map_err(|e| format!("The new game folder could not be created: {e}"))?;
-    let mut save_name = format!("{game}.sav");
     if adapter.kind == EmulatorKind::Dolphin {
         let disc = read_disc(&source)?;
         dolphin::prepare(&folder, &disc.code)?;
         launch_dolphin(&emulator, &prefix, &source, &folder, &backend.directory).await?;
         dolphin::collect(&folder)?;
-        // The name an export offers; Dolphin reads .gci, and a game's name may hold a colon.
-        save_name = format!("{}.gci", game.split(':').next().unwrap_or(game));
     } else if adapter.kind == EmulatorKind::Azahar {
         let card = folder.join("sdmc");
         azahar::prepare(&folder, &card, read_3ds(&source)?.title)?;
@@ -765,8 +762,6 @@ pub async fn play_new(backend: tauri::State<'_, Backend>, game_id: String) -> Re
         eden::prepare(&backend.directory, &folder, &card, None)?;
         launch_eden(&emulator, Some(&source), &card, &backend.directory).await?;
         eden::collect(&folder)?;
-        // Names with a colon are not file names everywhere.
-        save_name = format!("{}.sav", game.replace(':', ""));
     } else {
         launch(adapter, &emulator, &prefix, &source, &folder, game, extension).await?;
     }
@@ -777,6 +772,7 @@ pub async fn play_new(backend: tauri::State<'_, Backend>, game_id: String) -> Re
         return Ok(json!({"outcome": "none"}));
     }
     // The played file stays in Atlas's data folder whatever the user decides.
+    let save_name = crate::new_games::save_name(registered.console(), game);
     let review = crate::stage_import(&backend, save, save_name, Some(source)).await?;
     Ok(json!({"outcome": "saved", "import": review}))
 }

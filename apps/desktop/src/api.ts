@@ -92,6 +92,10 @@ export type Emulators = { mgba: boolean; melonds: boolean; dolphin?: boolean; az
 export const addGame = () => invoke<LibraryGame | null>('add_game');
 export const gameLibrary = () => invoke<LibraryGame[]>('game_library');
 export const playNew = (gameId: string) => invoke<NewGameResult>('play_new', { gameId });
+/** A new game's save that was reviewed but not added; Atlas keeps the file. */
+export type WaitingSave = { id: string; started: number; trainer: string };
+export const newGameSaves = (gameId: string) => invoke<WaitingSave[]>('new_game_saves', { gameId });
+export const reviewNewGameSave = (gameId: string, id: string) => invoke<ImportPreview>('review_new_game_save', { gameId, id });
 /** Game files dropped on the window are registered by the host, which reports here. */
 export const onGamesAdded = (handle: (result: { added: { title: string }[]; errors: string[] }) => void) =>
   isTauri() ? listen<{ added: { title: string }[]; errors: string[] }>('atlas:games-added', e => handle(e.payload)) : Promise.resolve(() => {});

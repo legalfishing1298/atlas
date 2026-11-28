@@ -4,10 +4,12 @@ import { Cover } from '../art';
 import { emulatorFor, newGameStatus, runnable, type Emulators } from '../games';
 import { gameLine } from './Game';
 import { Hero } from './Home';
+import { WaitingSaves } from './WaitingSaves';
 
 /** A game file with no save yet: start a new adventure from it. */
-export function NewGame({ rom, emulator, busy, start, importSave, back }: {
-  rom: LibraryGame; emulator: Emulators; busy: boolean; start: () => void; importSave: () => void; back: () => void;
+export function NewGame({ rom, emulator, busy, start, importSave, reviewWaiting, back }: {
+  rom: LibraryGame; emulator: Emulators; busy: boolean; start: () => void; importSave: () => void;
+  reviewWaiting: (id: string) => void; back: () => void;
 }) {
   const name = rom.game ?? rom.title;
   const runs = rom.game ? emulatorFor(rom.game, emulator) : 'Not a game Atlas recognises';
@@ -34,5 +36,6 @@ export function NewGame({ rom, emulator, busy, start, importSave, back }: {
         </dl>
       </div>
     </div>
+    <WaitingSaves rom={rom} busy={busy} review={reviewWaiting} />
   </>;
 }

@@ -12,6 +12,7 @@ mod launcher;
 mod dolphin;
 mod azahar;
 mod eden;
+mod new_games;
 mod pokesprite;
 mod game_library;
 mod setup;
@@ -293,6 +294,7 @@ async fn confirm_save_import(
             let _ = azahar::adopt(&prepared.path, &backend.directory, added);
             let _ = eden::adopt(&prepared.path, &backend.directory, added);
         }
+        new_games::mark_added(&backend.directory, &prepared.path);
     }
     *pending = None;
     Ok(state)
@@ -607,6 +609,8 @@ fn main() {
             launcher::choose_rom,
             launcher::play,
             launcher::play_new,
+            new_games::new_game_saves,
+            new_games::review_new_game_save,
             launcher::eden_status,
             launcher::import_eden_keys,
             launcher::import_eden_firmware,

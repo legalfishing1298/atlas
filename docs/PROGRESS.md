@@ -1,5 +1,15 @@
 # Progress
 
+## A cancelled new game's save can be reviewed again (2026-11-28)
+
+Branch `claude/recover-new-game`, cut from `feature/eden` (which is not merged), so merge Eden first. Cancelling a new game's first-save review used to leave the file in `new-games/` with no way back. The game's page now lists "Saves not added yet" with Review…, which reopens the usual Add save review. Only that game's folders are offered; saves Atlas already holds, empty files and files it cannot read are left out. Nothing is added until confirmed, and no file is removed. A 3DS or Switch save added this way keeps its card, as before.
+
+Files: `apps/desktop/src-tauri/src/{new_games.rs,launcher.rs,main.rs}`, `apps/desktop/src/{api.ts,App.tsx,App.test.tsx,screens/{WaitingSaves,NewGame,Game}.tsx}`.
+
+Verified: `npm run verify` (interface 35, host 49, iPhone host 27, Rust 52), generated stand-ins only. The first-run setup interface test failed once during a full run and passed in later runs. **Not verified:** the list on screen or in the native app, and a real new game cancelled and reviewed again. There is no way to remove a listed save yet.
+
+Next: owner tries it with a new game (start, save, quit, cancel, Review…).
+
 ## Handoff: Eden adapter for the Switch games (2026-11-28, experimental)
 
 **Branch:** `feature/eden`, cut from `main` after pull request 12. Pushed, not merged, no pull request. Worktree used: `.local/worktrees/emulator-expansion`.
@@ -246,7 +256,7 @@ Files: `apps/desktop/src-tauri/src/{launcher.rs,game_library.rs,main.rs}`, `taur
 
 Verified: Rust 13/13 (new: game-to-save linking; Platinum identified from its header), interface 15/15 (new: add a game without inventing a save; new playthrough added only after review), compatibility catalog 3/3, `npm run verify`. **Not verified:** a real new game in mGBA or melonDS, the drop on a real window, and whether turning on window file drop affects Transfers dragging (it uses pointer events, so it should not).
 
-Gaps: cancelling the review of a new game's first save keeps the file in `new-games/` with no way back in the interface yet; the compatibility catalog is not wired; region/hack identification relies on header codes only.
+Gaps: the compatibility catalog is not wired; region/hack identification relies on header codes only.
 
 Design: the user rejected the Game Boy Color cartridge look. Superseded on 2026-11-28 by the wireframe-based production interface above.
 
