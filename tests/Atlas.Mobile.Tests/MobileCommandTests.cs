@@ -29,7 +29,8 @@ public sealed class MobileCommandTests : IDisposable
         public bool Emulator { get; set; } = true;
         public byte[]? PlayedSave { get; set; }
         public string? Checkpoint { get; private set; }
-        public bool CanPlay(string format) => Emulator && format is "gba" or "gb" or "gbc";
+        public bool DsBuiltIn { get; set; } = true;
+        public bool CanPlay(string format) => Emulator && (format is "gba" or "gb" or "gbc" || (format == "nds" && DsBuiltIn));
         public Task<byte[]?> PlayAsync(string gamePath, string title, string checkpoint) { Checkpoint = checkpoint; return Task.FromResult(PlayedSave); }
     }
 
@@ -169,11 +170,24 @@ public sealed class MobileCommandTests : IDisposable
     }
 
     [Fact]
-    public async Task OnlyMgbaIsBuiltIn()
+    public async Task BuiltInEmulatorsAreReportedPerFormat()
     {
         var status = await Run("emulator_status");
         Assert.True(status.GetProperty("available").GetBoolean());
-        Assert.False(status.GetProperty("adapters")[1].GetProperty("available").GetBoolean());
+        Assert.True(status.GetProperty("adapters")[1].GetProperty("available").GetBoolean()); // melonDS
+        device.DsBuiltIn = false;
+        Assert.False((await Run("emulator_status")).GetProperty("adapters")[1].GetProperty("available").GetBoolean());
+    }
+
+    [Fact]
+    public async Task ADsGameIsIdentifiedAndPlaysThroughTheSameReview()
+    {
+        Pick("platinum.nds", Fixtures.PlatinumHeader());
+        var gameId = (await Run("add_game")).GetProperty("id").GetString();
+        Assert.Equal("Platinum", Assert.Single((await Run("game_library")).EnumerateArray()).GetProperty("game").GetString());
+        device.PlayedSave = Enumerable.Repeat((byte)0xFF, 0x80000).ToArray();
+        Assert.Equal("none", (await Run("play_new", new { gameId })).GetProperty("outcome").GetString());
+        Assert.Empty((await Page("state")).GetProperty("saves").EnumerateArray());
     }
 
     [Fact]
@@ -262,5 +276,6 @@ public sealed class MobileCommandTests : IDisposable
         Directory.CreateDirectory(output);
         File.WriteAllBytes(Path.Combine(output, "Generated Emerald.sav"), Fixtures.Emerald(true));
         File.WriteAllBytes(Path.Combine(output, "Generated FireRed header.gba"), Fixtures.FireRedHeader());
+        File.WriteAllBytes(Path.Combine(output, "Generated Platinum header.nds"), Fixtures.PlatinumHeader());
     }
 }

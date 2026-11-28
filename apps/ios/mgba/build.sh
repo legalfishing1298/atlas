@@ -13,6 +13,6 @@ esac
 out="$root/.local/build/mgba-$runtime"
 cmake -S "$here" -B "$out" -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DCMAKE_SYSTEM_NAME=iOS \
   -DCMAKE_OSX_SYSROOT="$sysroot" -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET=17.0 \
-  -DCMAKE_BUILD_TYPE=Release > "$out.configure.log"
+  -DCMAKE_BUILD_TYPE=Release > "$out.configure.log" 2>&1
 cmake --build "$out" --target atlas_mgba -j 8 > "$out.build.log"
 echo "$out/libatlas_mgba.a"

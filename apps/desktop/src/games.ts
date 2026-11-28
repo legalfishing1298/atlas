@@ -51,10 +51,10 @@ export function consoleOf(game: string | null | undefined): ConsoleId {
 /** Which emulator plays this game here, or why none can. */
 export function emulatorFor(game: string | null | undefined, emulators: Emulators) {
   const names = game?.split('/').map(n => n.trim()) ?? [];
-  // No emulator is built into the iPhone app yet; say so rather than suggest installing one.
-  if (isNative() && !emulators.mgba && !emulators.melonds) return 'Play not on iPhone yet';
-  if (names.length && names.every(n => MGBA.has(n))) return emulators.mgba ? 'mGBA' : 'mGBA not installed';
-  if (names.length && names.every(n => MELONDS.has(n))) return emulators.melonds ? 'melonDS (experimental)' : 'melonDS not installed';
+  // The iPhone app has emulators built in or not at all; it never suggests installing one.
+  const missing = (name: string) => (isNative() ? 'Play not on iPhone yet' : `${name} not installed`);
+  if (names.length && names.every(n => MGBA.has(n))) return emulators.mgba ? 'mGBA' : missing('mGBA');
+  if (names.length && names.every(n => MELONDS.has(n))) return emulators.melonds ? 'melonDS (experimental)' : missing('melonDS');
   return 'No emulator yet';
 }
 export const runnable = (runs: string) => runs === 'mGBA' || runs === 'melonDS (experimental)';

@@ -128,8 +128,8 @@ public sealed class AtlasViewController : UIViewController, IWKScriptMessageHand
 
     // ---------- IDevice: the built-in emulator ----------
 
-    /// <summary>mGBA is compiled in for Game Boy, Game Boy Color and Game Boy Advance; DS (melonDS) is not yet.</summary>
-    public bool CanPlay(string format) => format is "gba" or "gb" or "gbc";
+    /// <summary>mGBA is compiled in for Game Boy, Game Boy Color and Game Boy Advance; melonDS for Nintendo DS.</summary>
+    public bool CanPlay(string format) => format is "gba" or "gb" or "gbc" or "nds";
 
     public async Task<byte[]?> PlayAsync(string gamePath, string title, string checkpoint)
     {
@@ -138,7 +138,8 @@ public sealed class AtlasViewController : UIViewController, IWKScriptMessageHand
         var shown = new TaskCompletionSource<PlayerViewController>(TaskCreationOptions.RunContinuationsAsynchronously);
         InvokeOnMainThread(() =>
         {
-            var player = new PlayerViewController(game, title, scratch, checkpoint) { ModalPresentationStyle = UIModalPresentationStyle.FullScreen };
+            IGameCore core = Path.GetExtension(gamePath).Equals(".nds", StringComparison.OrdinalIgnoreCase) ? new MelonCore() : new MgbaCore();
+            var player = new PlayerViewController(core, game, null, title, scratch, checkpoint) { ModalPresentationStyle = UIModalPresentationStyle.FullScreen };
             PresentViewController(player, true, () => shown.TrySetResult(player));
         });
         return await (await shown.Task).Finished.Task;

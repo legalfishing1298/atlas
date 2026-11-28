@@ -5,13 +5,13 @@ namespace Atlas.iOS.Emulation;
 
 /// <summary>
 /// mGBA 0.10.5's own libretro core (upstream/mgba, MPL-2.0), statically linked into the app (apps/ios/mgba builds it).
-/// One game at a time, driven from the main thread. Nothing here reads or writes Atlas's collection: the caller gets the
+/// One game at a time (its callbacks are static), driven from the main thread. Nothing here reads or writes Atlas's collection: the caller gets the
 /// in-game save memory and decides what to do with it.
 /// </summary>
-public static unsafe class MgbaCore
+public sealed unsafe class MgbaCore : IGameCore
 {
     private const string Lib = "__Internal";
-    public const int SampleRate = 32768;
+    private const int MgbaSampleRate = 32768;
     [StructLayout(LayoutKind.Sequential)]
     private struct GameInfo { public IntPtr Path; public IntPtr Data; public nuint Size; public IntPtr Meta; }
 
@@ -29,8 +29,18 @@ public static unsafe class MgbaCore
     [DllImport(Lib)] private static extern void retro_set_input_poll(delegate* unmanaged<void> callback);
     [DllImport(Lib)] private static extern void retro_set_input_state(delegate* unmanaged<uint, uint, uint, uint, short> callback);
 
-    /// <summary>Joypad buttons in libretro order (RETRO_DEVICE_ID_JOYPAD_*).</summary>
-    public enum Button { B = 0, Select = 2, Start = 3, Up = 4, Down = 5, Left = 6, Right = 7, A = 8, L = 10, R = 11 }
+    /// <summary>libretro joypad ids (RETRO_DEVICE_ID_JOYPAD_*) for Atlas's buttons; X and Y do not exist on these handhelds.</summary>
+    private static int Id(GameButton button) => button switch
+    {
+        GameButton.B => 0, GameButton.Select => 2, GameButton.Start => 3, GameButton.Up => 4, GameButton.Down => 5,
+        GameButton.Left => 6, GameButton.Right => 7, GameButton.A => 8, GameButton.L => 10, GameButton.R => 11, _ => -1,
+    };
+    public int SampleRate => MgbaSampleRate;
+    public bool HasTouch => false;
+    public bool HasXY => false;
+    AudioRing IGameCore.Audio => Audio;
+    public IReadOnlyList<GameScreen> Screens => Frame.Length > 0 ? [new GameScreen(Frame, Width, Height)] : [];
+    public void SetTouch(bool down, int x, int y) { }
 
     private static int pressed;
     private static IntPtr systemDirectory;
@@ -39,24 +49,25 @@ public static unsafe class MgbaCore
     private static bool loaded;
 
     /// <summary>The latest frame as RGBA bytes (width × height × 4), redrawn by the core during <see cref="RunFrame"/>.</summary>
-    public static byte[] Frame { get; private set; } = [];
-    public static int Width { get; private set; }
-    public static int Height { get; private set; }
+    private static byte[] Frame { get; set; } = [];
+    private static int Width { get; set; }
+    private static int Height { get; set; }
     /// <summary>Interleaved stereo 16-bit samples produced by the core, consumed by the audio output.</summary>
-    public static readonly AudioRing Audio = new(SampleRate);
+    private static readonly AudioRing Audio = new(MgbaSampleRate);
 
-    public static void SetButton(Button button, bool down)
+    public void SetButton(GameButton button, bool down)
     {
-        var bit = 1 << (int)button;
+        if (Id(button) is var id && id < 0) return;
+        var bit = 1 << id;
         if (down) pressed |= bit; else pressed &= ~bit;
     }
 
-    public static void Load(byte[] game, string name, string scratch)
+    public void Load(byte[] game, byte[]? save, string scratch)
     {
         if (loaded) throw new InvalidOperationException("A game is already running.");
         Directory.CreateDirectory(scratch);
         systemDirectory = Marshal.StringToCoTaskMemUTF8(scratch);
-        romPath = Marshal.StringToCoTaskMemUTF8(Path.Combine(scratch, name));
+        romPath = Marshal.StringToCoTaskMemUTF8(Path.Combine(scratch, "game.gba"));
         retro_set_environment(&Environment);
         retro_set_video_refresh(&Video);
         retro_set_audio_sample(&Sample);
@@ -72,12 +83,15 @@ public static unsafe class MgbaCore
             throw new InvalidOperationException("mGBA could not start this game.");
         }
         loaded = true;
+        // A save being continued goes into the core's save memory before the first frame.
+        if (save is { Length: > 0 } && retro_get_memory_data(0) is var memory && memory != IntPtr.Zero)
+            Marshal.Copy(save, 0, memory, Math.Min(save.Length, (int)retro_get_memory_size(0)));
     }
 
-    public static void RunFrame() { if (loaded) retro_run(); }
+    public void RunFrame() { if (loaded) retro_run(); }
 
     /// <summary>A copy of the game's save memory as the core holds it now, or null when the game has none.</summary>
-    public static byte[]? SaveMemory()
+    public byte[]? SaveMemory()
     {
         if (!loaded) return null;
         var size = (int)retro_get_memory_size(0);
@@ -88,7 +102,7 @@ public static unsafe class MgbaCore
         return copy;
     }
 
-    public static void Unload()
+    public void Unload()
     {
         if (loaded) { retro_unload_game(); retro_deinit(); loaded = false; }
         Release();
@@ -152,37 +166,4 @@ public static unsafe class MgbaCore
     [UnmanagedCallersOnly]
     private static short State(uint port, uint device, uint index, uint id) =>
         port == 0 && device == 1 && id < 16 && (pressed & (1 << (int)id)) != 0 ? (short)1 : (short)0;
-}
-
-/// <summary>A small lock-protected ring of stereo samples between the core (writer) and the audio queue (reader).</summary>
-public sealed unsafe class AudioRing(int sampleRate)
-{
-    private readonly short[] buffer = new short[sampleRate / 2 * 2]; // half a second of stereo
-    private int read, count;
-    private readonly object gate = new();
-
-    public void Write(short* samples, int frames)
-    {
-        lock (gate)
-            for (var i = 0; i < frames * 2; i++)
-            {
-                if (count == buffer.Length) { read = (read + 1) % buffer.Length; count--; } // drop the oldest when full
-                buffer[(read + count) % buffer.Length] = samples[i];
-                count++;
-            }
-    }
-
-    /// <summary>Fills <paramref name="target"/> with stereo samples, padding with silence when the core is behind.</summary>
-    public void Read(Span<short> target)
-    {
-        lock (gate)
-            for (var i = 0; i < target.Length; i++)
-            {
-                if (count == 0) { target[i] = 0; continue; }
-                target[i] = buffer[read];
-                read = (read + 1) % buffer.Length; count--;
-            }
-    }
-
-    public void Clear() { lock (gate) { read = 0; count = 0; } }
 }

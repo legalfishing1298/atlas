@@ -18,6 +18,8 @@
     <UseInterpreter>true</UseInterpreter>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <!-- mGBA's core, compiled from upstream/mgba for the runtime being built (apps/ios/mgba/build.sh). -->
+    <!-- melonDS's interpreter core with Atlas's front end (apps/ios/melonds/build.sh). -->
+    <MelonLibrary>$(MSBuildThisFileDirectory)../../../.local/build/melonds-$(RuntimeIdentifier)/libatlas_melonds.a</MelonLibrary>
     <MgbaLibrary>$(MSBuildThisFileDirectory)../../../.local/build/mgba-$(RuntimeIdentifier)/libatlas_mgba.a</MgbaLibrary>
     <WebDist>$(MSBuildThisFileDirectory)../../desktop/dist</WebDist>
     <ArtRoot>$(MSBuildThisFileDirectory)../../../art</ArtRoot>
@@ -34,9 +36,13 @@
   </ItemGroup>
   <ItemGroup>
     <NativeReference Include="$(MgbaLibrary)" Kind="Static" ForceLoad="true" SmartLink="false" />
+    <NativeReference Include="$(MelonLibrary)" Kind="Static" ForceLoad="true" SmartLink="false" IsCxx="true" />
   </ItemGroup>
   <Target Name="AtlasBuildMgba" BeforeTargets="Build;_CompileToNative" Condition="!Exists('$(MgbaLibrary)') And '$(RuntimeIdentifier)' != ''">
     <Exec Command="&quot;$(MSBuildThisFileDirectory)../mgba/build.sh&quot; $(RuntimeIdentifier)" />
+  </Target>
+  <Target Name="AtlasBuildMelonDS" BeforeTargets="Build;_CompileToNative" Condition="!Exists('$(MelonLibrary)') And '$(RuntimeIdentifier)' != ''">
+    <Exec Command="&quot;$(MSBuildThisFileDirectory)../melonds/build.sh&quot; $(RuntimeIdentifier)" />
   </Target>
   <Target Name="AtlasRequireWeb" BeforeTargets="Build" Condition="!Exists('$(WebDist)/index.html')">
     <Error Text="Build the interface first: npm run build:web (from the repository root)." />

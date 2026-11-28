@@ -34,6 +34,24 @@ public static class Fixtures
         return save.Write().ToArray();
     }
 
+    /// <summary>
+    /// A DS file whose header identifies as Platinum (valid CRC, executable regions inside the file, all zero code):
+    /// enough for the library's checks and for the emulator to start, not a game.
+    /// </summary>
+    public static byte[] PlatinumHeader()
+    {
+        var rom = new byte[0x4000];
+        "POKEMON PL"u8.CopyTo(rom);
+        "CPUE"u8.CopyTo(rom.AsSpan(12));
+        foreach (var (offset, value) in new[] { (0x20, 0x1000u), (0x24, 0x02000000u), (0x28, 0x02000000u), (0x2c, 0x800u),
+                                                (0x30, 0x2000u), (0x34, 0x02380000u), (0x38, 0x02380000u), (0x3c, 0x800u) })
+            BinaryPrimitives.WriteUInt32LittleEndian(rom.AsSpan(offset), value);
+        ushort crc = 0xffff;
+        foreach (var b in rom.AsSpan(0, 0x15e)) { crc ^= b; for (var i = 0; i < 8; i++) crc = (ushort)((crc & 1) != 0 ? (crc >> 1) ^ 0xa001 : crc >> 1); }
+        BinaryPrimitives.WriteUInt16LittleEndian(rom.AsSpan(0x15e), crc);
+        return rom;
+    }
+
     /// <summary>A header-only GBA file that identifies as FireRed: enough for the library's checks, not a playable game.</summary>
     public static byte[] FireRedHeader()
     {

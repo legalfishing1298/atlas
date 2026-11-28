@@ -405,6 +405,8 @@ footer .quiet{white-space:nowrap;flex:none}
 .q-import{background:color-mix(in srgb,var(--focus) 12%,var(--surface))!important}.q-import>svg{background:var(--focus);color:#fff!important}
 @media (max-width:1000px){.home-grid{grid-template-columns:1fr}.home-side{grid-template-columns:1fr 1fr}.home .quick{grid-template-columns:1fr}}
 @media (max-width:760px){.home-side{grid-template-columns:1fr}.hero-cover{width:120px;opacity:.9}}
+/* Phone width: the game page's facts panels stack instead of squeezing their text into a sliver. */
+@media (max-width:600px){.overview,.overview.three{grid-template-columns:minmax(0,1fr)}.overview>.cover{grid-row:auto}}
 /* Phone width (iPhone portrait): the cover sits above the text as a small tilted card instead of beside it. */
 @media (max-width:600px){.hero.with-art{flex-direction:column;align-items:stretch;justify-content:flex-end}
   .hero.with-art .hero-cover{position:relative;top:auto;right:auto;align-self:flex-start;width:92px;height:92px;max-height:none;opacity:1;
@@ -417,3 +419,4 @@ footer .quiet{white-space:nowrap;flex:none}
 :root[data-platform=ios] .side{padding-top:calc(18px + env(safe-area-inset-top));padding-bottom:calc(14px + env(safe-area-inset-bottom))}
 :root[data-platform=ios] main{padding-top:calc(18px + env(safe-area-inset-top));padding-right:calc(20px + env(safe-area-inset-right));padding-bottom:calc(56px + env(safe-area-inset-bottom))}
 :root[data-platform=ios] .apply-bar{bottom:calc(14px + env(safe-area-inset-bottom))}
+:root[data-platform=ios] input,:root[data-platform=ios] select,:root[data-platform=ios] textarea{font-size:16px} /* below 16px iOS zooms the page when a field is focused */

@@ -4,3 +4,6 @@
 [submodule "upstream/mgba"]
 	path = upstream/mgba
 	url = https://github.com/mgba-emu/mgba.git
+[submodule "upstream/melonDS"]
+	path = upstream/melonDS
+	url = https://github.com/melonDS-emu/melonDS.git

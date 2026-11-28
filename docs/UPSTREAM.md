@@ -31,9 +31,13 @@ Record exact revision, license, relevant source locations, tests, integration me
 - Tauri 2 iOS plus a NativeAOT .NET library was rejected: two runtimes and an FFI layer, NativeAOT trimming risk with PKHeX's resource and reflection use, and `rustup` iOS targets (Homebrew Rust has none). The Rust commands it would reuse are small and were ported to C# with the same rules (art lookups, game header checks).
 - Workload: `ios` 27.2.11039 for SDK 11.0.100, about 650 MB download (net11 and net10 packs). A first install left out the net11 packs; `dotnet workload repair` fetched them.
 
-### Emulator candidates for iOS (not adopted yet)
+### melonDS core, compiled into the iPhone app (2026-11-28)
 
-- melonDS (GPL-3.0) for DS: must run without its JIT on iOS. Delta (research clone above, AGPLv3) ships a melonDS core on iOS; RetroArch's App Store build bundles libretro cores. Neither is verified here; next step is building melonDS's interpreter core the way `apps/ios/mgba` builds mGBA.
+- `https://github.com/melonDS-emu/melonDS` tag `1.1` (`b86390e`), submodule `upstream/melonDS`, GPL-3.0, unmodified. Same version desktop installs.
+- melonDS has no libretro front end. Atlas's own (`apps/ios/melonds/AtlasMelonDS.cpp`) implements `src/Platform.h` (files, threads, semaphores, mutexes, clocks; save, firmware, wireless, camera, microphone, AAC and add-on hooks are no-ops) and drives `melonDS::NDS`: `NDSCart::ParseROM` with optional SRAM in `NDSCartArgs`, `SetNDSCart`, `Reset`, `SetupDirectBoot`, `RTC.SetDateTime` from the device clock, `Start`; per frame `SetKeyMask` (active low, bits A B Select Start Right Left Up Down R L X Y), `TouchScreen`/`ReleaseScreen` in 256×192 pixels, `RunFrame`; screens from `GPU.Framebuffer[GPU.FrontBuffer][0|1]` (0xAARRGGBB); audio `SPU.ReadOutput` at the requested rate (48 kHz); save `GetNDSSave`/`GetNDSSaveLength`.
+- Build: core with `ENABLE_JIT`, `ENABLE_OGLRENDERER`, `ENABLE_GDBSTUB`, `BUILD_QT_SDL` off (software renderer, interpreter); `teakra` and the front end merged by `libtool`. FreeBIOS and generated firmware (melonDS defaults); no BIOS or firmware is shipped. Both cores bundle `blip_buf`; melonDS's copy is renamed with compile definitions so the two static libraries link together.
+- Verified: builds for `iossimulator-arm64` and `ios-arm64`; a generated header-only DS file starts, both screens render, Done adds nothing. **No real DS game has been run yet**, and interpreter speed on a phone is unknown.
+- Other routes seen, not used: Delta (AGPLv3, research clone above) ships a melonDS core on iOS; RetroArch's App Store build bundles libretro cores.
 
 ## Local research clones
 

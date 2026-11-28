@@ -53,7 +53,7 @@ public sealed class MobileCommands(HostGateway host, ArtStore art, GameLibrary l
             case "game_icon": return art.GameIcon(Text("game"));
             case "game_library": return library.List();
             case "add_game": return await AddGameAsync();
-            // mGBA is compiled into the app; melonDS is not yet, so DS games stay unplayable here.
+            // mGBA and melonDS are compiled into the app; the device says which formats it can play.
             case "emulator_status":
                 var mgba = device.CanPlay("gba");
                 return new { available = mgba, name = "mGBA", adapters = new object[] { new { name = "mGBA", available = mgba, path = mgba ? "Built in" : null }, new { name = "melonDS", available = device.CanPlay("nds"), path = (string?)null } } };

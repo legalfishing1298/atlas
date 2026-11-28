@@ -1,13 +1,14 @@
 # Atlas for iPhone (owner's phone only)
 
 A .NET for iOS app: Atlas's React interface (`apps/desktop/dist`) in a WKWebView, with Atlas's host and PKForge running
-in the same process (`Atlas.Mobile`) and mGBA's core compiled in (`mgba/`). iOS allows no child processes, no downloaded
+in the same process (`Atlas.Mobile`), and mGBA (GB/GBC/GBA) and melonDS (DS) compiled in (`mgba/`, `melonds/`). iOS allows no child processes, no downloaded
 code and no JIT, so nothing is launched or downloaded at runtime. Private use only: all of `art/` is bundled.
 
 | Folder | What it is |
 |---|---|
 | `Atlas.Mobile/` | Platform-independent bridge: the desktop host files (linked, unchanged), bundled art, game library, commands. Tested on the Mac by `tests/Atlas.Mobile.Tests`. |
 | `Atlas.iOS/` | The app: web view, `atlas://` scheme for the bundled interface, message bridge, document picker and export sheet, player. |
+| `melonds/` | Builds `upstream/melonDS` (1.1, GPL-3.0, unmodified; interpreter, software renderer) with Atlas's small front end `AtlasMelonDS.cpp`. Also run by `dotnet build` when missing. |
 | `mgba/` | Builds `upstream/mgba` (0.10.5, MPL-2.0, unmodified) as a static library for one runtime. `dotnet build` runs it when the library is missing. |
 
 ## Needs

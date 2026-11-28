@@ -12,6 +12,7 @@ This file is a working compliance index, not legal advice and not yet a distribu
 | Tauri | Desktop shell | Cargo lockfile | Include exact locked crates and licenses in generated release inventory. |
 | React, Vite, Vitest and JS dependencies | UI/build/test | `package-lock.json` | Generate exact production dependency notice inventory before release. |
 | mGBA (iPhone app only) | GB/GBC/GBA core compiled into the iOS app | submodule `upstream/mgba` 0.10.5 | MPL-2.0; source files unmodified; provide source and license with any build given to others. |
+| melonDS (iPhone app only) | Nintendo DS core compiled into the iOS app | submodule `upstream/melonDS` 1.1 | GPL-3.0; source files unmodified; Atlas's front end is `apps/ios/melonds`. Builds given to others must come with source. |
 | Lucide React | Interface icons | `package-lock.json` | Preserve package license/attribution. |
 
 ## Candidate upstream projects

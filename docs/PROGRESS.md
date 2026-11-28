@@ -1,5 +1,13 @@
 # Progress
 
+## iPhone: melonDS built in, phone layout fixes (2026-11-28)
+
+Branch `feature/ios-app` (PR 10). melonDS 1.1 (new submodule `upstream/melonDS`, GPL-3.0, unmodified) is compiled into the iPhone app with its interpreter only (iOS forbids JIT) and Atlas's own C front end (`apps/ios/melonds`). The player now drives either core through `IGameCore`: DS shows both screens (stacked upright, side by side sideways), the lower one takes touch, and the pad has X/Y. Controls have a faint dark backing so they read on bright scenes; upright, they sit in a reserved area below the picture. Also: game page panels and the Home banner stack on phone widths, iOS no longer zooms the page when a search field is focused, the iPhone never says an emulator is "not installed", and the iPhone app starts without the desktop setup wizard (nothing in it applies on iPhone).
+
+Verified: bridge 27/27 (new: DS identified and played through the same review; per-format emulator report), interface 28/28, `npm run verify`; simulator: generated header-only DS file starts with both screens and Done adds nothing; LeafGreen still plays. melonDS builds for `ios-arm64`.
+
+Not verified: **a real DS game** (none supplied yet), DS touch in a game, DS speed on a phone (interpreter), DS sound, a DS in-game save coming back through review.
+
 ## iPhone app, first milestone (2026-11-28)
 
 Branch `feature/ios-app`. Owner request: Atlas on their own iPhone, installed from Xcode with a free Apple ID. Decision (recorded in `UPSTREAM.md`): a .NET for iOS app (UIKit + WKWebView), not MAUI and not Tauri iOS. The desktop interface is reused unchanged except for a native bridge in `api.ts` (desktop still uses Tauri `invoke`) and honest iPhone wording (no setup wizard or fullscreen toggle; Atlas keeps its own copy of a game, since iOS opens only copies).
