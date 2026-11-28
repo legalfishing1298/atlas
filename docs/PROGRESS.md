@@ -1,5 +1,9 @@
 # Progress
 
+## Denser, more colourful Home with cover-art banner (2026-11-28)
+
+Branch `feature/home-color`. Owner request: less open space, more colour, real art in the top element. The banner now uses the featured game's own cover from `art/game-icons` (blurred background plus a sharp tilted cover), falling back to the drawn landscape when a game has none; no new artwork was added (no map art exists in the repository). The greeting and playthrough dots moved into the banner; the library sits in a tinted panel beside the Bank and colour-coded quick actions; the featured game's colour washes the top of the page. Verified: interface 24/24, `npm run verify`; browser check at 1280×800, light and dark, Emerald (photo cover) and HeartGold (pixel cover). Not checked in the native window.
+
 ## Release, restore and empty (2026-11-28)
 
 Branch `feature/release-pokemon`. Owner decisions: releases are recoverable, and work from the Bank and from save boxes. Release buttons are on the Pokémon screen's inspector, the Pokémon profile and the Transfer summary; the Pokémon screen's Released filter lists released Pokémon with Restore to the Bank and Delete for good (confirmed, cannot be undone). Save releases are previewed by the host and applied as the exact reviewed request, with a backup; nothing changes before Release is pressed. Protected Pokémon cannot be released.

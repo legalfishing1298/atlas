@@ -1,7 +1,7 @@
 import { ArrowLeftRight, ChevronRight, Play, Plus } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import type { BankEntry, GameFile, LibraryGame, Save, State } from '../api';
-import { Cover, daytime, gameVars, Handheld, Mascot, PokeBall, Scene } from '../art';
+import { Cover, daytime, gameVars, Handheld, Mascot, PokeBall, Scene, useGameArt } from '../art';
 import { Empty, Shiny, Sprite } from '../components';
 import { CONSOLE_NAMES, consoleOf, lookFor, newGameStatus, status, type Emulators } from '../games';
 
@@ -23,12 +23,23 @@ export function InsertGame({ busy, addGame, importSave }: { busy: boolean; addGa
 }
 
 /** A game's scene: sky, hills in its colour, its cover Pokémon, and whatever the caller puts on top. */
-export function Hero({ game, label, children }: { game: string | null | undefined; label: string; children: ReactNode }) {
+/**
+ * A game's banner. With the game's own cover art: that art fills the background (softened) and stands sharp beside
+ * the title. Without it: Atlas's drawn landscape in the game's colours and its cover Pokémon from the sprite files.
+ */
+export function Hero({ game, label, children, extra }: { game: string | null | undefined; label: string; children: ReactNode; extra?: ReactNode }) {
   const look = lookFor(game);
-  return <section className="hero" aria-label={label} style={gameVars(game)}>
-    <Scene accent={look.accent} deep={look.deep} />
-    <Mascot key={look.mascot} species={look.mascot} />
+  const art = useGameArt(game);
+  return <section className={art ? 'hero with-art' : 'hero'} aria-label={label} style={gameVars(game)}>
+    {art ? <>
+      <div className="hero-art" style={{ backgroundImage: `url(${art})` }} aria-hidden="true" />
+      <img key={art.length} className="hero-cover" src={art} alt="" draggable={false} onLoad={e => e.currentTarget.classList.toggle('pixel', e.currentTarget.naturalWidth <= 64)} />
+    </> : art === null && <>
+      <Scene accent={look.accent} deep={look.deep} />
+      <Mascot key={look.mascot} species={look.mascot} />
+    </>}
     <div className="hero-text">{children}</div>
+    {extra}
   </section>;
 }
 
@@ -69,12 +80,15 @@ export function Home({ state, files, newGames, emulator, play, openGame, openNew
   const file = featured && files[featured.id];
   const ready = !!file?.found && !featured?.session;
   const trainer = featured?.trainer?.trim();
-  const arrivals: BankEntry[] = [...state.bank.entries].sort((a, b) => b.addedUtc?.localeCompare(a.addedUtc ?? '') ?? 0).slice(0, 8);
-  return <>
-    <h1 className="greeting">{GREETINGS[daytime()]}, {trainer || 'Trainer'}</h1>
-    {featured ? <Hero game={featured.game} label="Featured">
-      <h2>{featured.game}</h2>
-      <p>{featured.name} · {status(featured, file, emulator)}</p>
+  const arrivals: BankEntry[] = [...state.bank.entries].sort((a, b) => b.addedUtc?.localeCompare(a.addedUtc ?? '') ?? 0).slice(0, 12);
+  const look = lookFor(featured?.game ?? fresh?.game ?? fresh?.title);
+  const dots = games.length > 1 && <div className="dots" role="group" aria-label="Recent playthroughs">{games.slice(0, 5).map(g =>
+    <button key={g.id} aria-label={`Feature ${g.name}`} aria-pressed={g.id === featured?.id} onClick={() => setPick(g.id)} />)}</div>;
+  return <div className="home" style={gameVars(featured?.game ?? fresh?.game ?? fresh?.title)}>
+    {featured ? <Hero game={featured.game} label="Featured" extra={dots}>
+      <p className="hero-greeting">{GREETINGS[daytime()]}, {trainer || 'Trainer'}</p>
+      <h1>{featured.game}</h1>
+      <p>{[featured.name, look.region, status(featured, file, emulator)].filter(Boolean).join(' · ')}</p>
       <div className="actions">
         <button className="hero-main" disabled={busy} onClick={() => (ready ? play(featured) : openGame(featured.id))}>
           {ready ? <><Play size={15} fill="currentColor" /> Play</> : 'Set Up'}
@@ -82,33 +96,37 @@ export function Home({ state, files, newGames, emulator, play, openGame, openNew
         <button className="hero-alt" onClick={() => openGame(featured.id)}>View Game</button>
       </div>
     </Hero> : <Hero game={fresh!.game ?? fresh!.title} label="Featured">
-      <h2>{fresh!.game ?? fresh!.title}</h2>
+      <p className="hero-greeting">{GREETINGS[daytime()]}, Trainer</p>
+      <h1>{fresh!.game ?? fresh!.title}</h1>
       <p>{fresh!.console} · {newGameStatus(fresh!, emulator)}</p>
       <div className="actions"><button className="hero-main" onClick={() => openNewGame(fresh!.id)}>View Game</button></div>
     </Hero>}
-    {games.length > 1 && <div className="dots" role="group" aria-label="Recent playthroughs">{games.slice(0, 5).map(g =>
-      <button key={g.id} aria-label={`Feature ${g.name}`} aria-pressed={g.id === featured?.id} onClick={() => setPick(g.id)} />)}</div>}
 
-    <section aria-labelledby="library-title">
-      <div className="section-head"><h2 id="library-title">Your Library</h2><button className="link" onClick={openGames}>See all <ChevronRight size={15} /></button></div>
-      <div className="row">
-        {games.map(g => <GameTile key={g.id} save={g} saves={games} file={files[g.id]} emulator={emulator} open={openGame} />)}
-        {newGames.map(g => <RomTile key={g.id} rom={g} emulator={emulator} open={openNewGame} />)}
-        <button className="tile-game add" disabled={busy} onClick={addGame} aria-label="Add a game"><span className="cover"><Plus size={30} /></span><span className="name">Add Game</span></button>
-      </div>
-    </section>
+    <div className="home-grid">
+      <section className="home-library" aria-labelledby="library-title">
+        <div className="section-head"><h2 id="library-title">Your Library</h2><button className="link" onClick={openGames}>See all <ChevronRight size={15} /></button></div>
+        <div className="shelf-grid">
+          {games.map(g => <GameTile key={g.id} save={g} saves={games} file={files[g.id]} emulator={emulator} open={openGame} />)}
+          {newGames.map(g => <RomTile key={g.id} rom={g} emulator={emulator} open={openNewGame} />)}
+          <button className="tile-game add" disabled={busy} onClick={addGame} aria-label="Add a game"><span className="cover"><Plus size={30} /></span><span className="name">Add Game</span></button>
+        </div>
+      </section>
 
-    {arrivals.length > 0 && <section aria-labelledby="arrivals-title">
-      <div className="section-head"><h2 id="arrivals-title">Resting in your Bank</h2><button className="link" onClick={openPokemon}>All {state.bank.entries.length} <ChevronRight size={15} /></button></div>
-      <div className="meadow">{arrivals.map(e => <button key={e.id} className="friend" onClick={openPokemon}
-        aria-label={`${e.nickname?.trim() || e.speciesName}, level ${e.level}`} title={`${e.nickname?.trim() || e.speciesName} · Lv. ${e.level} · from ${e.sourceName}`}>
-        <Sprite box look={e} />{e.shiny && <Shiny />}</button>)}</div>
-    </section>}
-
-    <div className="quick">
-      <button onClick={openTransfer}><ArrowLeftRight /><span><strong>Move Pokémon</strong><small>Between your saves and the Bank</small></span></button>
-      <button onClick={openPokemon}><PokeBall size={22} /><span><strong>Atlas Bank</strong><small>{state.bank.entries.length ? `${state.bank.entries.length} Pokémon` : 'Room for a friend'}</small></span></button>
-      <button disabled={busy} onClick={importSave}><Plus /><span><strong>Import a save</strong><small>Continue where you left off</small></span></button>
+      <aside className="home-side">
+        <section className="bank-card" aria-labelledby="arrivals-title">
+          <div className="section-head"><h2 id="arrivals-title">Atlas Bank</h2><button className="link" onClick={openPokemon}>{arrivals.length ? `All ${state.bank.entries.length}` : 'Open'} <ChevronRight size={15} /></button></div>
+          {arrivals.length > 0
+            ? <div className="meadow">{arrivals.map(e => <button key={e.id} className="friend" onClick={openPokemon}
+              aria-label={`${e.nickname?.trim() || e.speciesName}, level ${e.level}`} title={`${e.nickname?.trim() || e.speciesName} · Lv. ${e.level} · from ${e.sourceName}`}>
+              <Sprite box look={e} />{e.shiny && <Shiny />}</button>)}</div>
+            : <p className="muted">There’s room for another friend. Move Pokémon here from a save.</p>}
+        </section>
+        <div className="quick">
+          <button className="q-transfer" onClick={openTransfer}><ArrowLeftRight /><span><strong>Move Pokémon</strong><small>Saves and the Bank</small></span></button>
+          <button className="q-bank" onClick={openPokemon}><PokeBall size={22} /><span><strong>Your Pokémon</strong><small>{state.bank.entries.length ? `${state.bank.entries.length} in the Bank` : 'Boxes and profiles'}</small></span></button>
+          <button className="q-import" disabled={busy} onClick={importSave}><Plus /><span><strong>Import a save</strong><small>Continue where you left off</small></span></button>
+        </div>
+      </aside>
     </div>
-  </>;
+  </div>;
 }

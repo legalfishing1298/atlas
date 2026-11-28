@@ -62,18 +62,24 @@ export function Mascot({ species, className = 'mascot' }: { species: number; cla
 }
 
 const icons = new Map<string, Promise<string | null>>();
-/** The game's own art if Atlas has it, else the fallback the caller supplies. */
-export function GameIcon({ game, fallback }: { game: string | null | undefined; fallback: ReactNode }) {
-  const [source, setSource] = useState<string | null>(null);
-  const [pixel, setPixel] = useState(false);
+/** The game's own art (the icon set in art/game-icons) as a data URI; null when Atlas has none, undefined while loading. */
+export function useGameArt(game: string | null | undefined) {
+  const [source, setSource] = useState<string | null>();
   useEffect(() => {
     let live = true;
-    setSource(null);
-    if (!game) return;
+    setSource(undefined);
+    if (!game) { setSource(null); return; }
     if (!icons.has(game)) icons.set(game, Promise.resolve(loadGameIcon(game)).catch(() => null));
     void icons.get(game)!.then(found => { if (live) setSource(found ?? null); });
     return () => { live = false; };
   }, [game]);
+  return source;
+}
+
+/** The game's own art if Atlas has it, else the fallback the caller supplies. */
+export function GameIcon({ game, fallback }: { game: string | null | undefined; fallback: ReactNode }) {
+  const source = useGameArt(game);
+  const [pixel, setPixel] = useState(false);
   return source
     ? <img className={pixel ? 'game-icon pixel' : 'game-icon'} src={source} alt="" draggable={false} onLoad={e => setPixel(e.currentTarget.naturalWidth <= 64)} />
     : <>{fallback}</>;

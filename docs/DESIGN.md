@@ -43,20 +43,21 @@ Nintendo personality, Apple execution. A calm, warm desktop app — paper-toned 
 ## Layout
 
 - **Compact sidebar** (212px, icons only below 1000px): Home, Games, Pokémon, Transfer, LivingDex, Events, Activity, Settings, and a sync indicator at the foot. This replaces the earlier no-sidebar rule at the owner's direction. Planned sections say "Planned" in the sidebar and never show working controls.
-- **Content column** max 1180px, 32px padding, 18px between blocks. Inner screens (game, add game, profile) have a quiet back link above the content.
+- **Content column** max 1180px, 32px padding, 18px between blocks; Home is denser (14px), with the greeting inside the banner and the library beside a Bank and quick-actions column. Inner screens (game, add game, profile) have a quiet back link above the content.
 - **Boxes** are always six by five; their width follows window height so five rows fit at 1280×800. Pokémon pairs the box with a 300px inspector; Transfer shows source and Bank side by side with a "From → To" route above.
 
 ## Colour
 
 - **Poké Ball red** is the one accent: primary buttons, the current sidebar item (red text on an 11% red tint), the tab underline, selection rings, staged arrivals, stat bars.
-- **Game colour** (`games.ts`, accent + deep per game) appears only in that game's hero scene and composed cover. It never tints chrome, buttons or text.
+- **Game colour** (`games.ts`, accent + deep per game) appears in that game's banner and composed cover and, on Home (owner request 2026-11-28: more colour, less open space), as a soft wash behind the page and the library panel. It never tints buttons or text.
+- **Section colours** on Home's quick actions: red for moving Pokémon, green for the Bank, blue for importing.
 - **Type colours** appear only on type chips and move chips, white text.
 - **Shiny gold** marks shiny Pokémon, earned ribbons and success bursts. **Focus** is a blue ring, kept distinct from red selection.
 - Dark appearance has its own steps of every token (not an inversion). Light, dark and system are all supported.
 
 ## Signature details
 
-- **Hero scene:** an original landscape (sky for the time of day, drifting clouds, hills in the game's colour, water glints, pixel grass) with the game's cover Pokémon drawn from the sprite files. The Living scenery setting turns the ambient motion off.
+- **Banner art:** when the game has cover art in `art/game-icons`, the banner uses it: blurred across the background and shown sharp, slightly tilted, beside the title (pixel art stays pixel-sharp). Otherwise the hero scene: an original landscape (sky for the time of day, drifting clouds, hills in the game's colour, water glints, pixel grass) with the game's cover Pokémon drawn from the sprite files. The Living scenery setting turns the ambient motion off.
 - **Covers:** the bundled game icon when there is one; otherwise a composed cover from the game's colour, its cover Pokémon and its name. Never another game's art.
 - **Poké Ball** (`PokeBall`): `rock` while working (dialogs, loading), `catch` with a small gold burst after a confirmed transfer. Not used as a spinner everywhere.
 - **Sprites:** hop on selection, idle wiggle on hover, settle into staged slots, lift when dragged. Shiny sprites carry a glinting ✦. Protected Pokémon show a small lock; protecting latches it.
