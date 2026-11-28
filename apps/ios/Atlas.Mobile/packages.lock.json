@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "dependencies": {
+    "net11.0": {
+      "pkforge.domain": {
+        "type": "Project"
+      },
+      "pkforge.engine": {
+        "type": "Project",
+        "dependencies": {
+          "PKForge.Domain": "[1.0.0, )",
+          "PKHeX.Core": "[26.10.18, )",
+          "PKHeX.Core.AutoMod": "[1.0.0, )"
+        }
+      },
+      "pkforge.infrastructure": {
+        "type": "Project",
+        "dependencies": {
+          "PKForge.Domain": "[1.0.0, )"
+        }
+      },
+      "pkhex.core": {
+        "type": "Project"
+      },
+      "PKHeX.Core.AutoMod": {
+        "type": "Project",
+        "dependencies": {
+          "PKHeX.Core": "[26.10.18, )"
+        }
+      }
+    }
+  }
+}

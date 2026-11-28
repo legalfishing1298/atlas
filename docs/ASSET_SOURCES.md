@@ -6,6 +6,8 @@ Atlas production direction is 2D-only. Do not download, bundle, or implement Pok
 
 PokeSprite and PokeAPI sprites are candidates for exact 2D species/form/gender/shiny coverage. Existing PKForge, PKVault, and OpenHome mappings may help with identifiers. A public repository or software license does not establish rights to redistribute Pokémon artwork. Before bundling any pack, record exact source/version, files/hashes, license/rights statement, attribution, coverage gaps, and release decision.
 
+**iPhone app:** all of `art/` (except its README) is bundled into the iOS app under the same private-use exception (`apps/ios/Atlas.iOS/Atlas.iOS.csproj`).
+
 **Owner decision, 2026-11-27:** Pokémon sprites and the owner's game icon set are committed under `art/` and bundled into builds, for private non-commercial use. Rights are unverified; see `art/README.md`. This supersedes statements below that no artwork is bundled.
 
 Current builds bundle Atlas branding and open-source UI dependencies only; no Pokémon sprite, game-art, ROM, sound, or model pack is approved for public distribution. User-selected local art remains device-local, is not copied into collection data or cloud sync, and falls back honestly when an exact variant is absent.

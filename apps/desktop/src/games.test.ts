@@ -1,5 +1,6 @@
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import { consoleOf, emulatorFor, runnable } from './games';
+import * as api from './api';
 
 test('Colosseum and XD play only through Dolphin, and say so when it is missing', () => {
   const none = { mgba: true, melonds: true };
@@ -18,4 +19,10 @@ test('3DS games play only through Azahar', () => {
   expect(consoleOf('Ultra Moon')).toBe('3DS');
   expect(emulatorFor('Ultra Moon', none)).toBe('Azahar not installed');
   expect(runnable(emulatorFor('Y', { ...none, azahar: true }))).toBe(true);
+});
+
+test('on iPhone a missing emulator is never presented as something to install', () => {
+  const native = vi.spyOn(api, 'isNative').mockReturnValue(true);
+  for (const game of ['Colosseum', 'Ultra Sun']) expect(emulatorFor(game, { mgba: true, melonds: false })).toBe('Play not on iPhone yet');
+  native.mockRestore();
 });

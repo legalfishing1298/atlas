@@ -7,7 +7,9 @@ npm run test             # interface tests
 npm run test:platform    # platform script tests
 npm run test:sidecar     # host tests over PKForge, generated fixtures
 npm run test:ipc         # real host process
-npm run verify           # all of the above plus build and Rust
+npm run test:mobile      # iPhone bridge over the real host (runs on the Mac)
+npm run build:ios        # iPhone simulator app (needs Xcode, the ios workload and CMake)
+npm run verify           # all of the above except build:ios, plus build and Rust
 ```
 
 PKForge's own suites run from `upstream/PKForge` with `DOTNET_ROLL_FORWARD=Major`; use `-c Release` for Engine tests.

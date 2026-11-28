@@ -1,5 +1,35 @@
 # Progress
 
+## Dolphin, Azahar and the iPhone app combined (2026-11-28)
+
+`main` (pull request 11) merged into `feature/ios-app` before merging pull request 10. On iPhone the GameCube and 3DS rows are hidden and their saves read "Play not on iPhone yet". Verified: `npm run verify` (interface 32/32, host 49/49, iPhone host 27/27, Rust 44/44) and catalog 3/3. The iPhone app itself was not rebuilt or run after combining.
+
+## iPhone: melonDS built in, phone layout fixes (2026-11-28)
+
+Branch `feature/ios-app` (PR 10). melonDS 1.1 (new submodule `upstream/melonDS`, GPL-3.0, unmodified) is compiled into the iPhone app with its interpreter only (iOS forbids JIT) and Atlas's own C front end (`apps/ios/melonds`). The player now drives either core through `IGameCore`: DS shows both screens (stacked upright, side by side sideways), the lower one takes touch, and the pad has X/Y. Controls have a faint dark backing so they read on bright scenes; upright, they sit in a reserved area below the picture. Also: game page panels and the Home banner stack on phone widths, iOS no longer zooms the page when a search field is focused, the iPhone never says an emulator is "not installed", and the iPhone app starts without the desktop setup wizard (nothing in it applies on iPhone).
+
+Verified: bridge 27/27 (new: DS identified and played through the same review; per-format emulator report), interface 28/28, `npm run verify`; simulator: generated header-only DS file starts with both screens and Done adds nothing; LeafGreen still plays. melonDS builds for `ios-arm64`.
+
+**Real DS game (owner-supplied Pokémon Black, Japanese DSi-enhanced, copy in the simulator, with authorization):** boots through the 3D intro and title on both screens, Start/A/D-pad drive the menus, New Game reaches Professor Juniper; **the owner confirmed lower-screen touch works**; 59–60 frames per second in the simulator (debug-build log `[Atlas player] … frames/s`).
+
+Not verified: DS speed on a real iPhone (interpreter, phone CPU), DS sound, a DS in-game save coming back through review.
+
+## iPhone app, first milestone (2026-11-28)
+
+Branch `feature/ios-app`. Owner request: Atlas on their own iPhone, installed from Xcode with a free Apple ID. Decision (recorded in `UPSTREAM.md`): a .NET for iOS app (UIKit + WKWebView), not MAUI and not Tauri iOS. The desktop interface is reused unchanged except for a native bridge in `api.ts` (desktop still uses Tauri `invoke`) and honest iPhone wording (no setup wizard or fullscreen toggle; Atlas keeps its own copy of a game, since iOS opens only copies).
+
+Files: `apps/ios/{Atlas.Mobile,Atlas.iOS,mgba}`, `tests/Atlas.Mobile.Tests`, `upstream/mgba` (new submodule, 0.10.5), `apps/desktop/src/{api.ts,api.test.ts,App.tsx,games.ts,screens/AddGame.tsx,screens/Preferences.tsx}`, `scripts/verify.mjs`, `package.json`.
+
+Runs in the iOS 27.2 simulator (iPhone 17), checked on screen with generated fixtures: the interface loads from the app bundle; Import a Save through the Files picker (review first, nothing added before Add; cancelling adds nothing); boxes read by PKForge in process; deposit, withdraw and release each after the host's review, with backups and journal entries on disk; bundled cover art and PokéSprite icons; Add Game identifies a FireRed header and the owner's LeafGreen. **Gameplay:** with the owner's authorization, their LeafGreen ROM (a copy in the simulator) ran on the built-in mGBA: intro, title, Start and A verified with the touch controls; full-height picture with see-through controls; Done with no in-game save added nothing.
+
+Verified: interface 28/28 (4 new bridge tests), iPhone bridge 26/26 over the real host (import, read, deposit, withdraw, release, export only after saving, update, refused methods, game library, new game save reviewed before it is added), `npm run verify`. mGBA's core also compiles for a device (`ios-arm64`).
+
+Not verified: anything on a real iPhone (signing, Release AOT with PKHeX reflection, speed, sound); sound in the simulator (not audible to the agent); an in-game save from a new game coming back through review on screen (unit-tested only); Export and Update from file on screen. Startup takes about 10–15 s in the Debug simulator build with a blank screen.
+
+Gaps: Play for an imported save is refused on iPhone (needs host sessions like desktop, next); DS (melonDS) not built in; no game controller support in the player; no save states; the interface is the desktop layout (works best in landscape); a game's file is copied into Atlas's data (iOS requires it).
+
+Next: owner installs on the phone (`apps/ios/README.md`); then Play for imported saves through `session_start`/`session_finish`, melonDS, controllers, and a phone layout.
+
 ## Azahar adapter for Pokémon X to Ultra Moon (2026-11-28, experimental)
 
 Branch `feature/emulator-expansion`, requested by the owner.

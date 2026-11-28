@@ -17,6 +17,28 @@ Record exact revision, license, relevant source locations, tests, integration me
 - `https://mgba.io`, 0.10.5, MPL-2.0. Installed on the development Mac via Homebrew cask (notarized). Not bundled or modified.
 - Method: `launcher.rs` runs `mGBA -f -C savegamePath=<session> <session>/game.<ext>`. Save location behavior verified with a generated ROM. Linux paths and flatpak are written but untested.
 
+### mGBA core, compiled into the iPhone app
+
+- `https://github.com/mgba-emu/mgba` tag `0.10.5` (`26b7884`), submodule `upstream/mgba`, MPL-2.0, unmodified. Owner approved downloading the source (2026-11-28).
+- Method: its own libretro front end (`src/platform/libretro`, built with `BUILD_LIBRETRO`, RGB565, `MINIMAL_CORE=2`) archived as a static library by `apps/ios/mgba` (CMake 4 needs `-DCMAKE_POLICY_VERSION_MINIMUM=3.5`; feature switches are directory properties, copied onto the static target). Called through P/Invoke `__Internal` from `apps/ios/Atlas.iOS/Emulation/MgbaCore.cs`. Built for `iossimulator-arm64` and `ios-arm64`. Uses mGBA's built-in BIOS; no BIOS is shipped.
+- Libretro facts used: `need_fullpath` false (game passed in memory); save memory via `retro_get_memory_data(RETRO_MEMORY_SAVE_RAM)`, filled with 0xFF until the game writes; size is 128 KiB while the save type is autodetecting; audio 32768 Hz stereo.
+- No official mGBA iOS app exists. iOS forbids downloading or executing emulator code, so an emulator has to be compiled into the app.
+
+## iPhone shell decision (2026-11-28)
+
+- Chosen: **.NET for iOS (UIKit) with a WKWebView.** Atlas's host and PKForge (net10.0 libraries) are referenced directly, on the same runtime and trimming approach PKForge.App uses for Android (`linker.xml` keeps PKHeX.Core whole; `UseInterpreter` for code AOT cannot pre-compile). The React interface is served from the bundle through an `atlas://` scheme handler; commands use a `WKScriptMessageHandlerWithReply`.
+- MAUI on iOS (PKForge's own shell) was not needed: Atlas's interface is web, so MAUI would add only a layout layer and a larger workload (`maui-ios`).
+- Tauri 2 iOS plus a NativeAOT .NET library was rejected: two runtimes and an FFI layer, NativeAOT trimming risk with PKHeX's resource and reflection use, and `rustup` iOS targets (Homebrew Rust has none). The Rust commands it would reuse are small and were ported to C# with the same rules (art lookups, game header checks).
+- Workload: `ios` 27.2.11039 for SDK 11.0.100, about 650 MB download (net11 and net10 packs). A first install left out the net11 packs; `dotnet workload repair` fetched them.
+
+### melonDS core, compiled into the iPhone app (2026-11-28)
+
+- `https://github.com/melonDS-emu/melonDS` tag `1.1` (`b86390e`), submodule `upstream/melonDS`, GPL-3.0, unmodified. Same version desktop installs.
+- melonDS has no libretro front end. Atlas's own (`apps/ios/melonds/AtlasMelonDS.cpp`) implements `src/Platform.h` (files, threads, semaphores, mutexes, clocks; save, firmware, wireless, camera, microphone, AAC and add-on hooks are no-ops) and drives `melonDS::NDS`: `NDSCart::ParseROM` with optional SRAM in `NDSCartArgs`, `SetNDSCart`, `Reset`, `SetupDirectBoot`, `RTC.SetDateTime` from the device clock, `Start`; per frame `SetKeyMask` (active low, bits A B Select Start Right Left Up Down R L X Y), `TouchScreen`/`ReleaseScreen` in 256×192 pixels, `RunFrame`; screens from `GPU.Framebuffer[GPU.FrontBuffer][0|1]` (0xAARRGGBB); audio `SPU.ReadOutput` at the requested rate (48 kHz); save `GetNDSSave`/`GetNDSSaveLength`.
+- Build: core with `ENABLE_JIT`, `ENABLE_OGLRENDERER`, `ENABLE_GDBSTUB`, `BUILD_QT_SDL` off (software renderer, interpreter); `teakra` and the front end merged by `libtool`. FreeBIOS and generated firmware (melonDS defaults); no BIOS or firmware is shipped. Both cores bundle `blip_buf`; melonDS's copy is renamed with compile definitions so the two static libraries link together.
+- Verified: builds for `iossimulator-arm64` and `ios-arm64`; a generated header-only DS file starts and Done adds nothing; the owner's Pokémon Black (DSi-enhanced cartridge, run in DS mode) boots, renders 3D on both screens, takes buttons and touch, and runs at 59–60 frames per second in the simulator. Interpreter speed on a phone is unknown.
+- Other routes seen, not used: Delta (AGPLv3, research clone above) ships a melonDS core on iOS; RetroArch's App Store build bundles libretro cores.
+
 ## Local research clones
 
 Isolated under ignored `.local/upstream/` (a fresh clone of Atlas does not have them). Recorded 2026-11-27. License column is from each repository's license file or README, not a compatibility review. Nothing here is built, tested or integrated.

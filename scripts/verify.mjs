@@ -35,6 +35,8 @@ run("npm", ["test"]);
 run("npm", ["run", "test:platform"]);
 run("npm", ["run", "build:web"]);
 run("dotnet", ["test", "tests/Atlas.Sidecar.Tests", "--no-restore"]);
+// The iPhone host bridge (apps/ios/Atlas.Mobile) runs on the Mac; building the iOS app itself needs Xcode (npm run build:ios).
+run("dotnet", ["test", "tests/Atlas.Mobile.Tests"]);
 run("npm", ["run", "test:ipc"]);
 run("cargo", [
   "test",

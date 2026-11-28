@@ -1,4 +1,6 @@
 /** What Atlas knows about each game for presentation, and what it can honestly say about playing it. */
+import { isNative } from './api';
+
 export type Emulators = { mgba: boolean; melonds: boolean; dolphin?: boolean; azahar?: boolean };
 
 /** accent: the game's colour · mascot: its cover Pokémon (National Dex number) */
@@ -54,10 +56,12 @@ export function consoleOf(game: string | null | undefined): ConsoleId {
 /** Which emulator plays this game here, or why none can. */
 export function emulatorFor(game: string | null | undefined, emulators: Emulators) {
   const names = game?.split('/').map(n => n.trim()) ?? [];
-  if (names.length && names.every(n => MGBA.has(n))) return emulators.mgba ? 'mGBA' : 'mGBA not installed';
-  if (names.length && names.every(n => MELONDS.has(n))) return emulators.melonds ? 'melonDS (experimental)' : 'melonDS not installed';
-  if (names.length && names.every(n => DOLPHIN.has(n))) return emulators.dolphin ? 'Dolphin (experimental)' : 'Dolphin not installed';
-  if (names.length && names.every(n => AZAHAR.has(n))) return emulators.azahar ? 'Azahar (experimental)' : 'Azahar not installed';
+  // The iPhone app has emulators built in or not at all; it never suggests installing one.
+  const missing = (name: string) => (isNative() ? 'Play not on iPhone yet' : `${name} not installed`);
+  if (names.length && names.every(n => MGBA.has(n))) return emulators.mgba ? 'mGBA' : missing('mGBA');
+  if (names.length && names.every(n => MELONDS.has(n))) return emulators.melonds ? 'melonDS (experimental)' : missing('melonDS');
+  if (names.length && names.every(n => DOLPHIN.has(n))) return emulators.dolphin ? 'Dolphin (experimental)' : missing('Dolphin');
+  if (names.length && names.every(n => AZAHAR.has(n))) return emulators.azahar ? 'Azahar (experimental)' : missing('Azahar');
   return 'No emulator yet';
 }
 export const runnable = (runs: string) => runs === 'mGBA' || runs === 'melonDS (experimental)' || runs === 'Dolphin (experimental)' || runs === 'Azahar (experimental)';

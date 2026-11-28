@@ -1,6 +1,6 @@
 import { Check, Cpu, Gamepad2, MonitorSmartphone, Volume2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { chooseSpritePack, isFullscreen, setFullscreen, spritePackStatus, type SpritePack } from '../api';
+import { chooseSpritePack, isFullscreen, isNative, setFullscreen, spritePackStatus, type SpritePack } from '../api';
 import { PokeBall } from '../art';
 import { Tabs } from '../components';
 
@@ -36,16 +36,16 @@ export function Preferences({ theme, setTheme, spritesChanged, emulator, melonPa
     <Tabs label="Settings sections" tabs={TABS} value={tab} onChange={setTab} />
     {error && <p className="error" role="alert">{error}</p>}
     {tab === 'general' && <ul className="list settings">
-      <li><span><strong>Setup</strong><small>Get emulators ready and bring in games and saves from a folder.</small></span>
+      {!isNative() && <><li><span><strong>Setup</strong><small>Get emulators ready and bring in games and saves from a folder.</small></span>
         <button className="primary" onClick={openSetup}>Go to setup</button></li>
       <li><span><strong>Fullscreen</strong><small>Recommended on Steam Deck and TVs.</small></span>
-        <button aria-pressed={full} onClick={async () => { try { await setFullscreen(!full); setFull(!full); } catch (e) { setError(String(e)); } }}>{full ? 'On' : 'Off'}</button></li>
+        <button aria-pressed={full} onClick={async () => { try { await setFullscreen(!full); setFull(!full); } catch (e) { setError(String(e)); } }}>{full ? 'On' : 'Off'}</button></li></>}
       <li><span><Gamepad2 size={18} /><span><strong>Controller</strong><small>D-pad or stick to move, A to select, B to go back, L1 and R1 to switch sections.</small></span></span></li>
       <li><span><Volume2 size={18} /><span><strong>Sounds</strong><small>Interface sounds aren’t available yet.</small></span></span></li>
     </ul>}
     {tab === 'emulation' && <>
       <h2>Emulators</h2>
-      <ul className="list settings">{emulators.map(([name, runs, ready, line]) => <li key={name}>
+      <ul className="list settings">{emulators.filter(([name]) => !isNative() || name === 'mGBA' || name === 'melonDS').map(([name, runs, ready, line]) => <li key={name}>
         <span><Cpu size={18} /><span><strong>{name}</strong><small>{runs}</small></span></span>
         <span className={ready ? 'ready' : 'muted'}>{ready && <Check size={15} />} {line}</span>
         <button onClick={() => locate(name)}>Locate…</button>
