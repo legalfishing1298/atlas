@@ -1,5 +1,15 @@
 # Progress
 
+## Production interface from the wireframe (2026-11-28)
+
+Branch `feature/wireframe-ui`, cut from `feature/first-run-setup` (PR 4, not yet merged) so the setup wizard is kept. Replaces the rejected cartridge look with the "Trainer's PC" system in `DESIGN.md`.
+
+Done: compact sidebar shell; Home (time-of-day greeting, game hero scene with its cover Pokémon, playthrough dots, library row, Bank sprites, quick actions); Games (console filters, search, grid/list, sort by name or recent, favourites kept on this device); game page (hero, Overview/Saves/Activity/Compatibility tabs with export, update, backups, new playthrough, other playthroughs, the `compatibility` catalog read-only); Add Game page (browse, drop, supported consoles with real emulator state); Pokémon storage (6×5 box with sliding box switch, shiny/protected filters, sort, inspector with favourite and protect toggles through `set_pokemon_notes`, View Profile); Pokémon profile (`pokemon_profile`: overview, radar stats with IV/EV table, moves, ribbons and marks, observed journey, notes); Transfer route header, inspector with types and View Profile, Poké Ball catch only after `apply_batch` succeeds; Settings tabs; LivingDex (species held in the Bank only) and Event Center (planned, nothing activatable). Shared art in `src/art.tsx`, game data in `src/games.ts`, sidebar in `src/shell/Sidebar.tsx`.
+
+Verified: interface tests 19/19 (two new: celebration only after commit; console filter and planned Events). Visual check in the in-app browser at 1280×800 with generated stand-in data injected at runtime (`.local/preview/mock.js`, ignored): Home, Games, game page, Add Game, Pokémon, profile and journey, Transfer (dark), Settings. Not checked: the native Tauri window, 800×600 and 1920×1080, controller input, a real drop, real sprites from a user folder.
+
+Not done from the directive: multi-select and folders/Smart Boxes in storage, box wallpapers, per-game playtime (the host does not record it), historical evolution sprites in the journey (no recorded data), ribbon artwork (none with known rights; a generic award icon is used), sounds, sync animation (sync does not exist), full LivingDex.
+
 ## DS validation and lockfile resolution
 
 Compatibility worktree: ten Rust tests pass after adding DS header checksum,
@@ -116,7 +126,7 @@ Verified: Rust 13/13 (new: game-to-save linking; Platinum identified from its he
 
 Gaps: cancelling the review of a new game's first save keeps the file in `new-games/` with no way back in the interface yet; the compatibility catalog is not wired; region/hack identification relies on header codes only.
 
-Design: the user rejected the Game Boy Color cartridge look (whole concept, too sparse, preferred the earlier Apple Games style) and parked design work. `DESIGN.md` still describes it until a new direction is chosen.
+Design: the user rejected the Game Boy Color cartridge look. Superseded on 2026-11-28 by the wireframe-based production interface above.
 
 ## Transfer page Pokémon summary (2026-11-27)
 

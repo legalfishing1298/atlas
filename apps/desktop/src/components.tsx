@@ -1,5 +1,8 @@
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { loadSprite } from './api';
+import { PokeBall } from './art';
+import { TYPE_COLORS } from './games';
 
 /** Bumped when the sprite folder changes, so every sprite reloads. */
 export const SpriteVersion = createContext(0);
@@ -23,12 +26,32 @@ export function Sprite({ look }: { look: Look }) {
   return art ? <img className="sprite" src={art} alt="" draggable={false} /> : <span className="sprite-name">{look.speciesName}</span>;
 }
 
+/** The three-point sparkle shiny Pokémon wear. */
+export const Shiny = () => <span className="shiny" title="Shiny">✦</span>;
+
 export function Pager({ title, index, count, onChange }: { title: string; index: number; count: number; onChange: (i: number) => void }) {
   return <div className="pager">
-    <button className="quiet" aria-label={`Previous box before ${title}`} disabled={count < 2} onClick={() => onChange((index + count - 1) % count)}>‹</button>
+    <button className="icon" aria-label={`Previous box before ${title}`} disabled={count < 2} onClick={() => onChange((index + count - 1) % count)}><ChevronLeft size={18} /></button>
     <h2>{title}</h2>
-    <button className="quiet" aria-label={`Next box after ${title}`} disabled={count < 2} onClick={() => onChange((index + 1) % count)}>›</button>
+    <button className="icon" aria-label={`Next box after ${title}`} disabled={count < 2} onClick={() => onChange((index + 1) % count)}><ChevronRight size={18} /></button>
   </div>;
+}
+
+export function Tabs<T extends string>({ label, tabs, value, onChange }: { label: string; tabs: readonly (readonly [T, string])[]; value: T; onChange: (v: T) => void }) {
+  return <div className="tabs" role="tablist" aria-label={label}>{tabs.map(([id, name]) =>
+    <button key={id} role="tab" aria-selected={value === id} onClick={() => onChange(id)}>{name}</button>)}</div>;
+}
+
+export const Types = ({ types }: { types?: string[] }) => <>{types?.map(t =>
+  <span key={t} className="type" style={{ background: TYPE_COLORS[t] ?? '#6f6f6f' }}>{t}</span>)}</>;
+
+/** Nothing here yet: a small picture, one line, and what to do about it. */
+export function Empty({ art, title, children }: { art: ReactNode; title: string; children?: ReactNode }) {
+  return <div className="empty"><div className="empty-art" aria-hidden="true">{art}</div><h2>{title}</h2>{children}</div>;
+}
+
+export function Loading({ label }: { label: string }) {
+  return <p className="loading" role="status"><PokeBall size={28} mood="rock" /> {label}</p>;
 }
 
 export function Dialog({ title, children, confirm, busy, disabled, onConfirm, onClose }: {
@@ -39,7 +62,8 @@ export function Dialog({ title, children, confirm, busy, disabled, onConfirm, on
   return <dialog ref={ref} aria-label={title} onCancel={e => { e.preventDefault(); if (!busy) onClose(); }}>
     <h2>{title}</h2>
     {children}
-    <div className="actions">
+    <div className="actions end">
+      {busy && <PokeBall size={22} mood="rock" />}
       <button data-gamepad-back disabled={busy} onClick={onClose}>Cancel</button>
       <button className="primary" disabled={busy || disabled} onClick={onConfirm}>{busy ? 'Working…' : confirm}</button>
     </div>

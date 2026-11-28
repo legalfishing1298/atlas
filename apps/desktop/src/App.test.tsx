@@ -8,7 +8,7 @@ vi.mock('./api', () => ({
   spritePackStatus: vi.fn(), chooseSpritePack: vi.fn(), loadSprite: vi.fn(), exportSave: vi.fn(), prepareUpdate: vi.fn(), confirmUpdate: vi.fn(),
   emulatorStatus: vi.fn(), gameFiles: vi.fn(), chooseRom: vi.fn(), playGame: vi.fn(), finishSession: vi.fn(), discardSession: vi.fn(),
   setFullscreen: vi.fn(), isFullscreen: vi.fn(), loadGameIcon: vi.fn(),
-  addGame: vi.fn(), gameLibrary: vi.fn(), playNew: vi.fn(), locateEmulator: vi.fn(),
+  addGame: vi.fn(), gameLibrary: vi.fn(), pokemonNotes: vi.fn(() => new Promise(() => {})), setPokemonNotes: vi.fn(), pokemonProfile: vi.fn(), playNew: vi.fn(), locateEmulator: vi.fn(),
   setupStatus: vi.fn(), finishSetup: vi.fn(), openDownloadPage: vi.fn(), scanFolder: vi.fn(), addScannedGames: vi.fn(), reviewScannedSave: vi.fn(), emulatorDownloadPlan: vi.fn(), downloadEmulator: vi.fn(),
   onGamesAdded: vi.fn(() => Promise.resolve(() => {})), onDropHover: vi.fn(() => Promise.resolve(() => {})),
 }));
@@ -51,7 +51,7 @@ afterEach(cleanup);
 async function openTransfer() {
   render(<App />);
   await screen.findByRole('button', { name: 'View Game' });
-  fireEvent.click(screen.getByRole('button', { name: 'Transfers' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Transfer' }));
   return screen.findByRole('button', { name: 'Eevee, save slot 1' });
 }
 async function stage() {
@@ -126,10 +126,10 @@ it('shows real stored facts and carries the selection into a transfer', async ()
   state = { saves, bank: { boxCount: 1, entries: [stored] }, operations: [], needsAttention: false };
   render(<App />);
   await screen.findByRole('button', { name: 'View Game' });
-  fireEvent.click(screen.getByRole('button', { name: 'Collection' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Pokémon' }));
   fireEvent.click(await screen.findByRole('button', { name: 'Eevee, Bank slot 1' }));
-  expect(await screen.findByText('Tackle')).toBeInTheDocument();
-  expect(screen.getByRole('heading', { name: 'Journey' })).toBeInTheDocument();
+  expect(await screen.findByText('Run Away')).toBeInTheDocument();
+  expect(screen.getByText('Hardy')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Move to a save…' }));
   expect(await screen.findByText('Choose a save slot for Eevee.')).toBeInTheDocument();
 });
@@ -202,7 +202,6 @@ it('adds a game file and shows it without inventing a save', async () => {
   fireEvent.click(await screen.findByRole('button', { name: 'Add a Game' }));
   expect(await screen.findByText('Added POKEMON PL.')).toBeInTheDocument();
   // No emulator for DS here, so it is listed honestly and not offered as playable.
-  fireEvent.click(screen.getByRole('button', { name: 'Library' }));
   fireEvent.click(await screen.findByRole('button', { name: 'Platinum, new game, melonDS not installed' }));
   expect(screen.getByRole('button', { name: 'Start New Game' })).toBeDisabled();
   expect(calls('import_save')).toHaveLength(0);
@@ -291,4 +290,25 @@ it('first run guides setup and adds nothing until the user confirms each game an
   expect(finishSetup).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: 'Finish setup' }));
   await waitFor(() => expect(finishSetup).toHaveBeenCalled());
+});
+
+it('confirms a transfer with the Poké Ball only after the host commits it', async () => {
+  await review();
+  expect(document.querySelector('.ball.catch')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Move 1 Pokémon' }));
+  expect(await screen.findByText('Moved 1 Pokémon.')).toBeInTheDocument();
+  expect(document.querySelector('.ball.catch')).not.toBeNull();
+});
+
+it('filters the game library by console and keeps planned sections honest', async () => {
+  vi.mocked(gameLibrary).mockResolvedValue([platinum]);
+  render(<App />);
+  await screen.findByRole('button', { name: 'View Game' });
+  fireEvent.click(screen.getByRole('button', { name: 'Games' }));
+  fireEvent.click(await screen.findByRole('button', { name: /^DS/ }));
+  expect(screen.getByRole('button', { name: /Platinum, new game/ })).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /Emerald, Hoenn/ })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Events' }));
+  expect(await screen.findByText(/Nothing can be activated yet/)).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /Activate/ })).not.toBeInTheDocument();
 });

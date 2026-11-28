@@ -1,26 +1,30 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { cancelImport, confirmUpdate, exportSave, prepareUpdate, request, type Backup, type BankFacts, type BatchItem, type BatchPlan, type Move, type Pokemon, type SaveContents, type State, type UpdatePreview } from '../api';
-import { Dialog, Pager, Sprite } from '../components';
+import { ArrowLeftRight } from 'lucide-react';
+import { Cover, PokeBall } from '../art';
+import { Dialog, Loading, Pager, Shiny, Sprite, Types } from '../components';
+import { genderMark } from '../games';
+import { displayName } from './Collection';
 import { useSlotDrag } from '../drag';
 
 type Look = { species: number; form: number; shiny: boolean; gender: number; speciesName: string };
 type Staged = { move: Move; look: Look };
 const plural = (n: number) => `${n} move${n === 1 ? '' : 's'}`;
 const text = (e: unknown) => (e instanceof Error ? e.message : String(e));
-const GENDER = ['♂', '♀', ''];
 
 /** What the selected Pokémon is and, from the host's own dry run, what moving it would do. */
-function Summary({ facts, where, check }: { facts?: Pokemon; where: string; check?: { item?: BatchItem; error?: string; note?: string } }) {
-  if (!facts) return <aside className="inspector summary" aria-label="Selected Pokémon"><p className="muted">Reading…</p></aside>;
-  const name = facts.nickname.trim() && facts.nickname.trim().toLowerCase() !== facts.speciesName.toLowerCase() ? facts.nickname.trim() : facts.speciesName;
+function Summary({ facts, where, check, openProfile }: { facts?: Pokemon; where: string; check?: { item?: BatchItem; error?: string; note?: string }; openProfile: (id: string) => void }) {
+  if (!facts) return <aside className="inspector summary" aria-label="Selected Pokémon"><Loading label="Reading…" /></aside>;
+  const name = displayName(facts);
   const met = [facts.metLocation, facts.metLevel ? `Lv. ${facts.metLevel}` : '', facts.metDate].filter(Boolean).join(' · ');
   const awards = [facts.ribbons ? `${facts.ribbons} ribbon${facts.ribbons === 1 ? '' : 's'}` : '', facts.marks ? `${facts.marks} mark${facts.marks === 1 ? '' : 's'}` : ''].filter(Boolean).join(', ');
   const item = check?.item;
   return <aside className="inspector summary" aria-label="Selected Pokémon">
-    <div className="portrait"><Sprite look={facts} /></div>
+    <div className="portrait"><span className="hop" key={`${facts.species}-${where}-${facts.slot}`}><Sprite look={facts} /></span></div>
     <div>
-      <h2>{name} <span className="muted">{GENDER[facts.gender] ?? ''}</span></h2>
-      <p className="muted">{[name !== facts.speciesName && facts.speciesName, `Lv. ${facts.level}`, facts.types?.join(' / '), facts.shiny && 'Shiny'].filter(Boolean).join(' · ')}</p>
+      <h2>{name} <span className="muted">{genderMark(facts.gender)}</span>{facts.shiny && <Shiny />}</h2>
+      <p className="muted">{[name !== facts.speciesName && facts.speciesName, `Lv. ${facts.level}`].filter(Boolean).join(' · ')}</p>
+      {facts.types && facts.types.length > 0 && <p className="type-row"><Types types={facts.types} /></p>}
       <dl>
         <dt>In</dt><dd>{where}</dd>
         {facts.nature && <><dt>Nature</dt><dd>{facts.nature}</dd></>}
@@ -46,12 +50,13 @@ function Summary({ facts, where, check }: { facts?: Pokemon; where: string; chec
         {item.legality && <p className="muted">Legality check: {item.legality}</p>}
       </>)}
       {!check && <p className="muted">Checking…</p>}
+      {facts.atlasId && <button onClick={() => openProfile(facts.atlasId!)}>View Profile</button>}
     </div>
   </aside>;
 }
 
-export function Transfer({ state, setState, initialSave, initialBank }: {
-  state: State; setState: (s: State) => void; initialSave?: string; initialBank?: string;
+export function Transfer({ state, setState, initialSave, initialBank, openProfile }: {
+  state: State; setState: (s: State) => void; initialSave?: string; initialBank?: string; openProfile: (atlasId: string) => void;
 }) {
   const [saveId, setSaveId] = useState(initialSave ?? state.saves[0]?.id ?? '');
   const [contents, setContents] = useState<SaveContents>();
@@ -66,6 +71,8 @@ export function Transfer({ state, setState, initialSave, initialBank }: {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  // Set only after the host confirms a write: the Poké Ball clicks shut for that, never before.
+  const [caught, setCaught] = useState(0);
   const latest = useRef('');
 
   const run = async (task: () => Promise<void>) => {
@@ -177,6 +184,7 @@ export function Transfer({ state, setState, initialSave, initialBank }: {
     });
     setState(next);
     setNotice(`Moved ${accepted.length} Pokémon.`);
+    setCaught(c => c + 1);
     setReview(undefined); setStaged([]); setFromBank(undefined);
     await load(saveId);
   });
@@ -186,19 +194,25 @@ export function Transfer({ state, setState, initialSave, initialBank }: {
     if (error) { setStaged([]); void run(async () => { setState(await request<State>('state')); await load(saveId); }); }
   };
 
-  if (state.saves.length === 0) return <p className="empty muted">Add a save in Games before moving Pokémon.</p>;
+  if (state.saves.length === 0) return <><h1 className="page-title">Transfer</h1>
+    <div className="empty"><div className="empty-art"><PokeBall size={44} /></div><h2>No saves to move between yet</h2><p>Add a save in Games, then move Pokémon between it and the Atlas Bank.</p></div></>;
+  const current = state.saves.find(s => s.id === saveId);
 
   return <>
+    <header className="page-head"><h1 className="page-title">Transfer</h1></header>
+    <div className="route">
+      <label className="place"><Cover game={current?.game} small /><span><small>From</small>
+        <select aria-label="Save" value={saveId} disabled={staged.length > 0} onChange={e => { setSaveId(e.target.value); setSaveBox(0); setNotice(''); }}>
+          {state.saves.map(s => <option key={s.id} value={s.id}>{s.name} · {s.game}</option>)}
+        </select></span></label>
+      <ArrowLeftRight className="swap" size={20} aria-hidden="true" />
+      <div className="place"><span className="bank-badge"><img src="/atlas-logo.png" alt="" /></span><span><small>To</small><strong>Atlas Bank</strong></span></div>
+    </div>
     {error && !review && !update && <p role="alert" className="error">{error}</p>}
-    {notice && <p role="status" className="muted center">{notice}</p>}
+    {notice && <p role="status" className="success">{caught > 0 && <PokeBall key={caught} size={22} mood="catch" />}{notice}</p>}
     {contents?.readOnlyReason && <p className="error">{contents.readOnlyReason}</p>}
     <div className="columns">
       <section aria-label="Save box" data-panel="save">
-        <div className="toolbar">
-          <select aria-label="Save" value={saveId} disabled={staged.length > 0} onChange={e => { setSaveId(e.target.value); setSaveBox(0); setNotice(''); }}>
-            {state.saves.map(s => <option key={s.id} value={s.id}>{s.name} · {s.game}</option>)}
-          </select>
-        </div>
         <Pager title={box?.name ?? 'Reading…'} index={saveBox} count={contents?.boxes.length ?? 1} onChange={i => { setSaveBox(i); setFromSave(undefined); }} />
         <div className="grid">
           {Array.from({ length: box?.slotCount ?? 30 }, (_, slot) => {
@@ -223,7 +237,7 @@ export function Transfer({ state, setState, initialSave, initialBank }: {
                 else if (fromBank) stageWithdraw(fromBank, slot);
                 else if (leaving) unstage(leaving);
               }}>
-              {(arriving || p) && <><Sprite look={arriving?.look ?? p!} />{(arriving?.look ?? p!).shiny && <span className="shiny">★</span>}</>}
+              {(arriving || p) && <><Sprite look={arriving?.look ?? p!} />{(arriving?.look ?? p!).shiny && <Shiny />}</>}
             </button>;
           })}
         </div>
@@ -247,7 +261,6 @@ export function Transfer({ state, setState, initialSave, initialBank }: {
       </section>
 
       <section aria-label="Bank" data-panel="bank">
-        <div className="toolbar"><strong>Atlas Bank</strong></div>
         <Pager title={`Bank ${bankBox + 1}`} index={bankBox} count={state.bank.boxCount} onChange={setBankBox} />
         <div className="grid">
           {Array.from({ length: 30 }, (_, slot) => {
@@ -269,7 +282,7 @@ export function Transfer({ state, setState, initialSave, initialBank }: {
                 else if (e) { setFromBank(e.id); setFromSave(undefined); setNotice(''); }
                 else if (fromSave !== undefined) stageDeposit(fromSave, slot);
               }}>
-              {(arriving || e) && <><Sprite look={arriving?.look ?? e!} />{(arriving?.look ?? e!).shiny && <span className="shiny">★</span>}</>}
+              {(arriving || e) && <><Sprite look={arriving?.look ?? e!} />{(arriving?.look ?? e!).shiny && <Shiny />}</>}
             </button>;
           })}
         </div>
@@ -277,7 +290,7 @@ export function Transfer({ state, setState, initialSave, initialBank }: {
       </section>
     </div>
 
-    {summary && <Summary facts={summary.facts} where={summary.where} check={check?.key === checkKey ? check : undefined} />}
+    {summary && <Summary facts={summary.facts} where={summary.where} check={check?.key === checkKey ? check : undefined} openProfile={openProfile} />}
 
     {drag.ghost && dragLook && <div className="drag-ghost" aria-hidden="true" style={{ left: drag.ghost.x, top: drag.ghost.y }}><Sprite look={dragLook} /></div>}
 
