@@ -34,6 +34,11 @@ public sealed class AtlasViewController : UIViewController, IWKScriptMessageHand
         configuration.UserContentController.AddScriptMessageHandler(this, WKContentWorld.Page, "atlas");
         configuration.UserContentController.AddUserScript(new WKUserScript(
             new NSString("document.documentElement.dataset.platform = 'ios';"), WKUserScriptInjectionTime.AtDocumentStart, true));
+        // Edge to edge: the page draws under the status bar, notch and home bar and pads itself with the CSS safe-area
+        // insets (styles.css, iPhone rules). Done here so the shared index.html stays as desktop has it.
+        configuration.UserContentController.AddUserScript(new WKUserScript(new NSString(
+            "document.querySelector('meta[name=viewport]')?.setAttribute('content', 'width=device-width, initial-scale=1.0, viewport-fit=cover');"),
+            WKUserScriptInjectionTime.AtDocumentEnd, true));
         web = new WKWebView(View!.Bounds, configuration)
         {
             AutoresizingMask = UIViewAutoresizing.FlexibleDimensions,
@@ -50,6 +55,7 @@ public sealed class AtlasViewController : UIViewController, IWKScriptMessageHand
             WKUserScriptInjectionTime.AtDocumentStart, true));
         web.NavigationDelegate = new DebugNavigation();
 #endif
+        web.ScrollView.ContentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentBehavior.Never;
         View.AddSubview(web);
         web.LoadRequest(new NSUrlRequest(new NSUrl($"{BundleSchemeHandler.Scheme}://app/index.html")));
     }
