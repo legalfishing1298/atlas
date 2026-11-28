@@ -73,6 +73,12 @@ Files: `apps/desktop/src/{screens/Home.tsx,art.tsx,styles.css,App.test.tsx}`, `d
 
 Verified: interface tests 13/13, type-check. Screens captured with synthetic sample data in Chrome (1280×800, 1440×900, 800×600, light and dark, empty and filled), because the debug app window could not be captured; not checked in the native window, with real data or with a controller.
 
+## Visual identity: Library and game page (2026-11-27)
+
+Library and the game page now use the Home world. Library is a wall of cartridges on shelves (alphabetical, with a count of games and saves); the game page uses the same field and cartridge, with plain fact rows and session notices sharing its width. Home, Library and the game page share `ConsoleField`, `GameSlot` and `AddSlot` in `art.tsx`. The old gradient landscape, app-icon tiles, pills and the drawn stand-in icons are deleted; a game without art shows its name printed on the label. The field colour now keeps the cartridge's hue (FireRed: field and shell both 21°). The "Last played" row was dropped (it repeated the field). Collection, Transfers, Activity and Settings are not yet in the new look.
+
+Verified: interface tests 13/13, `npm run verify`; Impeccable finish review "ship" after two fix rounds. Captured in Chrome with synthetic data: 1280/1440/800, light and dark, empty, 11 saves, refused session, missing game file, controller focus. Not checked in the native window or with a real controller. Known blemish: the shelf focus ring sits close to the caption's left edge.
+
 ## Known gaps
 
 - Interface gaps: no full Pokémon profile (double-click), multi-select, folders, filters/sorting, LivingDex, playthroughs.
@@ -84,4 +90,4 @@ Verified: interface tests 13/13, type-check. Screens captured with synthetic sam
 
 ## Next
 
-Carry the Home visual standard to Library and the Game page, then Collection, Transfers, Activity and Settings. Then merge to `main` (with approval), a Steam Deck build and a hardware check.
+Carry the visual standard to Collection, Transfers, Activity and Settings. Then merge to `main` (with approval), a Steam Deck build and a hardware check.

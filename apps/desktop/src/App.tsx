@@ -106,7 +106,7 @@ export function App() {
       {error && !importing && <p role="alert" className="error center">{error}</p>}
       {notice && <p role="status" className="muted center">{notice}</p>}
       {state && screen === 'home' && <Home state={state} files={files} emulator={emulator} busy={busy} play={play} openGame={openGame} addSave={addSave} />}
-      {state && screen === 'library' && <Games state={state} emulator={emulator} openGame={openGame} addSave={addSave} busy={busy} />}
+      {state && screen === 'library' && <Games state={state} files={files} emulator={emulator} openGame={openGame} addSave={addSave} busy={busy} />}
       {screen === 'game' && game && <Game save={game} file={files[game.id]} emulator={emulator} busy={busy}
         play={() => play(game)} openBoxes={() => openBoxes(game.id)}
         chooseFile={() => run(async () => { if (await chooseRom(game.id)) setFiles(await gameFiles()); })}

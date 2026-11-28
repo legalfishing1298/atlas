@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-11-28T01:26:55+00:00",
+  "generatedAt": "2026-11-28T13:00:00+00:00",
   "title": "Design System: Atlas",
   "extensions": {
     "colorMeta": {
@@ -338,7 +338,11 @@
     "typographyMeta": {
       "display": {
         "displayName": "Display",
-        "purpose": "The featured game's name in the console field."
+        "purpose": "The game's name in the console field, on Home and the game page."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Page title on screens without a console field, followed by a Muted count."
       },
       "title": {
         "displayName": "Title",
@@ -417,14 +421,19 @@
     ],
     "gameShell": {
       "shell": "color-mix(in oklch, light 62%, dark)",
-      "field": "oklch(from shell calc(l * .58) c h)",
+      "field": "oklch(from var(--shell) calc(l * .62) calc(c * .75) h)",
       "fallback": [
         "#818cf8",
         "#312e81"
       ],
       "source": "LOOKS in apps/desktop/src/art.tsx",
       "fieldFallback": "color-mix(in oklch, shell 58%, #000)",
-      "fieldWidth": "fit-content, max-width 100%, right padding clamp(40px, 8vw, 120px); remaining width is page ground"
+      "fieldWidth": "fit-content, max-width 100%, right padding clamp(40px, 8vw, 120px); remaining width is page ground. In the game page column the field fills the shared fit-content measure."
+    },
+    "layout": {
+      "pageHead": "headline page title, then on the same baseline (12px gap) a Muted count of distinct games, adding saves only when they differ",
+      "libraryWall": "wrapping shelf, row gap 22px, slots clamp(136px,14vw,176px); each ledge reaches back over the gap so rows end at their last cartridge; no side padding or negative margin, overflow clips each row's first ledge at the cartridge edge; slot focus rings inset (outline-offset -3px)",
+      "gameColumn": "display grid, gap 22px, width fit-content, max-width 100%; field, notice and facts share one measure"
     }
   },
   "components": [
@@ -448,9 +457,9 @@
       "name": "Play and View Game on the field",
       "kind": "button",
       "refersTo": "button-play",
-      "description": "The console field's main and secondary actions, on the game's field colour.",
+      "description": "The console field's main and secondary actions, on the game's field colour. A disabled Play keeps full opacity as an outline: transparent, 1.5px inset ring of white at 40%, label white at 62%; never a tint.",
       "html": "<div class=\"ds-field-actions\"><button class=\"ds-play\"><svg width=\"15\" height=\"15\" viewBox=\"0 0 24 24\" fill=\"currentColor\" aria-hidden=\"true\"><path d=\"M6 3l14 9-14 9z\"/></svg> Play</button><button class=\"ds-on-field\">View Game</button></div>",
-      "css": ".ds-field-actions{display:flex;gap:10px;padding:24px;border-radius:18px;width:fit-content;max-width:100%;padding-right:clamp(40px,8vw,120px);background:color-mix(in oklch,color-mix(in oklch,#fb923c 62%,#991b1b) 58%,#000)}@supports (color:oklch(from red l c h)){.ds-field-actions{background:oklch(from color-mix(in oklch,#fb923c 62%,#991b1b) calc(l * .58) c h)}}.ds-play{font:14px/1.45 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;border:1px solid transparent;cursor:pointer;display:inline-flex;align-items:center;gap:7px;background:#fff;color:#16171d;font-weight:650;padding:10px 24px;min-height:44px;border-radius:12px}.ds-play:hover{background:#ececf0}.ds-on-field{font:14px/1.45 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;border:1px solid transparent;cursor:pointer;display:inline-flex;align-items:center;gap:7px;background:color-mix(in srgb,#fff 16%,transparent);color:#fff;font-weight:600;padding:10px 20px;min-height:44px;border-radius:12px}.ds-on-field:hover{background:color-mix(in srgb,#fff 26%,transparent)}.ds-play:focus-visible,.ds-on-field:focus-visible{outline:3px solid #fff;outline-offset:3px}"
+      "css": ".ds-field-actions{display:flex;gap:10px;padding:24px;border-radius:18px;width:fit-content;max-width:100%;padding-right:clamp(40px,8vw,120px);background:color-mix(in oklch,color-mix(in oklch,#fb923c 62%,#991b1b) 58%,#000)}@supports (color:oklch(from red l c h)){.ds-field-actions{background:oklch(from color-mix(in oklch,#fb923c 62%,#991b1b) calc(l * .62) calc(c * .75) h)}}.ds-play{font:14px/1.45 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;border:1px solid transparent;cursor:pointer;display:inline-flex;align-items:center;gap:7px;background:#fff;color:#16171d;font-weight:650;padding:10px 24px;min-height:44px;border-radius:12px}.ds-play:hover{background:#ececf0}.ds-on-field{font:14px/1.45 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;border:1px solid transparent;cursor:pointer;display:inline-flex;align-items:center;gap:7px;background:color-mix(in srgb,#fff 16%,transparent);color:#fff;font-weight:600;padding:10px 20px;min-height:44px;border-radius:12px}.ds-on-field:hover{background:color-mix(in srgb,#fff 26%,transparent)}.ds-play:focus-visible,.ds-on-field:focus-visible{outline:3px solid #fff;outline-offset:3px}.ds-play:disabled{cursor:default;background:transparent;box-shadow:inset 0 0 0 1.5px color-mix(in srgb,#fff 40%,transparent);color:color-mix(in srgb,#fff 62%,transparent)}"
     },
     {
       "name": "Tabs with power LED",
@@ -472,9 +481,33 @@
       "name": "Shelf slot",
       "kind": "card",
       "refersTo": "shelf-slot",
-      "description": "A cartridge standing on the ledge with its caption; lifts when pulled.",
+      "description": "A cartridge standing on the ledge with its caption; lifts when pulled. Each ledge reaches back over the gap to the previous cartridge; the shelf's overflow clips the first ledge at the cartridge edge. Focus rings are inset (-3px).",
       "html": "<button class=\"ds-slot\"><span class=\"ds-cart\"><span class=\"ds-ridges\"></span><span class=\"ds-label\"><span class=\"ds-sticker\">Emerald</span></span></span><span class=\"ds-ledge\"></span><span class=\"ds-title\">Emerald</span><small>Played 3 days ago</small></button>",
-      "css": ".ds-cart{position:relative;display:block;width:136px;aspect-ratio:.88;border-radius:6px 6px 11px 11px;clip-path:polygon(0 0,86% 0,100% 9%,100% 100%,0 100%);background:color-mix(in oklch,#34d399 62%,#064e3b);box-shadow:inset 0 -4px 0 #0002,inset 0 1px 0 #fff4}.ds-ridges{position:absolute;left:14%;right:22%;top:5.5%;height:9%;background:repeating-linear-gradient(#0000 0 2px,#0000002a 2px 4px)}.ds-label{position:absolute;left:11%;right:11%;top:21%;bottom:11%;display:grid;place-items:center;overflow:hidden;border-radius:4px;background:#0003}.ds-sticker{display:grid;place-items:center;width:100%;height:100%;padding:10%;background:#f4f4f6;color:#064e3b;font:14px/1.45 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;font-weight:750;font-size:17px;line-height:1.05;letter-spacing:-.01em;text-align:center}.ds-slot{font:14px/1.45 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;display:grid;justify-items:start;gap:2px;width:136px;padding:0 0 6px;border:0;background:transparent;border-radius:10px;text-align:left;cursor:pointer;color:#1a1b22}.ds-slot .ds-cart{width:100%;transition:transform .35s cubic-bezier(.16,1,.3,1)}.ds-slot:hover .ds-cart,.ds-slot:focus-visible .ds-cart{transform:translateY(-8px)}.ds-slot:focus-visible{outline:3px solid #6b4fa3;outline-offset:4px}.ds-ledge{justify-self:stretch;height:3px;margin-bottom:10px;border-radius:2px;background:#dcdce3}.ds-title{font-weight:600;font-size:13px;line-height:1.25}.ds-slot small{font-size:12px;color:#686a73}.ds-sticker{color:#064e3b}"
+      "css": ".ds-cart{position:relative;display:block;width:136px;aspect-ratio:.88;border-radius:6px 6px 11px 11px;clip-path:polygon(0 0,86% 0,100% 9%,100% 100%,0 100%);background:color-mix(in oklch,#34d399 62%,#064e3b);box-shadow:inset 0 -4px 0 #0002,inset 0 1px 0 #fff4}.ds-ridges{position:absolute;left:14%;right:22%;top:5.5%;height:9%;background:repeating-linear-gradient(#0000 0 2px,#0000002a 2px 4px)}.ds-label{position:absolute;left:11%;right:11%;top:21%;bottom:11%;display:grid;place-items:center;overflow:hidden;border-radius:4px;background:#0003}.ds-sticker{display:grid;place-items:center;width:100%;height:100%;padding:10%;background:#f4f4f6;color:#064e3b;font:14px/1.45 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;font-weight:750;font-size:17px;line-height:1.05;letter-spacing:-.01em;text-align:center}.ds-slot{font:14px/1.45 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;display:grid;justify-items:start;gap:2px;width:136px;padding:0 0 6px;border:0;background:transparent;border-radius:10px;text-align:left;cursor:pointer;color:#1a1b22}.ds-slot .ds-cart{width:100%;transition:transform .35s cubic-bezier(.16,1,.3,1)}.ds-slot:hover .ds-cart,.ds-slot:focus-visible .ds-cart{transform:translateY(-8px)}.ds-slot:focus-visible{outline:3px solid #6b4fa3;outline-offset:-3px}.ds-ledge{justify-self:stretch;width:calc(100% + 24px);margin-left:-24px;height:3px;margin-bottom:10px;background:#dcdce3}.ds-title{font-weight:600;font-size:13px;line-height:1.25}.ds-slot small{font-size:12px;color:#686a73}.ds-sticker{color:#064e3b}"
+    },
+    {
+      "name": "Page head",
+      "kind": "custom",
+      "refersTo": "page-title",
+      "description": "Headline page title with a Muted count on the same baseline.",
+      "html": "<header class=\"ds-head\"><h1>Library</h1><span>4 games · 5 saves</span></header>",
+      "css": ".ds-head{font:14px/1.45 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;display:flex;align-items:baseline;gap:12px;color:#1a1b22}.ds-head h1{margin:0;font-size:24px;font-weight:650;letter-spacing:-.02em}.ds-head span{color:#686a73}"
+    },
+    {
+      "name": "Facts",
+      "kind": "custom",
+      "refersTo": "facts-row",
+      "description": "Game page details as plain label/value rows on 1px Line rules, no box.",
+      "html": "<dl class=\"ds-facts\"><dt>Game file</dt><dd>FireRed.gba</dd><dd class=\"ds-act\"><button>Change…</button></dd><dt>Emulator</dt><dd class=\"ds-wide\">mGBA, fullscreen</dd></dl>",
+      "css": ".ds-facts{font:14px/1.45 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;display:grid;grid-template-columns:max-content minmax(0,1fr) auto;margin:0;color:#1a1b22;border-bottom:1px solid #dcdce3}.ds-facts dt,.ds-facts dd{display:flex;align-items:center;margin:0;padding:14px 0;border-top:1px solid #dcdce3}.ds-facts dt{grid-column:1;padding-right:32px;color:#686a73;font-size:13px}.ds-facts dd{grid-column:2}.ds-facts .ds-wide{grid-column:2 / 4}.ds-facts .ds-act{grid-column:3;padding:6px 0 6px 16px}.ds-act button{font:inherit;color:inherit;background:transparent;border:1px solid transparent;border-radius:10px;padding:8px 14px;min-height:38px;cursor:pointer}.ds-act button:hover{background:#e6e6eb}.ds-act button:focus-visible{outline:3px solid #6b4fa3;outline-offset:3px}"
+    },
+    {
+      "name": "Notice",
+      "kind": "custom",
+      "refersTo": "notice",
+      "description": "A state to resolve, on a 1px Line rule with no accent; its primary button carries the accent.",
+      "html": "<section class=\"ds-notice\"><p>A game session is still open for this save. Quit the emulator, then bring the save back.</p><div><button class=\"ds-n-primary\">Bring back save</button><button>Discard session…</button></div></section>",
+      "css": ".ds-notice{font:14px/1.45 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;display:grid;gap:4px;padding:14px 0;border-top:1px solid #dcdce3;color:#1a1b22}.ds-notice p{margin:0}.ds-notice div{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}.ds-notice button{font:inherit;color:#1a1b22;background:#e6e6eb;border:1px solid transparent;border-radius:10px;padding:8px 14px;min-height:38px;cursor:pointer}.ds-notice .ds-n-primary{background:#6b4fa3;color:#fff}.ds-notice button:focus-visible{outline:3px solid #6b4fa3;outline-offset:3px}"
     },
     {
       "name": "Search Field",
@@ -529,6 +562,11 @@
         "section": "typography"
       },
       {
+        "name": "The Printed Sticker Rule",
+        "body": "A game without art shows its name printed on a Label Paper sticker in its dark tone, never a drawing, glyph or another game's art. Every caller of the game icon must supply that printed fallback.",
+        "section": "components"
+      },
+      {
         "name": "The Lift Is A Pull Rule",
         "body": "Hover or focus on a shelf cartridge raises it 8px, as if pulled out (0.35s, `cubic-bezier(.16,1,.3,1)`). The featured cartridge slides up 22px into its slot on arrival (0.6s, same curve). Reduced motion removes both.",
         "section": "elevation"
@@ -540,7 +578,8 @@
       "Do reserve Atomic Purple for actions, focus and selection, and the Power LED for the current tab.",
       "Do keep centred top tabs with cloud and settings top right, and every action reachable by controller, keyboard and touch at 1280×800.",
       "Do show staged moves differently from confirmed ones (dashed accent for arrivals, dashed muted and faded for departures).",
-      "Do honour reduced motion and provide a dark partner for every neutral."
+      "Do honour reduced motion and provide a dark partner for every neutral.",
+      "Do set details and notices as plain rows on 1px Line rules, sharing one measure with the console field above them."
     ],
     "donts": [
       "Don't add a permanent sidebar.",

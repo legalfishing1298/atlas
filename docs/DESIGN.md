@@ -32,6 +32,11 @@ typography:
     fontWeight: 650
     lineHeight: 1.1
     letterSpacing: "-0.025em"
+  headline:
+    fontFamily: "-apple-system, BlinkMacSystemFont, Segoe UI, system-ui, sans-serif"
+    fontSize: "24px"
+    fontWeight: 650
+    letterSpacing: "-0.02em"
   title:
     fontFamily: "-apple-system, BlinkMacSystemFont, Segoe UI, system-ui, sans-serif"
     fontSize: "19px"
@@ -94,6 +99,9 @@ components:
     rounded: "{rounded.field-button}"
     padding: "10px 20px"
     height: "44px"
+  button-play-disabled:
+    backgroundColor: "transparent"
+    textColor: "color-mix(in srgb, #fff 62%, transparent)"
   tab:
     backgroundColor: "transparent"
     textColor: "{colors.muted}"
@@ -119,6 +127,21 @@ components:
     backgroundColor: "transparent"
     rounded: "{rounded.control}"
     width: "clamp(112px, 11vw, 136px)"
+  shelf-slot-wall:
+    backgroundColor: "transparent"
+    rounded: "{rounded.control}"
+    width: "clamp(136px, 14vw, 176px)"
+  page-title:
+    textColor: "{colors.ink}"
+    typography: "{typography.headline}"
+  facts-row:
+    backgroundColor: "transparent"
+    textColor: "{colors.ink}"
+    padding: "14px 0"
+  notice:
+    backgroundColor: "transparent"
+    textColor: "{colors.ink}"
+    padding: "14px 0"
   panel:
     backgroundColor: "{colors.surface}"
     rounded: "{rounded.panel}"
@@ -127,7 +150,7 @@ components:
 
 # Design System: Atlas
 
-Established on Home (`apps/desktop/src/screens/Home.tsx`), the first and so far only screen built in this world. Library, Game, Collection, Transfers, Activity and Settings still render the retired Apple Games styles and are to be carried into this system; where their current code disagrees with this file, this file wins.
+Established on Home (`apps/desktop/src/screens/Home.tsx`) and carried to the Library (`Library.tsx`) and the game page (`Game.tsx`); these three are in the world. Collection, Transfers, Activity and Settings are not yet and are to be carried into this system; where their current code disagrees with this file, this file wins. The retired Apple Games rules (hero, pill, glass, app shell) and the Backdrop gradient are deleted from the code.
 
 ## Overview
 
@@ -157,7 +180,7 @@ A cool neutral ground, per-game solid plastics, one purple accent and one red LE
 - **Power LED** (`power-led`): the 6px dot beneath the current tab. Nothing else.
 
 ### Tertiary
-- **Game shell** (per game, not a token): every game carries a light and dark tone (`LOOKS` in `apps/desktop/src/art.tsx`). Its shell is the oklch mix of 62% light and 38% dark; the console field behind the featured game is that shell deepened in lightness only (`oklch(from shell calc(l * .58) c h)`), keeping its hue and chroma. Webviews without relative colour fall back to the shell mixed 58% with black. Unknown games fall back to an indigo pair; a cartridge with no game uses Blank Plastic.
+- **Game shell** (per game, not a token): every game carries a light and dark tone (`LOOKS` in `apps/desktop/src/art.tsx`). Its shell is the oklch mix of 62% light and 38% dark; the console field behind the game is that shell deepened (`oklch(from var(--shell) calc(l * .62) calc(c * .75) h)`), keeping its hue with less chroma (FireRed's field measures rgb(120, 42, 0), the same 21° hue as its shell). Webviews without relative colour fall back to the shell mixed 58% with black. Unknown games fall back to an indigo pair; a cartridge with no game uses Blank Plastic.
 - **Shiny Gold** (`shiny-gold`): the shiny marker only.
 
 ### Neutral
@@ -184,7 +207,8 @@ A cool neutral ground, per-game solid plastics, one purple accent and one red LE
 **Character:** native, tight and modest. Size steps are small; weight and tracking do the work.
 
 ### Hierarchy
-- **Display** (`display`): the featured game's name in the console field. The largest type in the app.
+- **Display** (`display`): the game's name in the console field, on Home and the game page. The largest type in the app.
+- **Headline** (`headline`): the page title on screens without a console field ("Library", "Activity"), followed on the same baseline by a Muted count.
 - **Title** (`title`): section headings such as "Your games".
 - **Body** (`body`): everything else, including the save and trainer line in the field.
 - **Caption** (`caption`): a game's name under its cartridge on the shelf; tab labels use the body size at weight 600.
@@ -202,6 +226,9 @@ A single centred column (max 1200px, 32px side padding, 22px between sections; 1
 
 - **Console field:** fits its contents (`width: fit-content`, `max-width: 100%`) with right padding `clamp(40px, 8vw, 120px)`; the remaining width is page ground, never dead plastic. The cartridge (`clamp(170px, 19vw, 240px)`) sits at left, hanging from the slot lip at the top edge; name, save, state and actions sit at right, vertically centred. Gap `field-gap`.
 - **Shelf:** a single horizontal row of slots (`clamp(112px, 11vw, 136px)` wide) at `shelf-gap`, scrolling sideways when it overflows, ending with the Add Game cartridge. Captions sit below the ledge.
+- **Page head:** the `headline` page title and, on the same baseline 12px after it, a Muted count of distinct games ("4 games"), adding the save count ("· 5 saves") only when it differs.
+- **Library wall:** the shelf wraps into rows (22px between rows, `shelf-gap` between slots) of larger slots (`clamp(136px, 14vw, 176px)`), alphabetical, ending with Add Game. It never scrolls sideways.
+- **Game page column:** one column that fits its widest child (`width: fit-content`, `max-width: 100%`, 22px gaps). The console field, the notice and the facts share that one measure; the field fills the column instead of fitting itself.
 - **Inner screens (carried from the prior layout):** box grids six by five with width following window height so all rows fit; Collection pairs grid and 290px inspector; Transfers uses two equal columns; columns stack only below 700px.
 
 ## Elevation & Depth
@@ -229,7 +256,7 @@ Hard-edged objects with softened corners, never pillowy. The cartridge silhouett
 ### Buttons
 Firm and plain.
 - **Default:** `button`. **Primary:** `button-primary`. **Quiet:** transparent, gaining Fill on hover.
-- **On the console field:** `button-play` (white, Play icon filled) is the one main action; `button-on-field` is the translucent secondary (26% white on hover). On a vacant field the main action is Atomic Purple. Inside a filled field, focus is a white outline for both keyboard focus and controller focus.
+- **On the console field:** `button-play` (white, Play icon filled) is the one main action; `button-on-field` is the translucent secondary (26% white on hover). A disabled Play on a filled field keeps full opacity and becomes an outline (`button-play-disabled`): transparent, a 1.5px inset ring of white at 40%, label white at 62%. It is never a tint, so it never matches the filled secondary button. On a vacant field the main action is Atomic Purple. Inside a filled field, focus is a white outline for both keyboard focus and controller focus.
 - **States:** disabled at 45% opacity; focus is a 3px accent outline offset 3px, 4px under controller input. Coarse pointers raise minimum height to 46px.
 
 ### Navigation
@@ -238,14 +265,22 @@ Text tabs without a track. Inactive tabs are Muted at weight 600; the current ta
 ### Cartridge
 A game as an object: shell in the game's plastic, grip ridges, and the game's real art filling the label well. With no art, the label is a printed sticker with the game's name (`sticker`), never a stand-in drawing. A blank cartridge (Blank Plastic, faded Atlas mark) means no game; the Add Game cartridge is blank with a plus.
 
+**The Printed Sticker Rule.** A game without art shows its name printed on a Label Paper sticker in its dark tone, never a drawing, glyph or another game's art. Every caller of the game icon must supply that printed fallback.
+
 ### Console field
-The featured game, most recently played first. Field in a deeper tone of its plastic, slot lip along the top edge, cartridge half-seated, then name (`display`), save and trainer, one state line, and Play or Set Up with View Game. With no games it is a Fill field with a blank cartridge, "Insert a game", and Add a Save.
+The game in its own plastic. Field in a deeper tone of its plastic, slot lip along the top edge, cartridge half-seated, then name (`display`), save and trainer, one state line, and actions. On Home it is the featured game, most recently played first, with Play or Set Up and View Game; on the game page it is that game, with Play and Open Boxes. With no games (Home and Library) it is a Fill field with a blank cartridge, "Insert a game", and Add a Save.
 
 ### Shelf
-Slots stand on a continuous 3px Line ledge that runs under every cartridge and across the gaps. Caption below: game name, the save name only when needed to tell two of the same game apart, and one state line.
+Slots stand on a continuous 3px Line ledge. Each slot's ledge reaches back over the gap to the previous cartridge, so the ledge runs unbroken along a row and, on the wrapping Library wall, each row ends at its last cartridge. The shelf and wall have no side padding or negative margin; their overflow clips each row's first ledge at the cartridge edge. Slot focus rings are inset (offset -3px) for keyboard and controller focus, so they are never clipped. Caption below: game name, the save name only when needed to tell two of the same game apart, and one state line.
+
+### Facts
+The game page's details as plain rows, not a box: Muted 13px label, value, and an optional quiet action at the row's end. Rows are separated by 1px Line rules above each row and below the last; no background, border box or radius.
+
+### Notice
+A state the player must resolve (an open or refused play session), set under the field as plain text between a 1px Line rule above it and its actions below. The rule carries no accent; the notice's primary button carries the accent, beside a default button for the alternative.
 
 ### Cards / Containers
-Surface, one-pixel Line border, `panel` radius. Related rows share one list with dividers rather than separate cards.
+Surface, one-pixel Line border, `panel` radius. Related rows share one list with dividers rather than separate cards. Screens in the world prefer Line-ruled rows (facts, notice) to panels.
 
 ### Inputs / Fields
 Fill background, no visible border, `control` radius, same height and focus as buttons.
@@ -259,6 +294,7 @@ Fill background, no visible border, `control` radius, same height and focus as b
 - **Do** keep centred top tabs with cloud and settings top right, and every action reachable by controller, keyboard and touch at 1280×800.
 - **Do** show staged moves differently from confirmed ones (dashed accent for arrivals, dashed muted and faded for departures).
 - **Do** honour reduced motion and provide a dark partner for every neutral.
+- **Do** set details and notices as plain rows on 1px Line rules, sharing one measure with the console field above them.
 
 ### Don't:
 - **Don't** add a permanent sidebar.
