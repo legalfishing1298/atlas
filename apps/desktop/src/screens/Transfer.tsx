@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { cancelImport, confirmUpdate, exportSave, prepareUpdate, request, type Backup, type BatchPlan, type Move, type SaveContents, type State, type UpdatePreview } from '../api';
+import { cancelImport, confirmUpdate, exportSave, prepareUpdate, request, type Backup, type BankFacts, type BatchItem, type BatchPlan, type Move, type Pokemon, type SaveContents, type State, type UpdatePreview } from '../api';
 import { Dialog, Pager, Sprite } from '../components';
 import { useSlotDrag } from '../drag';
 
@@ -7,6 +7,47 @@ type Look = { species: number; form: number; shiny: boolean; gender: number; spe
 type Staged = { move: Move; look: Look };
 const plural = (n: number) => `${n} move${n === 1 ? '' : 's'}`;
 const text = (e: unknown) => (e instanceof Error ? e.message : String(e));
+const GENDER = ['♂', '♀', ''];
+
+/** What the selected Pokémon is and, from the host's own dry run, what moving it would do. */
+function Summary({ facts, where, check }: { facts?: Pokemon; where: string; check?: { item?: BatchItem; error?: string; note?: string } }) {
+  if (!facts) return <aside className="inspector summary" aria-label="Selected Pokémon"><p className="muted">Reading…</p></aside>;
+  const name = facts.nickname.trim() && facts.nickname.trim().toLowerCase() !== facts.speciesName.toLowerCase() ? facts.nickname.trim() : facts.speciesName;
+  const met = [facts.metLocation, facts.metLevel ? `Lv. ${facts.metLevel}` : '', facts.metDate].filter(Boolean).join(' · ');
+  const awards = [facts.ribbons ? `${facts.ribbons} ribbon${facts.ribbons === 1 ? '' : 's'}` : '', facts.marks ? `${facts.marks} mark${facts.marks === 1 ? '' : 's'}` : ''].filter(Boolean).join(', ');
+  const item = check?.item;
+  return <aside className="inspector summary" aria-label="Selected Pokémon">
+    <div className="portrait"><Sprite look={facts} /></div>
+    <div>
+      <h2>{name} <span className="muted">{GENDER[facts.gender] ?? ''}</span></h2>
+      <p className="muted">{[name !== facts.speciesName && facts.speciesName, `Lv. ${facts.level}`, facts.types?.join(' / '), facts.shiny && 'Shiny'].filter(Boolean).join(' · ')}</p>
+      <dl>
+        <dt>In</dt><dd>{where}</dd>
+        {facts.nature && <><dt>Nature</dt><dd>{facts.nature}</dd></>}
+        {facts.ability && <><dt>Ability</dt><dd>{facts.ability}</dd></>}
+        <dt>Held item</dt><dd>{facts.item || 'None'}</dd>
+        {facts.ball && <><dt>Poké Ball</dt><dd>{facts.ball}</dd></>}
+        <dt>Original Trainer</dt><dd>{facts.originalTrainer || 'Unknown'}</dd>
+        {facts.originGame && <><dt>Origin</dt><dd>{facts.originGame}</dd></>}
+        {met && <><dt>Met</dt><dd>{met}</dd></>}
+        {facts.moves?.length > 0 && <><dt>Moves</dt><dd>{facts.moves.join(', ')}</dd></>}
+        {awards && <><dt>Awards</dt><dd>{awards}</dd></>}
+        {facts.fatefulEncounter && <><dt>Encounter</dt><dd>Fateful encounter</dd></>}
+      </dl>
+    </div>
+    <div className="check" aria-live="polite">
+      {check?.note && <p className="muted">{check.note}</p>}
+      {check?.error && <p className="error">{check.error}</p>}
+      {item && (item.refusal ? <p className="error">Can’t move: {item.refusal}</p> : <>
+        <p>{item.move.kind === 'deposit' ? 'Can move to the Atlas Bank.' : 'Can enter this save.'}{item.returning && ' Atlas recognizes it; its history continues.'}</p>
+        {item.backwards && <p><strong>Backward transfer.</strong> Not an official route.</p>}
+        {[...item.changes, ...item.warnings].map(line => <p key={line} className="muted">{line}</p>)}
+        {item.legality && <p className="muted">Legality check: {item.legality}</p>}
+      </>)}
+      {!check && <p className="muted">Checking…</p>}
+    </div>
+  </aside>;
+}
 
 export function Transfer({ state, setState, initialSave, initialBank }: {
   state: State; setState: (s: State) => void; initialSave?: string; initialBank?: string;
@@ -85,6 +126,41 @@ export function Transfer({ state, setState, initialSave, initialBank }: {
   const dragLook = drag.ghost && (drag.ghost.from === 'save'
     ? box?.pokemon.find(x => x.slot === Number(drag.ghost!.key))
     : state.bank.entries.find(e => e.id === drag.ghost!.key));
+
+  // The selected Pokémon, and the host's dry run of moving it now. Nothing is written by a preview.
+  const selectedSave = fromSave !== undefined ? box?.pokemon.find(x => x.slot === fromSave) : undefined;
+  const [bankFacts, setBankFacts] = useState<{ id: string; data: BankFacts }>();
+  const [check, setCheck] = useState<{ key: string; item?: BatchItem; error?: string; note?: string }>();
+  const checkKey = selectedSave ? `s:${box?.index}:${fromSave}:${contents?.hash}` : fromBank ? `b:${fromBank}:${box?.index}:${contents?.hash}` : '';
+  useEffect(() => {
+    if (!fromBank) return;
+    let live = true;
+    request<BankFacts>('bank_detail', { bankId: fromBank }).then(data => { if (live) setBankFacts({ id: fromBank, data }); }).catch(() => {});
+    return () => { live = false; };
+  }, [fromBank]);
+  useEffect(() => {
+    if (!checkKey || !contents || !box) return;
+    let live = true;
+    const done = (result: { item?: BatchItem; error?: string; note?: string }) => { if (live) setCheck({ key: checkKey, ...result }); };
+    let move: Move | undefined;
+    if (selectedSave) {
+      const bankSlot = firstFree(30, freeBankSlot);
+      if (bankSlot === undefined) { done({ note: 'This Bank box is full. Choose another box to store it.' }); return; }
+      move = { kind: 'deposit', box: box.index, slot: selectedSave.slot, bankBox, bankSlot };
+    } else if (fromBank) {
+      const slot = firstFree(box.slotCount, freeSaveSlot);
+      if (slot === undefined) { done({ note: `No free slot in ${box.name}. Choose another box to check it.` }); return; }
+      move = { kind: 'withdraw', box: box.index, slot, bankId: fromBank };
+    }
+    if (!move) return;
+    request<BatchPlan>('preview_batch', { saveId, expectedHash: contents.hash, moves: [move] })
+      .then(plan => done({ item: plan.items[0] }))
+      .catch(e => done({ error: text(e) }));
+    return () => { live = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [checkKey, bankBox, staged.length]);
+  const summary = selectedSave ? { facts: selectedSave as Pokemon, where: `${state.saves.find(s => s.id === saveId)?.name ?? 'This save'}, ${box?.name}` }
+    : fromBank ? { facts: bankFacts?.id === fromBank ? bankFacts.data : undefined, where: `Atlas Bank, box ${(chosenBank?.box ?? 0) + 1}` } : undefined;
 
   const reviewMoves = () => run(async () => {
     if (!contents) return;
@@ -199,6 +275,8 @@ export function Transfer({ state, setState, initialSave, initialBank }: {
         <footer><span>{chosenBank ? `${chosenBank.speciesName} · from ${chosenBank.sourceName}` : `${state.bank.entries.length} stored`}</span></footer>
       </section>
     </div>
+
+    {summary && <Summary facts={summary.facts} where={summary.where} check={check?.key === checkKey ? check : undefined} />}
 
     {drag.ghost && dragLook && <div className="drag-ghost" aria-hidden="true" style={{ left: drag.ghost.x, top: drag.ghost.y }}><Sprite look={dragLook} /></div>}
 

@@ -180,16 +180,27 @@ public sealed class AtlasHost : IDisposable
             index = g.Key,
             name = session.SupportsBoxTools && !string.IsNullOrWhiteSpace(session.GetBoxName(g.Key)) ? session.GetBoxName(g.Key).Trim() : $"Box {g.Key + 1}",
             slotCount = g.Count(),
-            pokemon = g.Where(s => s.Species is > 0).Select(s => Describe(session.ReadEntity(s.Box, s.Slot))).ToList(),
+            pokemon = g.Where(s => s.Species is > 0).Select(s => Describe(session, s.Box, s.Slot)).ToList(),
         }).ToList();
         return new { saveId, hash = sha, readOnlyReason = writer.WhyWritesAreRefused(saveId, snapshot), boxes };
     }
 
     private static string Named(IReadOnlyList<string> names, int id) => id > 0 && id < names.Count ? names[id] : "";
 
-    private static object Describe(EntityDetail d)
+    private static T? Optional<T>(Func<T> read) where T : class
     {
+        // Older formats have no met block or ribbons; that is shown as unknown, never guessed.
+        try { return read(); } catch (Exception e) when (e is NotSupportedException or InvalidOperationException or ArgumentException) { return null; }
+    }
+
+    /// <summary>Read-only facts PKForge decodes for one record. Nothing here changes the record.</summary>
+    private static object Describe(ISaveEngineSession session, int box, int slot)
+    {
+        var d = session.ReadEntity(box, slot);
         var strings = PKHeX.Core.GameInfo.GetStrings("en");
+        var met = Optional(() => session.GetMetInfo(box, slot));
+        var awards = Optional(() => session.GetRibbons(box, slot)) ?? [];
+        static string At(IReadOnlyList<string> names, int id) => id >= 0 && id < names.Count ? names[id] : "";
         return new
         {
             d.Slot, d.Species, speciesName = d.SpeciesName, nickname = d.Nickname.Trim(), d.Level, d.Form, shiny = d.IsShiny,
@@ -199,6 +210,15 @@ public sealed class AtlasHost : IDisposable
             item = Named(strings.Item, d.HeldItem),
             moves = new[] { d.Move1, d.Move2, d.Move3, d.Move4 }.Select((id, i) => d.MoveNames?[i] ?? Named(strings.Move, id))
                 .Where(name => name.Length > 0).ToList(),
+            types = (d.Types ?? []).Select(t => At(strings.Types, t)).Where(t => t.Length > 0).Distinct().ToList(),
+            ball = Named(strings.balllist, d.Ball),
+            originGame = met?.VersionName ?? "",
+            metLocation = met?.MetLocationName ?? "",
+            metLevel = met?.MetLevel ?? 0,
+            metDate = met is { SupportsMetDate: true } ? met.MetDate : "",
+            fatefulEncounter = met?.Fateful ?? false,
+            ribbons = awards.Count(r => !r.IsMark && r.Value > 0),
+            marks = awards.Count(r => r.IsMark && r.Value > 0),
         };
     }
 
@@ -208,7 +228,7 @@ public sealed class AtlasHost : IDisposable
         var entry = bank.GetAll().FirstOrDefault(e => e.Id == bankId) ?? throw new InvalidOperationException("That Pokémon is not in the Bank.");
         using var session = engine.OpenEntitySession(bank.GetData(bankId), entry.Info.SourceName, entry.Info.Format)
             ?? throw new InvalidOperationException("This record cannot be shown in detail.");
-        var facts = Describe(session.ReadEntity(0, 0));
+        var facts = Describe(session, 0, 0);
         var identity = identities.InBank(bankId);
         // The journey is only what Atlas itself observed.
         var journey = History().Where(h => identity is not null && h.Move?.IdentityId == identity.Id && h.Operation.Status == "committed")

@@ -72,8 +72,12 @@ it('offers a clean first run without invented games', async () => {
 });
 
 it('stages without calling the backend and can undo', async () => {
-  await stage();
-  expect(calls('preview_batch')).toHaveLength(0);
+  fireEvent.click(await openTransfer());
+  // Selecting asks the host for a dry run (the inspector); staging itself adds no call.
+  await screen.findByText('Can move to the Atlas Bank.');
+  const checks = calls('preview_batch').length;
+  fireEvent.click(screen.getByRole('button', { name: 'Empty Bank slot 1' }));
+  expect(calls('preview_batch')).toHaveLength(checks);
   fireEvent.click(screen.getByRole('button', { name: 'Eevee staged into Bank slot 1' }));
   expect(screen.queryByRole('button', { name: /^Apply / })).not.toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Eevee, save slot 1' })).toBeInTheDocument();
@@ -216,4 +220,15 @@ it('adds a new playthrough only after its first save is reviewed', async () => {
   expect(confirmImport).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: 'Add' }));
   await waitFor(() => expect(confirmImport).toHaveBeenCalledWith('t9', 'FireRed'));
+});
+
+it('summarises the selected Pokémon from the host and its own dry run', async () => {
+  items = [{ ...item, changes: ['Held item goes to escrow.'] }];
+  fireEvent.click(await openTransfer());
+  const summary = await screen.findByRole('complementary', { name: 'Selected Pokémon' });
+  expect(summary).toHaveTextContent('Eevee');
+  expect(summary).toHaveTextContent('Lv. 20');
+  expect(await screen.findByText('Held item goes to escrow.')).toBeInTheDocument();
+  expect(calls('preview_batch')[0]![1]).toMatchObject({ saveId: 's1', expectedHash: 'abc', moves: [{ kind: 'deposit', box: 0, slot: 0 }] });
+  expect(calls('apply_batch')).toHaveLength(0);
 });

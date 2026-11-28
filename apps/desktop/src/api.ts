@@ -9,6 +9,9 @@ export type State = { saves: Save[]; bank: { boxCount: number; entries: BankEntr
 export type Pokemon = {
   slot: number; species: number; form: number; gender: number; speciesName: string; nickname: string; level: number; shiny: boolean;
   originalTrainer: string; ivs: number[]; evs: number[]; nature: string; ability: string; item: string; moves: string[];
+  /** Read-only facts PKForge decodes; empty or 0 where the format does not record them. */
+  types?: string[]; ball?: string; originGame?: string; metLocation?: string; metLevel?: number; metDate?: string;
+  fatefulEncounter?: boolean; ribbons?: number; marks?: number;
 };
 export type Journey = { at: string; kind: 'deposit' | 'withdraw'; saveName: string | null };
 export type BankFacts = Pokemon & { atlasId: string | null; journey: Journey[] };

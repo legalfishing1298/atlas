@@ -30,3 +30,7 @@ limitations and the pending production allowlist integration.
 - `add_game()` opens the system picker and returns the registered game or null. `game_library()` lists registered games, each with `game` (the Pokémon game its header identifies, or null), `found` (file still present) and `saves` (managed save ids that play from this file).
 - `play_new(gameId)` runs a recognised, installed game with no save in a private folder under `new-games/`. Result `{outcome:"none"}` when the game saved nothing (the folder is removed), or `{outcome:"saved", import}` where `import` is the same review as `prepare_save_import`. Nothing is added until `confirm_save_import(token, name)`, which then links the new save to the game file. The played file stays in `new-games/` either way.
 - Files dropped on the window are read by Rust from the system drop event (the page never passes a path) and registered with the same header checks. The host emits `atlas:drop-hover` (boolean) and `atlas:games-added` (`{added, errors}`).
+
+# Pokémon facts
+
+`read_save` box entries and `bank_detail` include read-only `types`, `ball`, `originGame`, `metLocation`, `metLevel`, `metDate` (empty when the format has no date), `fatefulEncounter`, `ribbons` and `marks` (counts of earned ones), decoded by PKForge. They are display facts; transfer decisions still come from `preview_batch`.

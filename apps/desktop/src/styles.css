@@ -143,3 +143,7 @@ img.game-icon{object-fit:cover}img.game-icon.pixel{image-rendering:pixelated}
 .drop-target{position:fixed;inset:0;z-index:70;display:grid;place-content:center;justify-items:center;gap:14px;background:color-mix(in srgb,var(--bg) 88%,transparent);font-weight:600;pointer-events:none}
 .drop-target .cart{width:150px}
 .page-head .quiet{margin-left:auto}
+/* Transfers: the selected Pokémon and what moving it would do. */
+.inspector.summary{grid-template-columns:150px minmax(0,1fr) minmax(0,260px);align-items:start;gap:18px;max-width:1000px}
+.inspector.summary .check{display:grid;gap:6px;font-size:13px}
+@media (max-width:900px){.inspector.summary{grid-template-columns:120px minmax(0,1fr)}.inspector.summary .check{grid-column:1 / -1}}

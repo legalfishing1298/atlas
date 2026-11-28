@@ -118,6 +118,12 @@ Gaps: cancelling the review of a new game's first save keeps the file in `new-ga
 
 Design: the user rejected the Game Boy Color cartridge look (whole concept, too sparse, preferred the earlier Apple Games style) and parked design work. `DESIGN.md` still describes it until a new direction is chosen.
 
+## Transfer page Pokémon summary (2026-11-27)
+
+Selecting a Pokémon on Transfers (save or Bank) shows a compact summary: sprite, name, species, level, gender, type, nature, ability, held item, Poké Ball, Original Trainer, origin game, met location, level and date, moves, ribbon and mark counts, and fateful encounter. Below it, the host's own dry run (`preview_batch`, which writes nothing) of moving it now: whether it can move, changes, warnings, backward-transfer and legality notes. Withdrawals are checked against the first free slot of the shown box. The host's Pokémon description gains `types`, `ball`, `originGame`, `metLocation`, `metLevel`, `metDate`, `fatefulEncounter`, `ribbons`, `marks`, read through PKForge (`GetMetInfo`, `GetRibbons`); formats without them report empty values, never guesses.
+
+Verified: host 26/26 (new: summary facts on a generated Emerald Eevee), interface 16/16 (new: summary and dry run; staging adds no call). Not checked on screen. Not built yet: protection status (no protection feature exists), the full profile page and double-click to open it, multi-select batch summary.
+
 ## Known gaps
 
 - Interface gaps: no full Pokémon profile (double-click), multi-select, folders, filters/sorting, LivingDex, playthroughs.
@@ -129,7 +135,7 @@ Design: the user rejected the Game Boy Color cartridge look (whole concept, too 
 
 ## Next
 
-Gameplay check of a new FireRed playthrough by the owner; then the Transfer page Pokémon summary, dedicated Pokémon profiles, ribbons and journey. Then merge to `main` (with approval), a Steam Deck build and a hardware check.
+Gameplay check of a new FireRed playthrough by the owner; then dedicated Pokémon profiles (with double-click from Transfers), ribbons and journey, and multi-select on Transfers. Then merge to `main` (with approval), a Steam Deck build and a hardware check.
 
 # Codex compatibility milestone — 2026-11-27
 

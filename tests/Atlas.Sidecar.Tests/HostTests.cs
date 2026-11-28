@@ -107,6 +107,18 @@ public sealed class HostTests : IDisposable
         Assert.Equal(2, J(await host.BackupsAsync(saveId)).GetArrayLength());
     }
 
+    [Fact] public void BoxedPokemonCarryReadOnlySummaryFacts()
+    {
+        using var host = Open();
+        var emerald = Import(host, "Hoenn", Fixture(GameVersion.E, true));
+        var eevee = J(host.ReadSave(emerald)).GetProperty("boxes")[0].GetProperty("pokemon")[0];
+        Assert.Equal(["Normal"], eevee.GetProperty("types").EnumerateArray().Select(t => t.GetString()!).ToArray());
+        Assert.Equal("Poké Ball", eevee.GetProperty("ball").GetString());
+        Assert.Contains("Emerald", eevee.GetProperty("originGame").GetString());
+        Assert.Equal(0, eevee.GetProperty("ribbons").GetInt32());
+        Assert.Equal(0, eevee.GetProperty("marks").GetInt32());
+    }
+
     [Fact] public async Task StaleDuplicateAndOccupiedRequestsAreRejected()
     {
         using var host = Open();
