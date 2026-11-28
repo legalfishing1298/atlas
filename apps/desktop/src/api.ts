@@ -76,3 +76,13 @@ export const onDropHover = (handle: (over: boolean) => void) =>
 export type PokemonNotes = { favorite: boolean; protected: boolean; notes: string; tags: string[]; teams: string[] };
 export const pokemonNotes = (atlasId: string) => request<PokemonNotes>('pokemon_notes', { atlasId });
 export const setPokemonNotes = (atlasId: string, notes: PokemonNotes) => request<PokemonNotes>('set_pokemon_notes', { atlasId, notes });
+
+/** One permanent Pokémon wherever it is now. Read-only; the journey is only what Atlas observed. */
+export type PokemonProfile = Pokemon & {
+  atlasId: string; where: string; stats: number[]; abilityEffect: string;
+  moveDetails: { id: number; name: string; type: string; category: string; power: number; accuracy: number; pp: number; effect: string }[];
+  ribbonList: { id: string; name: string; isMark: boolean; earned: boolean; count: number | null; obtainable: boolean }[];
+  journey: { at: string; kind: 'registered' | 'deposit' | 'withdraw' | 'update'; saveName: string | null; game: string | null }[];
+  notes: PokemonNotes;
+};
+export const pokemonProfile = (atlasId: string) => request<PokemonProfile>('pokemon_profile', { atlasId });

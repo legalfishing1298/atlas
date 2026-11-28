@@ -38,3 +38,5 @@ limitations and the pending production allowlist integration.
 # Atlas notes
 
 `pokemon_notes {atlasId}` returns `{favorite, protected, notes, tags, teams}` for a known identity. `set_pokemon_notes {atlasId, notes}` validates and stores them (Atlas data only). A protected Pokémon's deposit or withdrawal is refused in `preview_batch` and `apply_batch`. Boxed save records include `atlasId` (null when unknown or ambiguous) and `protected`; Bank entries include `protected`.
+
+`pokemon_profile {atlasId}` returns the Pokémon's facts plus `where`, `stats`, `abilityEffect`, `moveDetails`, `ribbonList` (`earned`, `count`, `obtainable`), `journey` (observed steps only) and `notes`. Errors when Atlas does not know the identity or cannot find it exactly once in its save.

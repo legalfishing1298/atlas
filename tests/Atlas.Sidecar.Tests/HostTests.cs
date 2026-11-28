@@ -143,6 +143,33 @@ public sealed class HostTests : IDisposable
         Assert.Equal(data, Convert.ToBase64String(J(host.ReadSave(saveId)).GetProperty("boxes")[0].GetProperty("pokemon")[0].GetProperty("ivs").GetRawText().Select(c => (byte)c).ToArray()));
     }
 
+    [Fact] public async Task AProfileFollowsOnePokemonWhereverItIs()
+    {
+        using var host = Open();
+        var saveId = Import(host, "Hoenn", Fixture(GameVersion.E, true));
+        await host.DepositAsync(NewId(), saveId, 0, 0, HashOf(host, saveId));
+        var atlasId = Bank(host)[0].GetProperty("atlasId").GetGuid();
+        var inBank = J(host.PokemonProfile(atlasId));
+        Assert.Equal("Eevee", inBank.GetProperty("speciesName").GetString());
+        Assert.StartsWith("Atlas Bank", inBank.GetProperty("where").GetString());
+        var tackle = inBank.GetProperty("moveDetails")[0];
+        Assert.Equal("Tackle", tackle.GetProperty("name").GetString());
+        Assert.Equal("Normal", tackle.GetProperty("type").GetString());
+        Assert.True(tackle.GetProperty("pp").GetInt32() > 0);
+        Assert.True(inBank.GetProperty("ribbonList").GetArrayLength() > 0); // Gen 3 has contest and other ribbons
+        Assert.DoesNotContain(inBank.GetProperty("ribbonList").EnumerateArray(), r => r.GetProperty("earned").GetBoolean());
+        var steps = inBank.GetProperty("journey").EnumerateArray().Select(j => j.GetProperty("kind").GetString()!).ToArray();
+        Assert.Equal(["registered", "deposit"], steps);
+
+        var bankId = Bank(host)[0].GetProperty("id").GetGuid();
+        await host.WithdrawAsync(NewId(), bankId, saveId, 0, 0, HashOf(host, saveId));
+        var inSave = J(host.PokemonProfile(atlasId));
+        Assert.Equal("Hoenn, box 1", inSave.GetProperty("where").GetString());
+        Assert.Equal(3, inSave.GetProperty("journey").GetArrayLength());
+        Assert.Contains("Emerald", inSave.GetProperty("journey")[2].GetProperty("game").GetString());
+        Assert.Throws<InvalidOperationException>(() => host.PokemonProfile(Guid.NewGuid()));
+    }
+
     [Fact] public void BoxedPokemonCarryReadOnlySummaryFacts()
     {
         using var host = Open();

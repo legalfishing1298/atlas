@@ -157,7 +157,8 @@ it('replaces a save only after the review is confirmed', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Replace' }));
   expect(await screen.findByRole('alert')).toHaveTextContent('Response interrupted');
   expect(screen.queryByText('Save updated.')).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: 'Replace' }));
+  // The button reads "Working…" until the failed attempt settles.
+  fireEvent.click(await screen.findByRole('button', { name: 'Replace' }));
   expect(await screen.findByText('Save updated.')).toBeInTheDocument();
   expect(confirmUpdate).toHaveBeenNthCalledWith(2, 't1');
 });

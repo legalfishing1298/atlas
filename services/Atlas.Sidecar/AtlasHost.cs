@@ -60,6 +60,7 @@ public sealed class AtlasHost : IDisposable
             "backups" => await BackupsAsync(Text("saveId")),
             "bank_detail" => BankDetail(p.GetProperty("bankId").GetGuid()),
             "pokemon_notes" => PokemonNotesFor(p.GetProperty("atlasId").GetGuid()),
+            "pokemon_profile" => PokemonProfile(p.GetProperty("atlasId").GetGuid()),
             "set_pokemon_notes" => SetPokemonNotes(p.GetProperty("atlasId").GetGuid(),
                 p.GetProperty("notes").Deserialize<PokemonNotes>(new JsonSerializerOptions(JsonSerializerDefaults.Web)) ?? new()),
             "export_save" => ExportSave(Text("saveId"), Text("path")),
@@ -250,6 +251,81 @@ public sealed class AtlasHost : IDisposable
     {
         PokemonNotesFor(atlasId);
         return notes.Set(atlasId, value);
+    }
+
+    private sealed record ProfileMove(int Id, string Name, string Type, string Category, int Power, int Accuracy, int PP, string Effect);
+    private sealed record ProfileRibbon(string Id, string Name, bool IsMark, bool Earned, int? Count, bool Obtainable);
+    private sealed record JourneyStep(DateTimeOffset At, string Kind, string? SaveName, string? Game);
+
+    /// <summary>
+    /// Everything Atlas can show about one permanent Pokémon, wherever it is now. Read-only: the record is
+    /// decoded by PKForge from its current location; the journey is only what Atlas itself observed.
+    /// </summary>
+    public object PokemonProfile(Guid atlasId)
+    {
+        var identity = identities.All().FirstOrDefault(i => i.Id == atlasId) ?? throw new InvalidOperationException("Atlas does not know that Pokémon.");
+        ISaveEngineSession session;
+        int box = 0, slot = 0;
+        string where;
+        if (identity.Location.Kind == "bank")
+        {
+            var entry = bank.GetAll().FirstOrDefault(e => e.Id == identity.Location.BankId) ?? throw new InvalidOperationException("That Pokémon is not in the Bank.");
+            session = engine.OpenEntitySession(bank.GetData(entry.Id), entry.Info.SourceName, entry.Info.Format)
+                ?? throw new InvalidOperationException("This record cannot be shown in detail.");
+            where = $"Atlas Bank, box {entry.Box + 1}";
+        }
+        else
+        {
+            var save = Find(identity.Location.SaveId ?? "");
+            session = engine.OpenSession(Current(save.Id).Bytes, save.Filename);
+            var found = session.Snapshot.Slots.Where(s => s.Box >= 0 && s.Species is > 0).Where(s =>
+            {
+                var export = session.ExportSlot(s.Box, s.Slot);
+                var print = Fingerprint.Of(export.Data, export.Format);
+                return identity.Prints.Any(p => p.Matches(print));
+            }).Take(2).ToList();
+            // Played elsewhere, released or traded since: say so rather than show the wrong record.
+            if (found.Count != 1) { session.Dispose(); throw new InvalidOperationException($"Atlas can’t find this Pokémon in {save.Name} right now."); }
+            (box, slot) = (found[0].Box, found[0].Slot);
+            where = $"{save.Name}, box {box + 1}";
+        }
+        using (session)
+        {
+            var d = session.ReadEntity(box, slot);
+            var strings = PKHeX.Core.GameInfo.GetStrings("en");
+            static string At(IReadOnlyList<string> names, int id) => id >= 0 && id < names.Count ? names[id] : "";
+            var info = new MonInfoService();
+            var moves = new[] { d.Move1, d.Move2, d.Move3, d.Move4 }.Where(m => m > 0).Select((m, i) =>
+                info.GetMove(session, m) is { } move
+                    ? new ProfileMove(m, d.MoveNames?[i] ?? Named(strings.Move, m), At(strings.Types, move.Type), move.Category.ToString(), move.Power, move.Accuracy, move.PP, move.Effect)
+                    : new ProfileMove(m, d.MoveNames?[i] ?? Named(strings.Move, m), "", "", 0, 0, 0, "")).ToList();
+            var obtainable = Optional(() => session.GetObtainableRibbonMaxima(box, slot)) ?? new Dictionary<string, int>();
+            var ribbons = (Optional(() => session.GetRibbons(box, slot)) ?? [])
+                .Select(r => new ProfileRibbon(r.Id, r.Name, r.IsMark, r.Value > 0, r.MaxValue > 1 ? r.Value : null, obtainable.ContainsKey(r.Id))).ToList();
+            var saves = Saves();
+            var games = new Dictionary<string, string?>();
+            string? GameOf(string saveId)
+            {
+                if (games.TryGetValue(saveId, out var known)) return known;
+                var save = saves.FirstOrDefault(x => x.Id == saveId);
+                try { return games[saveId] = save is null ? null : engine.TryDescribe(Current(saveId).Bytes, save.Filename)?.GameName; }
+                catch (Exception e) when (e is IOException or InvalidOperationException) { return games[saveId] = null; }
+            }
+            var journey = new List<JourneyStep> { new(identity.FirstSeenAt, "registered", null, null) };
+            journey.AddRange(History().Where(h => h.Move?.IdentityId == atlasId && h.Operation.Status == "committed").OrderBy(h => h.Operation.At)
+                .Select(h => new JourneyStep(h.Operation.At, h.Move!.Kind, saves.FirstOrDefault(x => x.Id == h.Operation.SaveId)?.Name, GameOf(h.Operation.SaveId))));
+            var json = JsonSerializer.SerializeToNode(Describe(session, box, slot), new JsonSerializerOptions(JsonSerializerDefaults.Web))!.AsObject();
+            var web = new JsonSerializerOptions(JsonSerializerDefaults.Web);
+            json["atlasId"] = atlasId.ToString();
+            json["where"] = where;
+            json["stats"] = JsonSerializer.SerializeToNode(d.Stats ?? [], web);
+            json["abilityEffect"] = PKForge.Domain.DexFacts.Ability(d.Ability) ?? "";
+            json["moveDetails"] = JsonSerializer.SerializeToNode(moves, web);
+            json["ribbonList"] = JsonSerializer.SerializeToNode(ribbons, web);
+            json["journey"] = JsonSerializer.SerializeToNode(journey, web);
+            json["notes"] = JsonSerializer.SerializeToNode(notes.Get(atlasId), web);
+            return json;
+        }
     }
 
     private void RequireUnprotected(Guid atlasId, string name)

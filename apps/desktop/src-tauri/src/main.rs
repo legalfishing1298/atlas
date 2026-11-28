@@ -52,6 +52,8 @@ const METHODS: &[&str] = &[
     // Atlas-only notes about a Pokémon; the host refuses moves of protected ones.
     "pokemon_notes",
     "set_pokemon_notes",
+    // Read-only: one Pokémon wherever it is, with its observed journey.
+    "pokemon_profile",
     // Read-only per-game evidence (Codex); informational, never enables actions.
     "compatibility",
     "read_save",
@@ -673,6 +675,7 @@ mod tests {
         assert!(allowed_method("apply_batch"));
         assert!(allowed_method("bank_detail"));
         assert!(allowed_method("pokemon_notes"));
+        assert!(allowed_method("pokemon_profile"));
         assert!(allowed_method("set_pokemon_notes"));
         assert!(allowed_method("compatibility"));
     }

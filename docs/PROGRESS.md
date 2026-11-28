@@ -130,6 +130,14 @@ Each permanent Atlas Pokémon can carry Atlas-only notes in `pokemon-notes.json`
 
 Verified: host 27/27 (new: protection blocks preview and withdraw, save unchanged; notes cleaned and validated; notes survive leaving and re-entering a save), Rust 13/13, interface 16/16.
 
+## Pokémon profile data (2026-11-27, backend only)
+
+Host method `pokemon_profile {atlasId}` (allowlisted) returns one permanent Pokémon wherever it is now (Bank, or found in its save by fingerprint; if a save no longer holds it exactly once, it says so instead of guessing). It includes the summary facts, current stats, ability effect text, moves with type, category, power, accuracy, PP and effect (PKForge's `MonInfoService` and `DexFacts`), every ribbon and mark the format supports with earned, count and whether this Pokémon can still earn it (PKForge `GetRibbons` and `GetObtainableRibbonMaxima`), the journey Atlas observed (first registration, then committed deposits and withdrawals with save and game names) and Atlas notes. TypeScript type `PokemonProfile`. No profile page yet: it waits for a design direction.
+
+Verified: host 28/28 (new: profile from Bank and from a save after withdrawal, journey steps, move details, unknown id refused).
+
+Gaps: no ribbon descriptions or requirements (PKForge and PKHeX carry names only; a sourced dataset is needed, not invented text); no archived or historical attributes from PKForge's Pokémon History yet; evolutions, level milestones and ribbon events are not recorded as journey steps (Atlas only records its own moves; detecting them needs before/after comparison on save updates); radar chart and Ribbon Master progress are interface work.
+
 ## Known gaps
 
 - Interface gaps: no full Pokémon profile (double-click), multi-select, folders, filters/sorting, LivingDex, playthroughs.
