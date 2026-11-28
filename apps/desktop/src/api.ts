@@ -46,7 +46,7 @@ export const loadSprite = (look: { species: number; form: number; shiny: boolean
 
 export type GameFile = { file: string | null; found: boolean; lastPlayed: number | null };
 export type PlayResult = { outcome: 'updated' | 'unchanged' | 'refused'; missing: string[]; message: string | null; state: State };
-export const emulatorStatus = () => invoke<{ available: boolean; name: string; adapters?: { name: string; available: boolean }[] }>('emulator_status');
+export const emulatorStatus = () => invoke<{ available: boolean; name: string; adapters?: { name: string; available: boolean; path?: string | null }[] }>('emulator_status');
 export const gameFiles = () => invoke<Record<string, GameFile>>('games');
 export const chooseRom = (saveId: string) => invoke<boolean>('choose_rom', { saveId });
 export const playGame = (saveId: string) => invoke<PlayResult>('play', { saveId });
@@ -86,3 +86,6 @@ export type PokemonProfile = Pokemon & {
   notes: PokemonNotes;
 };
 export const pokemonProfile = (atlasId: string) => request<PokemonProfile>('pokemon_profile', { atlasId });
+
+/** Opens the system picker so the user can point Atlas at melonDS wherever it is installed. */
+export const locateEmulator = (name: 'melonDS') => invoke<boolean>('locate_emulator', { name });

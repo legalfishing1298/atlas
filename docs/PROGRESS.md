@@ -138,6 +138,12 @@ Verified: host 28/28 (new: profile from Bank and from a save after withdrawal, j
 
 Gaps: no ribbon descriptions or requirements (PKForge and PKHeX carry names only; a sourced dataset is needed, not invented text); no archived or historical attributes from PKForge's Pokémon History yet; evolutions, level milestones and ribbon events are not recorded as journey steps (Atlas only records its own moves; detecting them needs before/after comparison on save updates); radar chart and Ribbon Master progress are interface work.
 
+## melonDS on every desktop platform (2026-11-28)
+
+melonDS sessions now run isolated on macOS, Windows, Linux and Steam Deck (previously macOS only), with the same private-configuration rule per platform (see EMULATOR_MANUAL_TESTS.md). Discovery adds the Flathub app (`net.kuribo64.melonDS`) and a user-chosen location (Settings > melonDS > Locate…, stored in `device-config/emulators.json`, validated as melonDS). Upstream facts recorded in UPSTREAM.md. Branch `feature/melonds-everywhere`.
+
+Verified: Rust 15/15 (new: located melonDS found and other programs refused; Linux settings stay in the session), interface 16/16, `npm run verify`. **Blocker:** melonDS is not installed here (the Homebrew cask is disabled for failing Gatekeeper), so no session has run on any platform; the owner installs it from the official site and runs the manual steps.
+
 ## Known gaps
 
 - Interface gaps: no full Pokémon profile (double-click), multi-select, folders, filters/sorting, LivingDex, playthroughs.

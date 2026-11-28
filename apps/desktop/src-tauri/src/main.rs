@@ -577,6 +577,7 @@ fn main() {
             pokemon_sprite,
             game_icon,
             launcher::emulator_status,
+            launcher::locate_emulator,
             launcher::games,
             game_library::add_game,
             game_library::game_library,

@@ -8,7 +8,7 @@ vi.mock('./api', () => ({
   spritePackStatus: vi.fn(), chooseSpritePack: vi.fn(), loadSprite: vi.fn(), exportSave: vi.fn(), prepareUpdate: vi.fn(), confirmUpdate: vi.fn(),
   emulatorStatus: vi.fn(), gameFiles: vi.fn(), chooseRom: vi.fn(), playGame: vi.fn(), finishSession: vi.fn(), discardSession: vi.fn(),
   setFullscreen: vi.fn(), isFullscreen: vi.fn(), loadGameIcon: vi.fn(),
-  addGame: vi.fn(), gameLibrary: vi.fn(), playNew: vi.fn(),
+  addGame: vi.fn(), gameLibrary: vi.fn(), playNew: vi.fn(), locateEmulator: vi.fn(),
   onGamesAdded: vi.fn(() => Promise.resolve(() => {})), onDropHover: vi.fn(() => Promise.resolve(() => {})),
 }));
 
