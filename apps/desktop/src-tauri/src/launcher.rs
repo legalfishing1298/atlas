@@ -143,7 +143,7 @@ fn find_melonds() -> Option<(PathBuf, Vec<String>)> {
     candidates.into_iter().find(|p| p.is_file()).map(|p| (p, Vec::new()))
 }
 
-fn validate_nds_header(header: &[u8; 0x160], file_size: u64) -> Result<(), String> {
+pub(crate) fn validate_nds_header(header: &[u8; 0x160], file_size: u64) -> Result<(), String> {
     let mut crc = 0xffffu16;
     for &byte in &header[..0x15e] {
         crc ^= byte as u16;
