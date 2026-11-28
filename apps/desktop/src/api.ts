@@ -3,7 +3,7 @@ import { getCurrentWindow } from '@tauri-apps/api/window';
 import { listen } from '@tauri-apps/api/event';
 
 export type Save = { id: string; name: string; filename: string; session?: 'playing' | 'refused' | null; game: string | null; generation: number | null; trainer: string | null };
-export type BankEntry = { id: string; box: number; slot: number; species: number; form: number; gender: number; speciesName: string; nickname: string; level: number; shiny: boolean; generation: number; sourceName: string; addedUtc: string };
+export type BankEntry = { id: string; atlasId?: string | null; protected?: boolean; box: number; slot: number; species: number; form: number; gender: number; speciesName: string; nickname: string; level: number; shiny: boolean; generation: number; sourceName: string; addedUtc: string };
 export type Operation = { id: string; kind: 'deposit' | 'withdraw' | 'update'; status: 'prepared' | 'committed' | 'aborted' | 'conflict'; at: string; speciesName: string; saveName: string | null };
 export type State = { saves: Save[]; bank: { boxCount: number; entries: BankEntry[] }; operations: Operation[]; needsAttention: boolean };
 export type Pokemon = {
@@ -12,6 +12,8 @@ export type Pokemon = {
   /** Read-only facts PKForge decodes; empty or 0 where the format does not record them. */
   types?: string[]; ball?: string; originGame?: string; metLocation?: string; metLevel?: number; metDate?: string;
   fatefulEncounter?: boolean; ribbons?: number; marks?: number;
+  /** Set on boxed save records Atlas recognises. */
+  atlasId?: string | null; protected?: boolean;
 };
 export type Journey = { at: string; kind: 'deposit' | 'withdraw'; saveName: string | null };
 export type BankFacts = Pokemon & { atlasId: string | null; journey: Journey[] };
@@ -69,3 +71,8 @@ export const onGamesAdded = (handle: (result: { added: { title: string }[]; erro
   isTauri() ? listen<{ added: { title: string }[]; errors: string[] }>('atlas:games-added', e => handle(e.payload)) : Promise.resolve(() => {});
 export const onDropHover = (handle: (over: boolean) => void) =>
   isTauri() ? listen<boolean>('atlas:drop-hover', e => handle(e.payload)) : Promise.resolve(() => {});
+
+/** Atlas-only notes about one permanent Pokémon. Protected Pokémon are refused by the host's transfer checks. */
+export type PokemonNotes = { favorite: boolean; protected: boolean; notes: string; tags: string[]; teams: string[] };
+export const pokemonNotes = (atlasId: string) => request<PokemonNotes>('pokemon_notes', { atlasId });
+export const setPokemonNotes = (atlasId: string, notes: PokemonNotes) => request<PokemonNotes>('set_pokemon_notes', { atlasId, notes });

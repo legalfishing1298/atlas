@@ -124,6 +124,12 @@ Selecting a Pokémon on Transfers (save or Bank) shows a compact summary: sprite
 
 Verified: host 26/26 (new: summary facts on a generated Emerald Eevee), interface 16/16 (new: summary and dry run; staging adds no call). Not checked on screen. Not built yet: protection status (no protection feature exists), the full profile page and double-click to open it, multi-select batch summary.
 
+## Atlas notes and protection (2026-11-27)
+
+Each permanent Atlas Pokémon can carry Atlas-only notes in `pokemon-notes.json`, keyed by identity and separate from native data: favourite, protected, notes (up to 2,000 characters), tags and teams (up to 20 each, 30 characters, duplicates merged). Host methods `pokemon_notes` and `set_pokemon_notes` (allowlisted in Rust, with Codex's read-only `compatibility`). The transfer planner refuses deposits and withdrawals of a protected Pokémon with a clear reason, so protection holds whatever the interface does. Boxed save records now carry `atlasId` (only when exactly one identity matches) and `protected`; Bank entries carry `protected`. The Transfers summary shows "Protected from moves". No interface for editing notes yet: it belongs on the profile page, which waits for a design direction.
+
+Verified: host 27/27 (new: protection blocks preview and withdraw, save unchanged; notes cleaned and validated; notes survive leaving and re-entering a save), Rust 13/13, interface 16/16.
+
 ## Known gaps
 
 - Interface gaps: no full Pokémon profile (double-click), multi-select, folders, filters/sorting, LivingDex, playthroughs.

@@ -21,6 +21,7 @@ public sealed class AtlasHost : IDisposable
     private readonly FileBackupService backups;
     private readonly SafeSaveWriter writer;
     private readonly IdentityRegistry identities;
+    private readonly MetadataStore notes;
     private readonly TransferPreviewService previews = new(new LegalityService());
 
     public AtlasHost(string directory)
@@ -35,6 +36,7 @@ public sealed class AtlasHost : IDisposable
         backups = new FileBackupService(Path.Combine(root, "backups"), maxVersions: 10);
         writer = new SafeSaveWriter(engine, backups, access);
         identities = new IdentityRegistry(Path.Combine(root, "identities.json"));
+        notes = new MetadataStore(Path.Combine(root, "pokemon-notes.json"));
         Recover();
         AdoptUnidentified();
     }
@@ -57,6 +59,9 @@ public sealed class AtlasHost : IDisposable
             "apply_batch" => await ApplyBatchAsync(Text("operationId"), Text("saveId"), Text("expectedHash"), Moves(p)),
             "backups" => await BackupsAsync(Text("saveId")),
             "bank_detail" => BankDetail(p.GetProperty("bankId").GetGuid()),
+            "pokemon_notes" => PokemonNotesFor(p.GetProperty("atlasId").GetGuid()),
+            "set_pokemon_notes" => SetPokemonNotes(p.GetProperty("atlasId").GetGuid(),
+                p.GetProperty("notes").Deserialize<PokemonNotes>(new JsonSerializerOptions(JsonSerializerDefaults.Web)) ?? new()),
             "export_save" => ExportSave(Text("saveId"), Text("path")),
             "preview_update" => PreviewUpdate(Text("saveId"), p.GetProperty("bytes").GetBytesFromBase64()),
             "update_save" => await UpdateSaveAsync(Text("saveId"), p.GetProperty("bytes").GetBytesFromBase64(), Text("expectedHash")),
@@ -109,7 +114,7 @@ public sealed class AtlasHost : IDisposable
             boxCount = bank.BoxCount,
             entries = bank.GetAll().Select(e => new
             {
-                e.Id, atlasId = identities.InBank(e.Id)?.Id, e.Box, e.Slot, e.Info.Species, speciesName = SpeciesName(e.Info.Species), e.Info.Nickname,
+                e.Id, atlasId = identities.InBank(e.Id)?.Id, @protected = identities.InBank(e.Id) is { } known && notes.IsProtected(known.Id), e.Box, e.Slot, e.Info.Species, speciesName = SpeciesName(e.Info.Species), e.Info.Nickname,
                 e.Info.Level, e.Info.Shiny, e.Info.Form, e.Info.Generation, e.Info.Format, e.Info.SourceName,
                 gender = e.Info.Traits?.Female == true ? 1 : 0, e.AddedUtc,
             }).ToList(),
@@ -180,9 +185,22 @@ public sealed class AtlasHost : IDisposable
             index = g.Key,
             name = session.SupportsBoxTools && !string.IsNullOrWhiteSpace(session.GetBoxName(g.Key)) ? session.GetBoxName(g.Key).Trim() : $"Box {g.Key + 1}",
             slotCount = g.Count(),
-            pokemon = g.Where(s => s.Species is > 0).Select(s => Describe(session, s.Box, s.Slot)).ToList(),
+            pokemon = g.Where(s => s.Species is > 0).Select(s => WithIdentity(session, s.Box, s.Slot)).ToList(),
         }).ToList();
         return new { saveId, hash = sha, readOnlyReason = writer.WhyWritesAreRefused(saveId, snapshot), boxes };
+    }
+
+    /// <summary>The record's facts plus its Atlas identity, when exactly one identity matches it.</summary>
+    private Dictionary<string, object?> WithIdentity(ISaveEngineSession session, int box, int slot)
+    {
+        var facts = JsonSerializer.SerializeToElement(Describe(session, box, slot), new JsonSerializerOptions(JsonSerializerDefaults.Web))
+            .Deserialize<Dictionary<string, object?>>()!;
+        var export = session.ExportSlot(box, slot);
+        var matches = identities.Matching(Fingerprint.Of(export.Data, export.Format)).Take(2).ToList();
+        var id = matches.Count == 1 ? matches[0].Id : (Guid?)null;
+        facts["atlasId"] = id?.ToString();
+        facts["protected"] = id is { } known && notes.IsProtected(known);
+        return facts;
     }
 
     private static string Named(IReadOnlyList<string> names, int id) => id > 0 && id < names.Count ? names[id] : "";
@@ -220,6 +238,23 @@ public sealed class AtlasHost : IDisposable
             ribbons = awards.Count(r => !r.IsMark && r.Value > 0),
             marks = awards.Count(r => r.IsMark && r.Value > 0),
         };
+    }
+
+    // ---------- Atlas notes ----------
+
+    /// <summary>Atlas metadata for a known identity; never stored in, or derived from changes to, native data.</summary>
+    public PokemonNotes PokemonNotesFor(Guid atlasId) =>
+        identities.All().Any(i => i.Id == atlasId) ? notes.Get(atlasId) : throw new InvalidOperationException("Atlas does not know that Pokémon.");
+
+    public PokemonNotes SetPokemonNotes(Guid atlasId, PokemonNotes value)
+    {
+        PokemonNotesFor(atlasId);
+        return notes.Set(atlasId, value);
+    }
+
+    private void RequireUnprotected(Guid atlasId, string name)
+    {
+        if (notes.IsProtected(atlasId)) throw new InvalidOperationException($"{name} is protected in Atlas. Turn off protection to move it.");
     }
 
     /// <summary>Read-only facts about a banked record, decoded by PKForge.</summary>
@@ -550,6 +585,7 @@ public sealed class AtlasHost : IDisposable
                     if (arriving.Any(p => p.Matches(print)))
                         throw new InvalidOperationException("A copy of this Pokémon is already part of these moves.");
                     var (identityId, returning) = Recognise(print, saveId);
+                    RequireUnprotected(identityId, item.Nickname.Length > 0 ? item.Nickname : SpeciesName(item.Species));
                     var (bankBox, bankSlot) = BankPlace(m, bankSlots);
                     leaving.Add((m.Box, m.Slot));
                     arriving.Add(print);
@@ -573,6 +609,7 @@ public sealed class AtlasHost : IDisposable
                     if (!taken.Add(entry.Id)) throw new InvalidOperationException("That Pokémon is already part of these moves.");
                     var data = bank.GetData(entry.Id);
                     var identity = identities.InBank(entry.Id) ?? throw new InvalidOperationException("Atlas has no identity for this record, so it stays in the Bank.");
+                    RequireUnprotected(identity.Id, item.Nickname.Length > 0 ? item.Nickname : SpeciesName(item.Species));
                     RequireBoxSlot(session, m.Box, m.Slot);
                     if (!session.ReadEntity(m.Box, m.Slot).IsEmpty) throw new InvalidOperationException("That slot is occupied.");
                     var name = item.Nickname.Length > 0 ? item.Nickname : SpeciesName(item.Species);

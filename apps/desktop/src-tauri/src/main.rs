@@ -49,6 +49,11 @@ struct VisualAsset {
 }
 const METHODS: &[&str] = &[
     "state",
+    // Atlas-only notes about a Pokémon; the host refuses moves of protected ones.
+    "pokemon_notes",
+    "set_pokemon_notes",
+    // Read-only per-game evidence (Codex); informational, never enables actions.
+    "compatibility",
     "read_save",
     "preview_batch",
     "apply_batch",
@@ -667,6 +672,9 @@ mod tests {
         assert!(allowed_method("preview_batch"));
         assert!(allowed_method("apply_batch"));
         assert!(allowed_method("bank_detail"));
+        assert!(allowed_method("pokemon_notes"));
+        assert!(allowed_method("set_pokemon_notes"));
+        assert!(allowed_method("compatibility"));
     }
     #[test]
     fn sprite_lookup_marks_base_artwork_used_for_an_unmapped_form() {

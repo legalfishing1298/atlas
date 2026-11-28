@@ -33,6 +33,7 @@ function Summary({ facts, where, check }: { facts?: Pokemon; where: string; chec
         {facts.moves?.length > 0 && <><dt>Moves</dt><dd>{facts.moves.join(', ')}</dd></>}
         {awards && <><dt>Awards</dt><dd>{awards}</dd></>}
         {facts.fatefulEncounter && <><dt>Encounter</dt><dd>Fateful encounter</dd></>}
+        {facts.protected && <><dt>Atlas</dt><dd>Protected from moves</dd></>}
       </dl>
     </div>
     <div className="check" aria-live="polite">
@@ -160,7 +161,7 @@ export function Transfer({ state, setState, initialSave, initialBank }: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [checkKey, bankBox, staged.length]);
   const summary = selectedSave ? { facts: selectedSave as Pokemon, where: `${state.saves.find(s => s.id === saveId)?.name ?? 'This save'}, ${box?.name}` }
-    : fromBank ? { facts: bankFacts?.id === fromBank ? bankFacts.data : undefined, where: `Atlas Bank, box ${(chosenBank?.box ?? 0) + 1}` } : undefined;
+    : fromBank ? { facts: bankFacts?.id === fromBank ? { ...bankFacts.data, protected: chosenBank?.protected } : undefined, where: `Atlas Bank, box ${(chosenBank?.box ?? 0) + 1}` } : undefined;
 
   const reviewMoves = () => run(async () => {
     if (!contents) return;

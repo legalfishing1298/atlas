@@ -107,6 +107,42 @@ public sealed class HostTests : IDisposable
         Assert.Equal(2, J(await host.BackupsAsync(saveId)).GetArrayLength());
     }
 
+    [Fact] public async Task ProtectedPokemonStayPutAndNotesNeverTouchNativeData()
+    {
+        using var host = Open();
+        var saveId = Import(host, "emerald", Fixture(GameVersion.E, true));
+        var boxed = J(host.ReadSave(saveId)).GetProperty("boxes")[0].GetProperty("pokemon")[0];
+        Assert.Equal(JsonValueKind.Null, boxed.GetProperty("atlasId").ValueKind); // not known to Atlas yet
+        await host.DepositAsync(NewId(), saveId, 0, 0, HashOf(host, saveId));
+        var stored = Bank(host)[0];
+        var bankId = stored.GetProperty("id").GetGuid();
+        var atlasId = stored.GetProperty("atlasId").GetGuid();
+        var data = Convert.ToBase64String(J(host.BankDetail(bankId)).GetProperty("ivs").GetRawText().Select(c => (byte)c).ToArray());
+
+        host.SetPokemonNotes(atlasId, new(Favorite: true, Protected: true, Notes: " First catch ", Tags: ["Shiny hunt", "shiny hunt", " "], Teams: ["Johto"]));
+        var saved = host.PokemonNotesFor(atlasId);
+        Assert.True(saved.Protected);
+        Assert.Equal("First catch", saved.Notes);
+        Assert.Equal(["Shiny hunt"], saved.Tags);
+        Assert.True(Bank(host)[0].GetProperty("protected").GetBoolean());
+
+        var hash = HashOf(host, saveId);
+        var refused = J(host.PreviewBatch(saveId, hash, [new TransferMove("withdraw", 0, 0, bankId)])).GetProperty("items")[0];
+        Assert.Contains("protected", refused.GetProperty("refusal").GetString());
+        await Assert.ThrowsAsync<InvalidOperationException>(() => host.WithdrawAsync(NewId(), bankId, saveId, 0, 0, hash));
+        Assert.Equal(1, Bank(host).GetArrayLength());
+        Assert.Equal(hash, HashOf(host, saveId));
+        Assert.Throws<InvalidOperationException>(() => host.SetPokemonNotes(atlasId, new(Tags: [new string('x', 31)])));
+        Assert.Throws<InvalidOperationException>(() => host.PokemonNotesFor(Guid.NewGuid()));
+
+        host.SetPokemonNotes(atlasId, saved with { Protected = false });
+        await host.WithdrawAsync(NewId(), bankId, saveId, 0, 0, hash);
+        var back = J(host.ReadSave(saveId)).GetProperty("boxes")[0].GetProperty("pokemon")[0];
+        Assert.Equal(atlasId.ToString(), back.GetProperty("atlasId").GetString()); // the same Pokémon, its notes kept
+        Assert.True(host.PokemonNotesFor(atlasId).Favorite);
+        Assert.Equal(data, Convert.ToBase64String(J(host.ReadSave(saveId)).GetProperty("boxes")[0].GetProperty("pokemon")[0].GetProperty("ivs").GetRawText().Select(c => (byte)c).ToArray()));
+    }
+
     [Fact] public void BoxedPokemonCarryReadOnlySummaryFacts()
     {
         using var host = Open();
