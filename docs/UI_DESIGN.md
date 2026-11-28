@@ -1,5 +1,9 @@
 # Production interface direction
 
+## Production direction (2026-11-28, supersedes conflicting text below)
+
+The owner's wireframe (`assets/atlas wireframe ui ex.png`) and production directive replace the sidebar-free rule: Atlas uses a compact sidebar with Home, Games, Pokémon, Transfer, LivingDex, Events, Activity and Settings. Influences: Pokémon HOME (storage), Playnite (library), Apple Arcade (artwork), EmuDeck (setup). The visual world is "Trainer's PC" in `DESIGN.md`. Wireframe games, Pokémon and statistics are illustrative only. Keyboard, controller (L1/R1 step through sections), touch, light/dark/system and reduced motion remain required.
+
 ## Visual identity (2026-11-27, supersedes conflicting text below)
 
 The visual world is **Game Boy Color plastics**, recorded in `DESIGN.md`, which is authoritative for colour, type, shape and components. The layout rules below (top tabs, no permanent sidebar, Steam Deck controls, asset policy) still apply; the Apple Games styling they describe is retired.
