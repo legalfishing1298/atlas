@@ -7,12 +7,25 @@ namespace Atlas.Sidecar;
 
 public sealed record ManagedSave(string Id, string Name, string Filename, string OriginalSha256, DateTimeOffset ImportedAt);
 
+/// <summary>A requested move. A deposit leaves save (Box, Slot); a withdrawal fills it from the Bank.</summary>
+public sealed record TransferMove(string Kind, int Box, int Slot, Guid? BankId = null, int BankBox = -1, int BankSlot = -1);
+
+public sealed record MoveRecord(
+    string Kind, int Box, int Slot, Guid? BankId, int BankBox, int BankSlot, string PokemonSha256, string? PokemonFormat,
+    int Species, Guid IdentityId, Fingerprint? Print);
+
 /// <summary>One ownership-changing operation, written before anything moves.</summary>
 public sealed record Operation(
     string Id, string Kind, string Status, string SaveId, int Box, int Slot,
     string BeforeSha256, string AfterSha256, string PokemonSha256, string? PokemonFormat,
     Guid? BankId, int BankBox, int BankSlot, DateTimeOffset At, int Species = 0,
-    Guid IdentityId = default, Fingerprint? Print = null);
+    Guid IdentityId = default, Fingerprint? Print = null, List<MoveRecord>? Moves = null)
+{
+    /// <summary>The moves of this operation, including journals written before batches existed.</summary>
+    public IReadOnlyList<MoveRecord> Items() => Moves ?? (Kind is "deposit" or "withdraw"
+        ? [new MoveRecord(Kind, Box, Slot, BankId, BankBox, BankSlot, PokemonSha256, PokemonFormat, Species, IdentityId, Print)]
+        : []);
+}
 
 internal static class Json
 {

@@ -7,13 +7,11 @@ One JSON line `{version:1, method, payload}` → `{version:1, ok, result | error
 | `state` | → saves, bank (boxes, entries), recent operations, `needsAttention` |
 | `inspect_save` / `import_save` | `{bytes}` / `{name, bytes, filename}` (Rust import commands only) |
 | `read_save` | `{saveId}` → hash, read-only reason, boxes. Party is never returned |
-| `preview_deposit` | `{saveId, box, slot, expectedHash}` → plan with `operationId`, `returning`; writes nothing |
-| `deposit` | `{operationId, saveId, box, slot, expectedHash}` → state |
-| `preview_withdraw` | `{bankId, saveId, box, slot, expectedHash}` → changes, warnings, backwards, legality |
-| `withdraw` | preview fields → state |
 | `backups` | `{saveId}` → list |
 | `preview_update` / `update_save` | Native commands only: replace a managed copy with a chosen played file after review (`prepare_save_update`, `confirm_save_update`) |
 | `export_save` | Native command only: the system dialog picks a path; existing files and Atlas's data folder are refused; the new file is hash-verified |
+| `preview_batch` | `{saveId, expectedHash, moves[]}` → per-move refusal, changes, warnings, legality; writes nothing |
+| `apply_batch` | `{operationId, saveId, expectedHash, moves[]}` → state; all moves in one write, or none |
 | `bank_detail` | `{bankId}` → read-only facts, IVs/EVs, moves, `atlasId`, observed `journey` |
 
 Sprites come from the native `configure_sprite_pack` / `sprite_pack_status` / `pokemon_sprite` commands, reading only the user-chosen folder.

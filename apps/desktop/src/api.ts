@@ -13,9 +13,10 @@ export type BankFacts = Pokemon & { atlasId: string | null; journey: Journey[] }
 export type SaveBox = { index: number; name: string; slotCount: number; pokemon: Pokemon[] };
 export type SaveContents = { saveId: string; hash: string; readOnlyReason: string | null; boxes: SaveBox[] };
 export type Backup = { backupId: string; createdUtc: string; changeDescription: string | null };
-type Reviewed = { operationId: string; saveId: string; box: number; slot: number; expectedHash: string; speciesName: string; nickname: string };
-export type DepositPlan = Reviewed & { level: number; returning: boolean };
-export type WithdrawPlan = Reviewed & { bankId: string; changes: string[]; warnings: string[]; backwards: boolean; legality: string; legalityLines: string[] };
+/** A requested move. A deposit leaves save (box, slot); a withdrawal fills it from the Bank. */
+export type Move = { kind: 'deposit' | 'withdraw'; box: number; slot: number; bankId?: string; bankBox?: number; bankSlot?: number };
+export type BatchItem = { move: Move; speciesName: string; nickname: string; refusal: string | null; returning: boolean; changes: string[]; warnings: string[]; backwards: boolean; legality: string | null };
+export type BatchPlan = { operationId: string; saveId: string; expectedHash: string; items: BatchItem[] };
 export type ImportPreview = { token: string; filename: string; duplicate: boolean; review: { gameName: string; trainer: string } };
 export type SpritePack = { configured: boolean; name: string | null };
 

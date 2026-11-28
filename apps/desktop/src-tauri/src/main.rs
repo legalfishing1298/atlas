@@ -41,10 +41,8 @@ struct VisualAsset {
 const METHODS: &[&str] = &[
     "state",
     "read_save",
-    "preview_deposit",
-    "deposit",
-    "preview_withdraw",
-    "withdraw",
+    "preview_batch",
+    "apply_batch",
     "backups",
     "bank_detail",
 ];
@@ -346,7 +344,11 @@ fn locate_pokemon_sprite_root(selected: &Path) -> Option<PathBuf> {
     ];
     candidates.into_iter().find(|root| root.join("1.png").is_file())
 }
+/// A folder the user chose, else a pack installed in Atlas's own data (never shipped with Atlas).
 fn load_sprite_root(directory: &Path) -> Option<PathBuf> {
+    chosen_sprite_root(directory).or_else(|| locate_pokemon_sprite_root(&directory.join("sprites")))
+}
+fn chosen_sprite_root(directory: &Path) -> Option<PathBuf> {
     let bytes = std::fs::read(sprite_config_path(directory)).ok()?;
     let stored: String = serde_json::from_slice(&bytes).ok()?;
     let root = PathBuf::from(stored);
@@ -518,11 +520,9 @@ mod tests {
         }
         assert!(allowed_method("state"));
         assert!(allowed_method("read_save"));
-        assert!(allowed_method("preview_deposit"));
-        assert!(allowed_method("deposit"));
-        assert!(allowed_method("preview_withdraw"));
-        assert!(allowed_method("withdraw"));
         assert!(allowed_method("backups"));
+        assert!(allowed_method("preview_batch"));
+        assert!(allowed_method("apply_batch"));
         assert!(allowed_method("bank_detail"));
     }
     #[test]

@@ -13,13 +13,15 @@ const stored = { ...mon, id: 'b1', box: 0, generation: 3, sourceName: 'Hoenn' };
 const saves = [{ id: 's1', name: 'Hoenn', filename: 'emerald.sav', game: 'Emerald', generation: 3, trainer: 'TEST' }];
 let state: object;
 const contents = { saveId: 's1', hash: 'abc', readOnlyReason: null, boxes: [{ index: 0, name: 'Box 1', slotCount: 30, pokemon: [mon] }] };
-const plan = { operationId: 'op', saveId: 's1', box: 0, slot: 0, expectedHash: 'abc', speciesName: 'Eevee', nickname: '', level: 20 };
-const exact = { operationId: 'op', saveId: 's1', box: 0, slot: 0, expectedHash: 'abc' };
+const move = { kind: 'deposit', box: 0, slot: 0, bankBox: 0, bankSlot: 0 };
+const item = { move, speciesName: 'Eevee', nickname: '', refusal: null, returning: false, changes: [], warnings: [], backwards: false, legality: null };
+let items: object[] = [item];
 const calls = (method: string) => vi.mocked(request).mock.calls.filter(([m]) => m === method);
 let fail = false;
 
 beforeEach(() => {
   fail = false;
+  items = [item];
   state = { saves, bank: { boxCount: 1, entries: [] }, operations: [], needsAttention: false };
   vi.mocked(loadSprite).mockResolvedValue(null);
   vi.mocked(request).mockReset();
@@ -28,7 +30,7 @@ beforeEach(() => {
     if (method === 'read_save') return contents;
     if (method === 'backups') return [];
     if (method === 'bank_detail') return { ...mon, ivs: [31, 1, 2, 3, 4, 5], evs: [0, 0, 0, 0, 0, 0], moves: ['Tackle'], nature: 'Hardy', ability: 'Run Away', item: '', originalTrainer: 'TEST', journey: [{ at: '2026-11-27T00:00:00Z', kind: 'deposit', saveName: 'Hoenn' }] };
-    if (method === 'preview_deposit' || method === 'preview_withdraw') return plan;
+    if (method === 'preview_batch') return { operationId: 'op', saveId: 's1', expectedHash: 'abc', items };
     if (fail) throw new Error('Response interrupted');
     return state;
   }) as typeof request);
@@ -41,11 +43,16 @@ async function openTransfer() {
   fireEvent.click(screen.getByRole('button', { name: 'Transfer' }));
   return screen.findByRole('button', { name: 'Eevee, save slot 1' });
 }
-async function review() {
+async function stage() {
   fireEvent.click(await openTransfer());
-  fireEvent.click(screen.getByRole('button', { name: 'Move to Bank…' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Empty Bank slot 1' }));
+}
+async function review() {
+  await stage();
+  fireEvent.click(screen.getByRole('button', { name: 'Apply 1 move…' }));
   await screen.findByRole('dialog');
 }
+const exact = { operationId: 'op', saveId: 's1', expectedHash: 'abc', moves: [move] };
 
 it('offers a clean first run without invented games', async () => {
   state = { saves: [], bank: { boxCount: 1, entries: [] }, operations: [], needsAttention: false };
@@ -55,34 +62,49 @@ it('offers a clean first run without invented games', async () => {
   expect(screen.queryByText('Emerald')).not.toBeInTheDocument();
 });
 
+it('stages without calling the backend and can undo', async () => {
+  await stage();
+  expect(calls('preview_batch')).toHaveLength(0);
+  fireEvent.click(screen.getByRole('button', { name: 'Eevee staged into Bank slot 1' }));
+  expect(screen.queryByRole('button', { name: /^Apply / })).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Eevee, save slot 1' })).toBeInTheDocument();
+});
+
 it('previews without writing, then applies the exact reviewed request', async () => {
   await review();
-  expect(calls('deposit')).toHaveLength(0);
-  fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
-  expect(await screen.findByText('Moved to the Bank.')).toBeInTheDocument();
-  expect(calls('deposit')).toEqual([['deposit', exact]]);
+  expect(calls('apply_batch')).toHaveLength(0);
+  fireEvent.click(screen.getByRole('button', { name: 'Move 1 Pokémon' }));
+  expect(await screen.findByText('Moved 1 Pokémon.')).toBeInTheDocument();
+  expect(calls('apply_batch')).toEqual([['apply_batch', exact]]);
 });
 
 it('never reports success on failure and retries the same operation', async () => {
   fail = true;
   await review();
-  fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Move 1 Pokémon' }));
   fireEvent.click(await screen.findByRole('button', { name: 'Retry' }));
-  await waitFor(() => expect(calls('deposit')).toHaveLength(2));
-  expect(calls('deposit')[0]).toEqual(calls('deposit')[1]);
-  expect(screen.queryByText('Moved to the Bank.')).not.toBeInTheDocument();
+  await waitFor(() => expect(calls('apply_batch')).toHaveLength(2));
+  expect(calls('apply_batch')[0]).toEqual(calls('apply_batch')[1]);
+  expect(screen.queryByText('Moved 1 Pokémon.')).not.toBeInTheDocument();
 });
 
-it('only stages a review when a Pokémon is dropped', async () => {
+it('leaves refused moves out of what it applies', async () => {
+  items = [item, { ...item, move: { ...move, slot: 5, bankSlot: 5 }, speciesName: 'Pikachu', refusal: 'Atlas already holds this Pokémon.' }];
+  await review();
+  expect(screen.getByText('Atlas already holds this Pokémon.')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Move 1 Pokémon' }));
+  await waitFor(() => expect(calls('apply_batch')).toEqual([['apply_batch', exact]]));
+});
+
+it('only stages when a Pokémon is dragged to the Bank', async () => {
   const slot = await openTransfer();
-  const bank = screen.getByRole('region', { name: 'Bank' });
-  const data: Record<string, string> = {};
-  const dataTransfer = { setData: (k: string, v: string) => { data[k] = v; }, getData: (k: string) => data[k] ?? '', get types() { return Object.keys(data); } };
-  fireEvent.dragStart(slot, { dataTransfer });
-  fireEvent.drop(bank, { dataTransfer });
-  await screen.findByRole('dialog');
-  expect(calls('preview_deposit')).toHaveLength(1);
-  expect(calls('deposit')).toHaveLength(0);
+  const target = screen.getByRole('button', { name: 'Empty Bank slot 1' });
+  fireEvent.pointerDown(slot, { button: 0, clientX: 10, clientY: 10 });
+  fireEvent.pointerMove(window, { clientX: 200, clientY: 10 });
+  fireEvent.pointerUp(target, { clientX: 200, clientY: 10 });
+  expect(await screen.findByRole('button', { name: 'Apply 1 move…' })).toBeInTheDocument();
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  expect(calls('preview_batch')).toHaveLength(0);
 });
 
 it('shows real stored facts and carries the selection into a transfer', async () => {
@@ -94,7 +116,7 @@ it('shows real stored facts and carries the selection into a transfer', async ()
   expect(await screen.findByText('Tackle')).toBeInTheDocument();
   expect(screen.getByRole('heading', { name: 'Journey' })).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Move to a save…' }));
-  expect(await screen.findByText('Choose an empty slot for Eevee.')).toBeInTheDocument();
+  expect(await screen.findByText('Choose a save slot for Eevee.')).toBeInTheDocument();
 });
 
 it('exports under a new name and reports only a confirmed file', async () => {

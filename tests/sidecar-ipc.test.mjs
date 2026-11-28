@@ -29,13 +29,19 @@ test('the host process reviews, commits and retries a deposit and withdrawal', (
     assert.equal(call('inspect_save', { bytes }).duplicate, false);
     const saveId = call('import_save', { name: 'IPC fixture', bytes, filename: 'synthetic-emerald.sav' }).saves[0].id;
     const hash = () => call('read_save', { saveId }).hash;
-    const plan = call('preview_deposit', { saveId, box: 0, slot: 0, expectedHash: hash() });
+    const apply = (moves) => {
+      const expectedHash = hash();
+      const plan = call('preview_batch', { saveId, expectedHash, moves });
+      assert.equal(plan.items.every((item) => item.refusal === null), true);
+      return { operationId: plan.operationId, saveId, expectedHash, moves };
+    };
+    const deposit = apply([{ kind: 'deposit', box: 0, slot: 0 }]);
     assert.equal(call('state').bank.entries.length, 0);
-    const deposited = call('deposit', plan);
+    const deposited = call('apply_batch', deposit);
     assert.equal(deposited.bank.entries.length, 1);
-    assert.deepEqual(call('deposit', plan).bank, deposited.bank);
-    const back = call('preview_withdraw', { bankId: deposited.bank.entries[0].id, saveId, box: 0, slot: 0, expectedHash: hash() });
-    assert.equal(call('withdraw', back).bank.entries.length, 0);
+    assert.deepEqual(call('apply_batch', deposit).bank, deposited.bank);
+    const back = apply([{ kind: 'withdraw', box: 0, slot: 0, bankId: deposited.bank.entries[0].id }]);
+    assert.equal(call('apply_batch', back).bank.entries.length, 0);
     assert.equal(call('backups', { saveId }).length, 2);
   } finally {
     rmSync(directory, { recursive: true, force: true });

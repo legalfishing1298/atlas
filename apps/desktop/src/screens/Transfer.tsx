@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { cancelImport, confirmUpdate, exportSave, prepareUpdate, request, type UpdatePreview, type Backup, type DepositPlan, type SaveContents, type State, type WithdrawPlan } from '../api';
+import { cancelImport, confirmUpdate, exportSave, prepareUpdate, request, type Backup, type BatchPlan, type Move, type SaveContents, type State, type UpdatePreview } from '../api';
 import { Dialog, Pager, Sprite } from '../components';
+import { useSlotDrag } from '../drag';
 
-type Review = { kind: 'deposit'; plan: DepositPlan } | { kind: 'withdraw'; plan: WithdrawPlan };
+type Look = { species: number; form: number; shiny: boolean; gender: number; speciesName: string };
+type Staged = { move: Move; look: Look };
+const plural = (n: number) => `${n} move${n === 1 ? '' : 's'}`;
 const text = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 export function Transfer({ state, setState, initialSave, initialBank }: {
@@ -15,7 +18,8 @@ export function Transfer({ state, setState, initialSave, initialBank }: {
   const [bankBox, setBankBox] = useState(state.bank.entries.find(e => e.id === initialBank)?.box ?? 0);
   const [fromSave, setFromSave] = useState<number>();
   const [fromBank, setFromBank] = useState(initialBank);
-  const [review, setReview] = useState<Review>();
+  const [staged, setStaged] = useState<Staged[]>([]);
+  const [review, setReview] = useState<BatchPlan>();
   const [update, setUpdate] = useState<UpdatePreview>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -40,33 +44,69 @@ export function Transfer({ state, setState, initialSave, initialBank }: {
 
   const box = contents?.boxes[saveBox];
   const chosenBank = state.bank.entries.find(e => e.id === fromBank);
-  const planDeposit = (slot: number) => run(async () => {
-    if (!contents || !box) return;
-    setNotice('');
-    setReview({ kind: 'deposit', plan: await request<DepositPlan>('preview_deposit', { saveId, box: box.index, slot, expectedHash: contents.hash }) });
+
+  // Staging only records intent. Nothing is read for writing or moved until Apply is confirmed.
+  const leavingSave = (slot: number) => staged.find(s => s.move.kind === 'deposit' && s.move.box === box?.index && s.move.slot === slot);
+  const arrivingSave = (slot: number) => staged.find(s => s.move.kind === 'withdraw' && s.move.box === box?.index && s.move.slot === slot);
+  const arrivingBank = (slot: number) => staged.find(s => s.move.kind === 'deposit' && s.move.bankBox === bankBox && s.move.bankSlot === slot);
+  const leavingBank = (id: string) => staged.find(s => s.move.bankId === id);
+
+  const stageDeposit = (slot: number, bankSlot: number) => {
+    const p = box?.pokemon.find(x => x.slot === slot);
+    if (!box || !p || leavingSave(slot) || arrivingBank(bankSlot) || state.bank.entries.some(e => e.box === bankBox && e.slot === bankSlot)) return;
+    setNotice(''); setFromSave(undefined);
+    setStaged(list => [...list, { move: { kind: 'deposit', box: box.index, slot, bankBox, bankSlot }, look: p }]);
+  };
+  const stageWithdraw = (bankId: string, slot: number) => {
+    const entry = state.bank.entries.find(e => e.id === bankId);
+    const occupied = box?.pokemon.some(x => x.slot === slot) && !leavingSave(slot);
+    if (!box || !entry || occupied || arrivingSave(slot) || leavingBank(bankId)) return;
+    setNotice(''); setFromBank(undefined);
+    setStaged(list => [...list, { move: { kind: 'withdraw', box: box.index, slot, bankId }, look: entry }]);
+  };
+  const unstage = (item: Staged) => setStaged(list => list.filter(s => s !== item &&
+    // A withdrawal into a slot that is only free because of this deposit goes with it.
+    !(item.move.kind === 'deposit' && s.move.kind === 'withdraw' && s.move.box === item.move.box && s.move.slot === item.move.slot)));
+
+  // A drop stages into the slot under the pointer, else the first one that can take it.
+  const freeSaveSlot = (slot: number) => !arrivingSave(slot) && (!box?.pokemon.some(x => x.slot === slot) || !!leavingSave(slot));
+  const freeBankSlot = (slot: number) => !arrivingBank(slot) && !state.bank.entries.some(e => e.box === bankBox && e.slot === slot);
+  const firstFree = (count: number, free: (slot: number) => boolean) => Array.from({ length: count }, (_, i) => i).find(free);
+  const drag = useSlotDrag((from, key, _to, under) => {
+    if (busy) return;
+    if (from === 'save') {
+      const slot = under ?? firstFree(30, freeBankSlot);
+      if (slot !== undefined) stageDeposit(Number(key), slot);
+    } else {
+      const slot = under ?? firstFree(box?.slotCount ?? 0, freeSaveSlot);
+      if (slot !== undefined) stageWithdraw(key, slot);
+    }
   });
-  const planWithdraw = (bankId: string, slot: number) => run(async () => {
-    if (!contents || !box) return;
+  const dragLook = drag.ghost && (drag.ghost.from === 'save'
+    ? box?.pokemon.find(x => x.slot === Number(drag.ghost!.key))
+    : state.bank.entries.find(e => e.id === drag.ghost!.key));
+
+  const reviewMoves = () => run(async () => {
+    if (!contents) return;
     setNotice('');
-    setReview({ kind: 'withdraw', plan: await request<WithdrawPlan>('preview_withdraw', { bankId, saveId, box: box.index, slot, expectedHash: contents.hash }) });
+    setReview(await request<BatchPlan>('preview_batch', { saveId, expectedHash: contents.hash, moves: staged.map(s => s.move) }));
   });
+  const accepted = review?.items.filter(i => !i.refusal) ?? [];
   const apply = () => run(async () => {
-    if (!review) return;
-    const { operationId, box, slot, expectedHash } = review.plan;
-    const base = { operationId, saveId: review.plan.saveId, box, slot, expectedHash };
+    if (!review || accepted.length === 0) return;
     // The exact reviewed request is kept, so a retry after a lost response repeats nothing.
-    const next = review.kind === 'deposit'
-      ? await request<State>('deposit', base)
-      : await request<State>('withdraw', { ...base, bankId: review.plan.bankId });
+    const next = await request<State>('apply_batch', {
+      operationId: review.operationId, saveId: review.saveId, expectedHash: review.expectedHash, moves: accepted.map(i => i.move),
+    });
     setState(next);
-    setNotice(review.kind === 'deposit' ? 'Moved to the Bank.' : 'Moved into the save.');
-    setReview(undefined); setFromBank(undefined);
+    setNotice(`Moved ${accepted.length} Pokémon.`);
+    setReview(undefined); setStaged([]); setFromBank(undefined);
     await load(saveId);
   });
   const closeReview = () => {
     setReview(undefined);
-    // An unconfirmed apply may still have committed: reload before anything else.
-    if (error) void run(async () => { setState(await request<State>('state')); await load(saveId); });
+    // An unconfirmed apply may still have committed: drop the staging and reload.
+    if (error) { setStaged([]); void run(async () => { setState(await request<State>('state')); await load(saveId); }); }
   };
 
   if (state.saves.length === 0) return <p className="empty muted">Add a save in Games before moving Pokémon.</p>;
@@ -76,9 +116,9 @@ export function Transfer({ state, setState, initialSave, initialBank }: {
     {notice && <p role="status" className="muted center">{notice}</p>}
     {contents?.readOnlyReason && <p className="error">{contents.readOnlyReason}</p>}
     <div className="columns">
-      <section aria-label="Save box">
+      <section aria-label="Save box" data-panel="save">
         <div className="toolbar">
-          <select aria-label="Save" value={saveId} onChange={e => { setSaveId(e.target.value); setSaveBox(0); setNotice(''); }}>
+          <select aria-label="Save" value={saveId} disabled={staged.length > 0} onChange={e => { setSaveId(e.target.value); setSaveBox(0); setNotice(''); }}>
             {state.saves.map(s => <option key={s.id} value={s.id}>{s.name} · {s.game}</option>)}
           </select>
         </div>
@@ -86,30 +126,41 @@ export function Transfer({ state, setState, initialSave, initialBank }: {
         <div className="grid">
           {Array.from({ length: box?.slotCount ?? 30 }, (_, slot) => {
             const p = box?.pokemon.find(x => x.slot === slot);
-            // Dropping only stages a review; nothing moves until it is confirmed.
-            return <button key={slot} className={fromSave === slot && p ? 'selected' : ''} disabled={busy || !contents || (!p && !fromBank)}
-              aria-label={p ? `${p.speciesName}, save slot ${slot + 1}` : `Empty save slot ${slot + 1}`}
-              draggable={!!p}
-              onDragStart={e => e.dataTransfer.setData('text/atlas-save', String(slot))}
-              onDragOver={e => { if (!p && e.dataTransfer.types.includes('text/atlas-bank')) e.preventDefault(); }}
-              onDrop={e => { e.preventDefault(); const id = e.dataTransfer.getData('text/atlas-bank'); if (id && !p) void planWithdraw(id, slot); }}
-              onClick={() => { if (p) { setFromSave(slot); setFromBank(undefined); } else void planWithdraw(fromBank!, slot); }}>
-              {p && <><Sprite look={p} />{p.shiny && <span className="shiny">★</span>}</>}
+            const leaving = leavingSave(slot);
+            const arriving = arrivingSave(slot);
+            const here = p && !leaving ? p : undefined;
+            const free = !here && !arriving;
+            const label = arriving ? `${arriving.look.speciesName} staged into save slot ${slot + 1}`
+              : leaving ? `${leaving.look.speciesName} staged out of save slot ${slot + 1}`
+                : p ? `${p.speciesName}, save slot ${slot + 1}` : `Empty save slot ${slot + 1}`;
+            return <button key={slot} aria-label={label} data-held={here ? '' : undefined}
+              className={arriving ? 'arriving' : leaving ? 'leaving' : fromSave === slot && p ? 'selected' : ''}
+              // Drop targets are never disabled: WebKit does not reliably deliver drag events to disabled buttons.
+              disabled={busy || !contents}
+              onPointerDown={here ? drag.grab('save', String(slot)) : undefined}
+              data-slot={slot}
+              onClick={() => {
+                if (drag.wasDrag()) return;
+                if (arriving) unstage(arriving);
+                else if (here) { setFromSave(slot); setFromBank(undefined); }
+                else if (fromBank) stageWithdraw(fromBank, slot);
+                else if (leaving) unstage(leaving);
+              }}>
+              {(arriving || p) && <><Sprite look={arriving?.look ?? p!} />{(arriving?.look ?? p!).shiny && <span className="shiny">★</span>}</>}
             </button>;
           })}
         </div>
         <footer>
-          <span>{fromBank ? `Choose an empty slot for ${chosenBank?.speciesName}.` : 'Select or drag a Pokémon.'}</span>
-          <button className="primary" disabled={busy || fromSave === undefined} onClick={() => planDeposit(fromSave!)}>Move to Bank…</button>
+          <span>{fromBank ? `Choose a save slot for ${chosenBank?.speciesName}.` : fromSave !== undefined ? 'Choose an empty Bank slot.' : 'Drag Pokémon between the boxes.'}</span>
         </footer>
-        <div className="toolbar"><button className="quiet" disabled={busy || !contents} onClick={() => run(async () => {
+        <div className="toolbar"><button className="quiet" disabled={busy || !contents || staged.length > 0} onClick={() => run(async () => {
           const save = state.saves.find(s => s.id === saveId)!;
           setNotice('');
           const extension = /\.[^.]+$/.exec(save.filename)?.[0] ?? '.sav';
           const done = await exportSave(saveId, `${save.name} (Atlas)${extension}`);
           if (done) setNotice(`Exported “${done.filename}”. Back up your game’s current save before replacing it.`);
         })}>Export save…</button>
-          <button className="quiet" disabled={busy || !contents} onClick={() => run(async () => {
+          <button className="quiet" disabled={busy || !contents || staged.length > 0} onClick={() => run(async () => {
             setNotice('');
             setUpdate(await prepareUpdate(saveId) ?? undefined);
           })}>Update from file…</button></div>
@@ -118,26 +169,44 @@ export function Transfer({ state, setState, initialSave, initialBank }: {
         </details>}
       </section>
 
-      <section aria-label="Bank"
-        onDragOver={e => { if (e.dataTransfer.types.includes('text/atlas-save')) e.preventDefault(); }}
-        onDrop={e => { e.preventDefault(); const slot = e.dataTransfer.getData('text/atlas-save'); if (slot !== '') void planDeposit(Number(slot)); }}>
+      <section aria-label="Bank" data-panel="bank">
         <div className="toolbar"><strong>Atlas Bank</strong></div>
         <Pager title={`Bank ${bankBox + 1}`} index={bankBox} count={state.bank.boxCount} onChange={setBankBox} />
         <div className="grid">
           {Array.from({ length: 30 }, (_, slot) => {
             const e = state.bank.entries.find(x => x.box === bankBox && x.slot === slot);
-            return <button key={slot} className={e && e.id === fromBank ? 'selected' : ''} disabled={busy || !e}
-              aria-label={e ? `${e.speciesName}, Bank slot ${slot + 1}` : `Empty Bank slot ${slot + 1}`}
-              draggable={!!e}
-              onDragStart={ev => ev.dataTransfer.setData('text/atlas-bank', e!.id)}
-              onClick={() => { setFromBank(e!.id); setFromSave(undefined); setNotice(''); }}>
-              {e && <><Sprite look={e} />{e.shiny && <span className="shiny">★</span>}</>}
+            const arriving = arrivingBank(slot);
+            const leaving = e ? leavingBank(e.id) : undefined;
+            const label = arriving ? `${arriving.look.speciesName} staged into Bank slot ${slot + 1}`
+              : leaving ? `${e!.speciesName} staged out of Bank slot ${slot + 1}`
+                : e ? `${e.speciesName}, Bank slot ${slot + 1}` : `Empty Bank slot ${slot + 1}`;
+            return <button key={slot} aria-label={label} data-held={e && !leaving ? '' : undefined}
+              className={arriving ? 'arriving' : leaving ? 'leaving' : e && e.id === fromBank ? 'selected' : ''}
+              disabled={busy}
+              onPointerDown={e && !leaving ? drag.grab('bank', e.id) : undefined}
+              data-slot={slot}
+              onClick={() => {
+                if (drag.wasDrag()) return;
+                if (arriving) unstage(arriving);
+                else if (leaving) unstage(leaving);
+                else if (e) { setFromBank(e.id); setFromSave(undefined); setNotice(''); }
+                else if (fromSave !== undefined) stageDeposit(fromSave, slot);
+              }}>
+              {(arriving || e) && <><Sprite look={arriving?.look ?? e!} />{(arriving?.look ?? e!).shiny && <span className="shiny">★</span>}</>}
             </button>;
           })}
         </div>
         <footer><span>{chosenBank ? `${chosenBank.speciesName} · from ${chosenBank.sourceName}` : `${state.bank.entries.length} stored`}</span></footer>
       </section>
     </div>
+
+    {drag.ghost && dragLook && <div className="drag-ghost" aria-hidden="true" style={{ left: drag.ghost.x, top: drag.ghost.y }}><Sprite look={dragLook} /></div>}
+
+    {staged.length > 0 && <div className="apply-bar" role="region" aria-label="Staged moves">
+      <span>{plural(staged.length)} staged. Click a highlighted slot to undo it.</span>
+      <button disabled={busy} onClick={() => { setStaged([]); setFromSave(undefined); setFromBank(undefined); }}>Clear</button>
+      <button className="primary" disabled={busy || !contents} onClick={reviewMoves}>Apply {plural(staged.length)}…</button>
+    </div>}
 
     {update && <Dialog title="Update save" busy={busy} confirm="Replace" onClose={() => { void cancelImport(update.token); setUpdate(undefined); setError(''); }}
       onConfirm={() => run(async () => {
@@ -152,17 +221,18 @@ export function Transfer({ state, setState, initialSave, initialBank }: {
       {error && <p role="alert" className="error">{error}</p>}
     </Dialog>}
 
-    {review && <Dialog title={review.kind === 'deposit' ? 'Move to Bank' : 'Move into save'} onClose={closeReview} busy={busy}
-      confirm={error ? 'Retry' : 'Confirm'} onConfirm={apply}>
-      <p>{review.plan.nickname && review.plan.nickname.toLowerCase() !== review.plan.speciesName.toLowerCase()
-        ? `${review.plan.nickname} · ${review.plan.speciesName}` : review.plan.speciesName}</p>
-      {review.kind === 'deposit' && review.plan.returning && <p>Atlas recognizes this Pokémon. Its history continues.</p>}
-      {review.kind === 'withdraw' && <>
-        {review.plan.backwards && <p><strong>Backward transfer.</strong> This is not an official route.</p>}
-        <ul>{[...review.plan.changes, ...review.plan.warnings].map(line => <li key={line}>{line}</li>)}</ul>
-        <p>Legality check: {review.plan.legality}</p>
-      </>}
-      <p className="muted">Atlas’s copy of the save is backed up first. Your original file is not changed.</p>
+    {review && <Dialog title="Review moves" onClose={closeReview} busy={busy} disabled={accepted.length === 0}
+      confirm={error ? 'Retry' : `Move ${accepted.length} Pokémon`} onConfirm={apply}>
+      <ul className="moves">{review.items.map((item, i) => <li key={i} className={item.refusal ? 'refused' : ''}>
+        <strong>{item.nickname && item.nickname.toLowerCase() !== item.speciesName.toLowerCase() ? `${item.nickname} · ${item.speciesName}` : item.speciesName}</strong>
+        {' '}{item.refusal ? 'stays where it is' : item.move.kind === 'deposit' ? 'to the Bank' : 'into the save'}
+        {item.refusal && <small className="error">{item.refusal}</small>}
+        {!item.refusal && item.returning && <small>Atlas recognizes this Pokémon. Its history continues.</small>}
+        {!item.refusal && item.backwards && <small><strong>Backward transfer.</strong> This is not an official route.</small>}
+        {!item.refusal && [...item.changes, ...item.warnings].map(line => <small key={line}>{line}</small>)}
+        {!item.refusal && item.legality && <small>Legality check: {item.legality}</small>}
+      </li>)}</ul>
+      <p className="muted">All moves are written together, with one backup first. Your original file is not changed.</p>
       {error && <p role="alert" className="error">{error} Success is not confirmed.</p>}
     </Dialog>}
   </>;

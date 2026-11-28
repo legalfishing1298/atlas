@@ -389,6 +389,81 @@ public sealed class HostTests : IDisposable
         Assert.Contains("different game", Assert.Throws<InvalidOperationException>(() => host.PreviewUpdate(saveId, Fixture(GameVersion.Pt, false))).Message);
     }
 
+    /// <summary>The generated Emerald with a second, different record in slot 2.</summary>
+    private static byte[] TwoRecords() => Played(Fixture(GameVersion.E, true), save =>
+    {
+        var pk = save.GetBoxSlotAtIndex(0, 0);
+        pk.Species = (ushort)Species.Pikachu; pk.PID = 9999; pk.ClearNickname(); pk.RefreshChecksum();
+        save.SetBoxSlotAtIndex(pk, 0, 1, EntityImportSettings.None);
+    });
+
+    [Fact] public async Task ManyMovesApplyAsOneWriteWithOneBackup()
+    {
+        using var host = Open();
+        var saveId = Import(host, "emerald", TwoRecords());
+        var hash = HashOf(host, saveId);
+        TransferMove[] store = [new("deposit", 0, 0, BankBox: 0, BankSlot: 7), new("deposit", 0, 1, BankBox: 0, BankSlot: 3)];
+        var preview = J(host.PreviewBatch(saveId, hash, store));
+        Assert.All(preview.GetProperty("items").EnumerateArray(), i => Assert.Equal(JsonValueKind.Null, i.GetProperty("refusal").ValueKind));
+        Assert.Equal(0, Bank(host).GetArrayLength());
+
+        var operation = preview.GetProperty("operationId").GetString()!;
+        await host.ApplyBatchAsync(operation, saveId, hash, store);
+        await host.ApplyBatchAsync(operation, saveId, hash, store);
+        Assert.Equal(0, Count(host, saveId));
+        Assert.Equal([3, 7], Bank(host).EnumerateArray().Select(e => e.GetProperty("slot").GetInt32()).Order());
+        Assert.Equal(1, J(await host.BackupsAsync(saveId)).GetArrayLength());
+        Assert.Equal(2, J(host.State()).GetProperty("operations").GetArrayLength());
+
+        // Both directions at once, reusing a slot that a deposit frees.
+        var eevee = Bank(host).EnumerateArray().Single(e => e.GetProperty("speciesName").GetString() == "Eevee").GetProperty("id").GetGuid();
+        var pikachu = Bank(host).EnumerateArray().Single(e => e.GetProperty("speciesName").GetString() == "Pikachu").GetProperty("id").GetGuid();
+        await host.WithdrawAsync(NewId(), eevee, saveId, 0, 0, HashOf(host, saveId));
+        TransferMove[] swap = [new("withdraw", 0, 0, pikachu), new("deposit", 0, 0)];
+        await host.ApplyBatchAsync(NewId(), saveId, HashOf(host, saveId), swap);
+        Assert.Equal("Pikachu", J(host.ReadSave(saveId)).GetProperty("boxes")[0].GetProperty("pokemon")[0].GetProperty("speciesName").GetString());
+        Assert.Equal("Eevee", Bank(host)[0].GetProperty("speciesName").GetString());
+        Assert.Equal(2, Identities());
+    }
+
+    [Fact] public async Task ARefusedMoveStaysPutWhileTheOthersProceed()
+    {
+        using var host = Open();
+        var saveId = Import(host, "emerald", TwoRecords());
+        var hash = HashOf(host, saveId);
+        TransferMove[] moves = [new("deposit", 0, 0), new("deposit", 0, 9), new("withdraw", 0, 2, Guid.NewGuid())];
+        var items = J(host.PreviewBatch(saveId, hash, moves)).GetProperty("items");
+        Assert.Equal(JsonValueKind.Null, items[0].GetProperty("refusal").ValueKind);
+        Assert.Equal("That slot is empty.", items[1].GetProperty("refusal").GetString());
+        Assert.Equal("That Pokémon is not in the Bank.", items[2].GetProperty("refusal").GetString());
+        // Applying a batch that still contains a refused move changes nothing.
+        await Assert.ThrowsAsync<InvalidOperationException>(() => host.ApplyBatchAsync(NewId(), saveId, hash, moves));
+        Assert.Equal(hash, HashOf(host, saveId));
+        await host.ApplyBatchAsync(NewId(), saveId, hash, [moves[0]]);
+        Assert.Equal(1, Bank(host).GetArrayLength());
+        Assert.Equal(1, Count(host, saveId));
+    }
+
+    [Theory, InlineData(true), InlineData(false)]
+    public async Task AnInterruptedBatchSettlesEveryMoveTogether(bool written)
+    {
+        string saveId, operationId = NewId();
+        byte[] before;
+        using (var host = Open())
+        {
+            saveId = Import(host, "emerald", TwoRecords());
+            before = CopyOf(saveId);
+            await host.ApplyBatchAsync(operationId, saveId, HashOf(host, saveId), [new("deposit", 0, 0), new("deposit", 0, 1)]);
+        }
+        var journal = Path.Combine(root, "journal", operationId + ".json");
+        File.WriteAllText(journal, File.ReadAllText(journal).Replace("\"committed\"", "\"prepared\""));
+        if (!written) File.WriteAllBytes(Path.Combine(root, "saves", saveId + ".sav"), before);
+        using var reopened = Open();
+        Assert.False(J(reopened.State()).GetProperty("needsAttention").GetBoolean());
+        Assert.Equal(written ? 2 : 0, Bank(reopened).GetArrayLength());
+        Assert.Equal(written ? 0 : 2, Count(reopened, saveId));
+    }
+
     /// <summary>Writes a generated save for out-of-process checks, only when asked by environment.</summary>
     [Fact] public void ExportsGeneratedFixtureOnRequest()
     {
@@ -417,11 +492,11 @@ public sealed class HostTests : IDisposable
         public PKForge.Infrastructure.FileBankService Bank { get; } = new(Path.Combine(root, "bank"));
         public void Restore(string journal, byte[] data)
         {
-            var operation = JsonDocument.Parse(File.ReadAllText(journal)).RootElement;
+            var move = JsonDocument.Parse(File.ReadAllText(journal)).RootElement.GetProperty("moves")[0];
             var entry = Bank.AddMany([new PKForge.Domain.BankDeposit(data, new((int)Species.Eevee, 0, false, "EEVEE", 20, 3, "emerald"),
-                operation.GetProperty("bankBox").GetInt32(), operation.GetProperty("bankSlot").GetInt32())])[0];
-            if (operation.GetProperty("kind").GetString() == "withdraw")
-                File.WriteAllText(journal, File.ReadAllText(journal).Replace(operation.GetProperty("bankId").GetString()!, entry.Id.ToString("D")));
+                move.GetProperty("bankBox").GetInt32(), move.GetProperty("bankSlot").GetInt32())])[0];
+            if (move.GetProperty("kind").GetString() == "withdraw")
+                File.WriteAllText(journal, File.ReadAllText(journal).Replace(move.GetProperty("bankId").GetString()!, entry.Id.ToString("D")));
         }
         public void Dispose() { }
     }

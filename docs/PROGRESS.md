@@ -43,6 +43,10 @@ Limits: matching depends on PKForge's soul (PID, EC, trainer, ID) plus IVs and f
 
 Limits: daycare and other special storage are not scanned for second copies; Gen 1–2 records changed in play are not recognised; the file's trainer ID check cannot tell two playthroughs with identical name and ID apart; there is no override for a wrong refusal and no restore from backup.
 
+## Staged transfers (done)
+
+User feedback: sprites missing, and one Apply after moving everything. Transfers now stages moves in both directions (drag or click, undo by clicking), then reviews and applies them as one atomic operation with one backup; refused moves stay put. Local sprites are picked up from the data folder; the user's PokeAPI copy is installed in `.local/development/sprites` (not in Git). Staged moves are discarded when leaving the screen. Native HTML drag-and-drop proved unreliable in the macOS webview, so dragging uses pointer events (`src/drag.ts`), which also covers touch (untested on hardware). Verified in the native app on generated data: drags in both directions, a three-move apply, one journal entry and one backup, automatic sprites. Packaged builds have no sprites until a folder is chosen; shipping artwork needs a rights decision.
+
 ## Known gaps
 
 - Interface gaps: no full Pokémon profile (double-click), multi-select, folders, filters/sorting, LivingDex, game detail pages, or Play. Sprites require a user-chosen folder.
