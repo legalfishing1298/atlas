@@ -1,7 +1,7 @@
 import { CloudOff, Settings } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import {
-  addGame, cancelImport, chooseRom, confirmImport, discardSession, emulatorStatus, finishSession, gameFiles, gameLibrary, onDropHover,
+  addGame, cancelImport, locateEmulator, chooseRom, confirmImport, discardSession, emulatorStatus, finishSession, gameFiles, gameLibrary, onDropHover,
   onGamesAdded, playGame, playNew, prepareImport, request,
   type Emulators, type GameFile, type ImportPreview, type LibraryGame, type PlayResult, type Save, type State,
 } from './api';
@@ -28,6 +28,13 @@ export function App() {
   const [emulator, setEmulator] = useState<Emulators>({ mgba: false, melonds: false });
   const [library, setLibrary] = useState<LibraryGame[]>([]);
   const [newGameId, setNewGameId] = useState('');
+  const [melonPath, setMelonPath] = useState<string | null>(null);
+  const checkEmulators = useCallback(async () => {
+    const status = await emulatorStatus();
+    const melon = status?.adapters?.find(a => a.name === 'melonDS');
+    setEmulator({ mgba: !!status?.available, melonds: !!melon?.available });
+    setMelonPath(melon?.path ?? null);
+  }, []);
   const [dropping, setDropping] = useState(false);
   const [gameId, setGameId] = useState('');
   const [target, setTarget] = useState<{ save?: string; bank?: string }>({});
@@ -53,8 +60,7 @@ export function App() {
   useEffect(() => {
     void run(async () => {
       await refresh();
-      const status = await emulatorStatus();
-      setEmulator({ mgba: !!status?.available, melonds: !!status?.adapters?.find(a => a.name === 'melonDS')?.available });
+      await checkEmulators();
     });
   }, [refresh]);
   // Game files dropped on the window: the host checks and registers them, then reports back.
@@ -155,7 +161,8 @@ export function App() {
       {state && screen === 'collection' && <Collection state={state} move={bank => { go('transfer'); setTarget({ bank }); }} />}
       {state && screen === 'transfer' && <Transfer state={state} setState={setState} initialSave={target.save} initialBank={target.bank} />}
       {state && screen === 'activity' && <ActivityLog state={state} />}
-      {screen === 'settings' && <Preferences theme={theme} setTheme={setTheme} emulator={emulator} spritesChanged={() => setSprites(v => v + 1)} />}
+      {screen === 'settings' && <Preferences theme={theme} setTheme={setTheme} emulator={emulator} melonPath={melonPath} spritesChanged={() => setSprites(v => v + 1)}
+        locateMelon={() => run(async () => { if (await locateEmulator('melonDS')) await checkEmulators(); })} />}
     </main>
 
     {dropping && <div className="drop-target" aria-hidden="true"><Cartridge blank /><p>Drop to add to your Library</p></div>}

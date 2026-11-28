@@ -1,38 +1,20 @@
 # Emulator manual tests
 
-## melonDS — experimental macOS adapter
+## melonDS — experimental (macOS, Windows, Linux and Steam Deck)
 
-Automated evidence: ten Rust tests pass, including header checksum and executable
-bounds rejection, save/game mismatch rejection, isolated configuration paths,
-paired-save adapter selection and unchanged mGBA launch arguments.
-Configuration was checked against melonDS 1.1 source (portable directory,
-melonDS.toml, Instance0.SaveFilePath). This is ready for a manual session test
-with an already trusted melonDS 1.1 bundle, not a claim of verified gameplay.
+Install melonDS yourself from the official site, melonds.kuribo64.net (Steam Deck and Linux: Flathub, `net.kuribo64.melonDS`). On macOS, open it once from Finder and approve it in System Settings > Privacy & Security; Atlas never bypasses Gatekeeper. Atlas finds melonDS in Applications, Program Files, /usr/bin or Flatpak; anywhere else, use Settings > melonDS > Locate….
 
-Installation blocker: the Homebrew melonds cask is disabled as of 2026-09-01
-because the binary fails Gatekeeper checks. Atlas must not disable Gatekeeper,
-remove quarantine, or silently run an untrusted release. Automatic installation
-is not implemented pending an acceptable official distribution or source-build route.
+Each session runs melonDS with a private configuration in the session folder: macOS a private copy of the app with a `portable` folder beside it; Windows a private copy of `melonDS.exe` with `portable/melonDS.toml` (and `melonDS.toml` for portable builds); Linux and Steam Deck `XDG_CONFIG_HOME` pointed at the session (Flatpak also gets `--filesystem` for the session folder). Only `Instance0.SaveFilePath` and `SavestatePath` are set; melonDS's built-in BIOS and firmware are used, so no system files are needed. Facts checked against melonDS master source (see UPSTREAM.md).
 
-1. Use disposable copies of a supported DS game and its native save. Import the
-   save, choose the .nds game, and launch. Expect melonDS fullscreen and your
-   existing progress. Supported game-code families: Diamond/Pearl/Platinum,
-   HeartGold/SoulSilver, Black/White and Black 2/White 2.
-2. Save normally in game and close melonDS normally. Expect Atlas's existing
-   PKForge update/reconciliation result. Reopen and confirm progress persisted.
-3. Verify the original ROM/save and unrelated melonDS configuration are unchanged.
-   Runtime config lives under the Atlas session runtime/portable directory.
-4. Try a different title's ROM, truncated ROM or damaged header. Expect rejection
-   before gameplay. A checksum is structural evidence, not hack/region authenticity.
-5. If melonDS crashes, expect a retained session requiring explicit finish/discard.
-   Do not discard until any desired played progress is recovered.
-6. Check touch input, both screens, keyboard/controller mapping and fullscreen.
-   Controller auto-configuration is not implemented; the private configuration
-   currently starts with upstream defaults.
+1. **New game:** Add Game with your DS game file, open it, Start New Game. Expect melonDS fullscreen on a new game. Save once in game, wait two seconds (melonDS writes the save about two seconds after the game does), quit melonDS normally. Expect the Add Save review; confirm it.
+2. **Continue:** Play the new playthrough again. Expect your progress. Save, quit, expect "Progress saved".
+3. **Existing save:** Import a Save from a disposable copy of a DS save, choose its game file, Play. Expect your progress.
+4. Confirm your own melonDS settings are unchanged after a session, and the original game file and save are untouched.
+5. Try a different title's game file, a truncated file or a damaged header. Expect rejection before play.
+6. If melonDS crashes, expect a retained session requiring Bring back save or Discard session. Do not discard until progress is recovered.
+7. Check touch input, both screens, controller mapping and fullscreen. Controller configuration starts from melonDS defaults.
 
-Current limits: macOS only for isolated launch, .nds only, manual installation,
-no automatic firmware provisioning, no FullDex, no archive extraction. Imported
-native save parsing remains PKForge's responsibility; save states are not imported.
+Supported game families: Diamond/Pearl/Platinum, HeartGold/SoulSilver, Black/White, Black 2/White 2. Limits: .nds only, no archives, no FullDex, no automatic installation, no gameplay yet verified on any platform.
 
 ## mGBA regression check
 

@@ -91,3 +91,11 @@ Never push Atlas changes to an upstream project.
 ## Asset candidates
 
 Evaluate PokeSprite and PokeAPI sprites for exact 2D variant coverage and redistribution rights. Existing PKForge/PKVault/OpenHome mappings may inform identifiers. No provider is approved for bundling yet. See `ASSET_SOURCES.md`.
+
+## melonDS (read 2026-11-28, master: Config.cpp, CLI.cpp, Platform.cpp, EmuInstance.cpp, main.cpp, SaveManager.cpp)
+
+- Config: `melonDS.toml` in `emuDirectory`. A folder named `portable` next to the executable (macOS: next to the `.app` bundle) makes that folder `emuDirectory`. Otherwise `QStandardPaths::ConfigLocation/melonDS` (Linux: honours `XDG_CONFIG_HOME`); Windows `WIN32_PORTABLE` builds use the program folder.
+- Saves: `Instance0.SaveFilePath` (empty means beside the ROM); file is ROM base name + `.sav` (instance 0 has no suffix). Savestates `Instance0.SavestatePath`, `.ml0`–`.ml9`.
+- CLI: positional NDS ROM (then optional GBA ROM), `-f/--fullscreen`, `-b/--boot auto|always|never`, archive options when built with archive support.
+- BIOS/firmware: built-in FreeBIOS and generated firmware unless `Emu.ExternalBIOSEnable`; `Emu.DirectBoot` defaults to true.
+- Save writing: the core requests a flush; a SaveManager thread writes about 2 s after the last request (100 ms poll), overwriting the file in place; it flushes again when destroyed (emulator closing).

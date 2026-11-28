@@ -36,9 +36,9 @@ const MELONDS: EmulatorAdapter = EmulatorAdapter {
 };
 
 impl EmulatorAdapter {
-    fn discover(self) -> Option<(PathBuf, Vec<String>)> {
+    fn discover(self, directory: &Path) -> Option<(PathBuf, Vec<String>)> {
         if self.kind == EmulatorKind::Mgba { return find_mgba(); }
-        find_melonds()
+        chosen_path(directory, self.name).and_then(|p| melonds_executable(&p).ok()).map(|p| (p, Vec::new())).or_else(find_melonds)
     }
     fn args(self, rom: &Path, session: &Path) -> Vec<String> {
         match self.kind {
@@ -70,16 +70,35 @@ fn adapter_for(game: &str) -> Option<&'static EmulatorAdapter> {
 }
 
 fn melonds_config(folder: &Path) -> Result<PathBuf, String> {
-    let config_root = folder.join("runtime").join("portable");
-    fs::create_dir_all(&config_root).map_err(|e| format!("Could not create isolated melonDS configuration: {e}"))?;
+    // macOS and Windows: melonDS uses a "portable" folder next to its app or executable.
+    melonds_config_in(folder, &folder.join("runtime").join("portable"))
+}
+/// Writes the session's melonDS.toml into `config_root`. Only the save and savestate folders are
+/// set; everything else keeps upstream defaults, including its built-in BIOS and firmware.
+fn melonds_config_in(folder: &Path, config_root: &Path) -> Result<PathBuf, String> {
+    fs::create_dir_all(config_root).map_err(|e| format!("Could not create isolated melonDS configuration: {e}"))?;
     let config = config_root.join("melonDS.toml");
-    // melonDS reads SaveFilePath from its TOML configuration. Empty config values
-    // inherit upstream defaults; only this path is overridden for Atlas sessions.
     let contents = format!("[Instance0]\nSaveFilePath = {}\nSavestatePath = {}\nEnableCheats = false\n",
         serde_json::to_string(&folder.to_string_lossy()).map_err(|e| e.to_string())?,
         serde_json::to_string(&folder.join("states").to_string_lossy()).map_err(|e| e.to_string())?);
     fs::write(&config, contents).map_err(|e| format!("Could not prepare melonDS session configuration: {e}"))?;
-    Ok(config_root)
+    Ok(config_root.to_path_buf())
+}
+
+/// An emulator the user pointed Atlas at, wherever it is installed.
+fn chosen_path(directory: &Path, name: &str) -> Option<PathBuf> {
+    let text = fs::read(directory.join("device-config/emulators.json")).ok()?;
+    let chosen: BTreeMap<String, String> = serde_json::from_slice(&text).ok()?;
+    chosen.get(name).map(PathBuf::from)
+}
+/// The melonDS executable inside what the user chose: an .app bundle on macOS, else the program itself.
+fn melonds_executable(chosen: &Path) -> Result<PathBuf, String> {
+    let exe = if chosen.extension().is_some_and(|e| e == "app") { chosen.join("Contents/MacOS/melonDS") } else { chosen.to_path_buf() };
+    let name = exe.file_name().and_then(|n| n.to_str()).unwrap_or("").to_ascii_lowercase();
+    if !exe.is_file() || !name.contains("melonds") {
+        return Err(if cfg!(target_os = "macos") { "Choose melonDS.app.".into() } else { "Choose the melonDS program.".into() });
+    }
+    Ok(exe)
 }
 
 #[derive(serde::Serialize, serde::Deserialize, Clone, Default)]
@@ -135,12 +154,17 @@ fn find_mgba() -> Option<(PathBuf, Vec<String>)> {
 }
 
 fn find_melonds() -> Option<(PathBuf, Vec<String>)> {
+    let home = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_default();
     let candidates: Vec<PathBuf> = if cfg!(target_os = "macos") {
-        vec!["/Applications/melonDS.app/Contents/MacOS/melonDS".into(),
-            std::env::var_os("HOME").map(|h| PathBuf::from(h).join("Applications/melonDS.app/Contents/MacOS/melonDS")).unwrap_or_default()]
+        vec!["/Applications/melonDS.app/Contents/MacOS/melonDS".into(), home.join("Applications/melonDS.app/Contents/MacOS/melonDS")]
     } else if cfg!(windows) { vec![r"C:\Program Files\melonDS\melonDS.exe".into()] }
     else { vec!["/usr/bin/melonDS".into(), "/usr/bin/melonds".into(), "/usr/local/bin/melonDS".into(), "/usr/local/bin/melonds".into()] };
-    candidates.into_iter().find(|p| p.is_file()).map(|p| (p, Vec::new()))
+    if let Some(found) = candidates.into_iter().find(|p| p.is_file()) { return Some((found, Vec::new())); }
+    // Steam Deck and most Linux desktops install melonDS from Flathub. Not yet verified on hardware.
+    let flatpak = Path::new("/usr/bin/flatpak");
+    let installed = [PathBuf::from("/var/lib/flatpak/app/net.kuribo64.melonDS"), home.join(".local/share/flatpak/app/net.kuribo64.melonDS")]
+        .iter().any(|p| p.is_dir());
+    (cfg!(target_os = "linux") && flatpak.is_file() && installed).then(|| (flatpak.to_path_buf(), vec!["run".into(), "net.kuribo64.melonDS".into()]))
 }
 
 pub(crate) fn validate_nds_header(header: &[u8; 0x160], file_size: u64) -> Result<(), String> {
@@ -246,12 +270,13 @@ async fn game_name(backend: &Backend, save_id: &str) -> Result<String, String> {
 }
 
 #[tauri::command]
-pub fn emulator_status() -> Value {
+pub fn emulator_status(backend: tauri::State<'_, Backend>) -> Value {
     json!({"available": find_emulator().is_some(), "name": "mGBA",
         "adapters": ([&MGBA, &MELONDS].iter().map(|a| json!({
-            "name": a.name, "available": a.discover().is_some(),
+            "name": a.name, "available": a.discover(&backend.directory).is_some(),
             "consoles": a.consoles, "extensions": a.extensions, "nativeSaveExtension": a.save_extension,
             "sessionVerified": a.kind == EmulatorKind::Mgba,
+            "path": a.discover(&backend.directory).map(|(p, args)| if args.is_empty() { p.display().to_string() } else { "Flatpak".into() }),
             "installation": "manual", "shutdown": "exit emulator normally after saving in game"
         })).collect::<Vec<_>>())})
 }
@@ -267,6 +292,25 @@ pub fn games(backend: tauri::State<'_, Backend>) -> Value {
         })
         .collect::<serde_json::Map<_, _>>()
         .into()
+}
+
+/// Lets the user point Atlas at an emulator installed anywhere. Only melonDS is locatable for now.
+#[tauri::command]
+pub async fn locate_emulator(backend: tauri::State<'_, Backend>, name: String) -> Result<bool, String> {
+    if name != MELONDS.name { return Err("Only melonDS can be located for now.".into()); }
+    let mut dialog = rfd::AsyncFileDialog::new().set_title("Locate melonDS");
+    if cfg!(target_os = "macos") { dialog = dialog.add_filter("melonDS", &["app"]).set_directory("/Applications"); }
+    let Some(file) = dialog.pick_file().await else { return Ok(false) };
+    let chosen = file.path().to_path_buf();
+    melonds_executable(&chosen)?;
+    let path = backend.directory.join("device-config/emulators.json");
+    let mut all: BTreeMap<String, String> = fs::read(&path).ok().and_then(|t| serde_json::from_slice(&t).ok()).unwrap_or_default();
+    all.insert(name, chosen.to_str().ok_or("That folder name is not supported.")?.to_owned());
+    fs::create_dir_all(path.parent().unwrap()).map_err(|e| e.to_string())?;
+    let temporary = path.with_extension("tmp");
+    fs::write(&temporary, serde_json::to_vec_pretty(&all).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
+    fs::rename(temporary, path).map_err(|e| e.to_string())?;
+    Ok(true)
 }
 
 /// The frontend names only a save; the game file comes from the system dialog.
@@ -311,18 +355,44 @@ pub(crate) fn saves_using(directory: &Path, rom: &Path) -> Vec<String> {
 async fn launch(adapter: EmulatorAdapter, emulator: &Path, prefix: &[String], source: &Path, folder: &Path, game: &str, extension: &str) -> Result<(), String> {
     let rom = folder.join(format!("game.{extension}"));
     if adapter.kind == EmulatorKind::MelonDs {
-        melonds_config(folder)?;
-        let bundle = emulator.parent().and_then(Path::parent).and_then(Path::parent)
-            .filter(|p| p.extension().is_some_and(|e| e == "app"))
-            .ok_or("melonDS must be installed as a macOS application bundle.")?;
-        let isolated_bundle = folder.join("runtime/melonDS.app");
-        let copied = tokio::process::Command::new("/usr/bin/ditto")
-            .arg(bundle).arg(&isolated_bundle).status().await.map_err(|e| e.to_string())?;
-        if !copied.success() { return Err("Could not prepare the private melonDS runtime. Session retained for recovery.".into()); }
-        let mut command = tokio::process::Command::new(isolated_bundle.join("Contents/MacOS/melonDS"));
-        command.args(prefix).args(adapter.args(&rom, folder)).current_dir(folder);
+        // Every session gets a private melonDS configuration; the user's own settings are never read or changed.
         std::fs::copy(source, &rom).map_err(|e| format!("The game file could not be copied: {e}"))?;
         check_rom(&rom, game)?;
+        let runtime = folder.join("runtime");
+        let mut command = if cfg!(target_os = "macos") {
+            melonds_config(folder)?;
+            let bundle = emulator.parent().and_then(Path::parent).and_then(Path::parent)
+                .filter(|p| p.extension().is_some_and(|e| e == "app"))
+                .ok_or("melonDS must be installed as a macOS application bundle.")?;
+            let isolated_bundle = runtime.join("melonDS.app");
+            let copied = tokio::process::Command::new("/usr/bin/ditto")
+                .arg(bundle).arg(&isolated_bundle).status().await.map_err(|e| e.to_string())?;
+            if !copied.success() { return Err("Could not prepare the private melonDS runtime. Session retained for recovery.".into()); }
+            tokio::process::Command::new(isolated_bundle.join("Contents/MacOS/melonDS"))
+        } else if cfg!(windows) {
+            // A private copy of the program with a portable folder beside it. Portable builds read the
+            // program's own folder instead, so the configuration is written to both.
+            melonds_config(folder)?;
+            melonds_config_in(folder, &runtime)?;
+            let private = runtime.join("melonDS.exe");
+            std::fs::copy(emulator, &private).map_err(|e| format!("Could not prepare the private melonDS runtime: {e}"))?;
+            tokio::process::Command::new(private)
+        } else {
+            // Linux and Steam Deck: melonDS keeps its settings in XDG_CONFIG_HOME/melonDS.
+            let config_home = runtime.join("config");
+            melonds_config_in(folder, &config_home.join("melonDS"))?;
+            let mut command = tokio::process::Command::new(emulator);
+            if let [run, app] = prefix {
+                command.arg(run).arg(format!("--filesystem={}", folder.display()))
+                    .arg(format!("--env=XDG_CONFIG_HOME={}", config_home.display())).arg(app);
+            } else {
+                command.env("XDG_CONFIG_HOME", &config_home);
+            }
+            command
+        };
+        if cfg!(target_os = "macos") || cfg!(windows) { command.args(prefix); }
+        command.args(adapter.args(&rom, folder)).current_dir(folder);
+        // melonDS writes the save about two seconds after the game does, and again as it closes.
         return match command.status().await {
             Err(error) => Err(format!("melonDS could not be started: {error}")),
             Ok(status) if !status.success() => Err("melonDS exited unsuccessfully. The session save is retained for explicit recovery.".into()),
@@ -350,15 +420,12 @@ async fn launch(adapter: EmulatorAdapter, emulator: &Path, prefix: &[String], so
 pub async fn play(backend: tauri::State<'_, Backend>, save_id: String) -> Result<Value, String> {
     let game = game_name(&backend, &save_id).await?;
     let adapter = *adapter_for(&game).ok_or(format!("Atlas cannot launch {game} yet."))?;
-    let (emulator, prefix) = adapter.discover().ok_or(format!("{} is not installed.", adapter.name))?;
+    let (emulator, prefix) = adapter.discover(&backend.directory).ok_or(format!("{} is not installed.", adapter.name))?;
     let source = load_games(&backend.directory)
         .get(&save_id)
         .map(|g| PathBuf::from(&g.path))
         .ok_or("Choose the game file first.")?;
     let extension = check_rom(&source, &game)?;
-    if adapter.kind == EmulatorKind::MelonDs && !cfg!(target_os = "macos") {
-        return Err("melonDS isolated runtime provisioning is currently implemented only for macOS.".into());
-    }
     let _running = backend.playing.try_lock().map_err(|_| "A game is already running.")?;
 
     let session = call(&backend, "session_start", json!({"saveId": save_id})).await?;
@@ -383,12 +450,9 @@ pub async fn play_new(backend: tauri::State<'_, Backend>, game_id: String) -> Re
     let registered = crate::game_library::find(&backend.directory, &game_id)?;
     let game = registered.pokemon_game().ok_or("Atlas doesn’t recognise this game yet.")?;
     let adapter = *adapter_for(game).ok_or(format!("Atlas cannot launch {game} yet."))?;
-    let (emulator, prefix) = adapter.discover().ok_or(format!("{} is not installed.", adapter.name))?;
+    let (emulator, prefix) = adapter.discover(&backend.directory).ok_or(format!("{} is not installed.", adapter.name))?;
     let source = registered.path().to_path_buf();
     let extension = check_rom(&source, game)?;
-    if adapter.kind == EmulatorKind::MelonDs && !cfg!(target_os = "macos") {
-        return Err("melonDS isolated runtime provisioning is currently implemented only for macOS.".into());
-    }
     let _running = backend.playing.try_lock().map_err(|_| "A game is already running.")?;
     let started = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0);
     let folder = backend.directory.join("new-games").join(format!("{}-{started}", &registered.id()[..12]));
@@ -430,6 +494,37 @@ mod tests {
         bytes[0x15e..0x160].copy_from_slice(&crc.to_le_bytes());
     }
 
+    #[test]
+    fn a_located_melonds_is_found_and_anything_else_refused() {
+        let root = std::env::temp_dir().join(format!("atlas-locate-{}", std::process::id()));
+        let bundle = root.join("Somewhere/melonDS.app");
+        std::fs::create_dir_all(bundle.join("Contents/MacOS")).unwrap();
+        std::fs::write(bundle.join("Contents/MacOS/melonDS"), b"x").unwrap();
+        assert_eq!(melonds_executable(&bundle).unwrap(), bundle.join("Contents/MacOS/melonDS"));
+        let program = root.join("melonDS-x86_64.AppImage");
+        std::fs::write(&program, b"x").unwrap();
+        assert!(melonds_executable(&program).is_ok());
+        std::fs::write(root.join("mGBA"), b"x").unwrap();
+        assert!(melonds_executable(&root.join("mGBA")).is_err());
+        assert!(melonds_executable(&root.join("Empty.app")).is_err());
+        // A chosen location is read back by name; nothing chosen means the standard places.
+        assert!(chosen_path(&root, "melonDS").is_none());
+        std::fs::create_dir_all(root.join("device-config")).unwrap();
+        std::fs::write(root.join("device-config/emulators.json"), format!("{{\"melonDS\": {:?}}}", bundle.to_str().unwrap())).unwrap();
+        assert_eq!(chosen_path(&root, "melonDS"), Some(bundle.clone()));
+        assert_eq!(MELONDS.discover(&root).unwrap().0, bundle.join("Contents/MacOS/melonDS"));
+        std::fs::remove_dir_all(root).unwrap();
+    }
+    #[test]
+    fn linux_melonds_settings_stay_inside_the_session() {
+        let root = std::env::temp_dir().join(format!("atlas-xdg-{}", std::process::id()));
+        let config = melonds_config_in(&root, &root.join("runtime/config/melonDS")).unwrap();
+        let text = std::fs::read_to_string(config.join("melonDS.toml")).unwrap();
+        assert!(text.starts_with("[Instance0]"));
+        assert!(text.contains(&serde_json::to_string(&root.to_string_lossy()).unwrap()));
+        assert!(config.starts_with(&root));
+        std::fs::remove_dir_all(root).unwrap();
+    }
     #[test]
     fn a_new_playthrough_links_its_save_to_the_game_file() {
         let root = std::env::temp_dir().join(format!("atlas-link-{}", std::process::id()));
