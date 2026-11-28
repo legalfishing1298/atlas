@@ -6,7 +6,9 @@ Branch `feature/ios-app` (PR 10). melonDS 1.1 (new submodule `upstream/melonDS`,
 
 Verified: bridge 27/27 (new: DS identified and played through the same review; per-format emulator report), interface 28/28, `npm run verify`; simulator: generated header-only DS file starts with both screens and Done adds nothing; LeafGreen still plays. melonDS builds for `ios-arm64`.
 
-Not verified: **a real DS game** (none supplied yet), DS touch in a game, DS speed on a phone (interpreter), DS sound, a DS in-game save coming back through review.
+**Real DS game (owner-supplied Pokémon Black, Japanese DSi-enhanced, copy in the simulator, with authorization):** boots through the 3D intro and title on both screens, Start/A/D-pad drive the menus, New Game reaches Professor Juniper; **the owner confirmed lower-screen touch works**; 59–60 frames per second in the simulator (debug-build log `[Atlas player] … frames/s`).
+
+Not verified: DS speed on a real iPhone (interpreter, phone CPU), DS sound, a DS in-game save coming back through review.
 
 ## iPhone app, first milestone (2026-11-28)
 

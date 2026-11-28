@@ -22,6 +22,9 @@ public sealed class PlayerViewController(IGameCore core, byte[] game, byte[]? sa
     private OutputAudioQueue? audio;
     private byte[]? lastCheckpoint;
     private int frames;
+#if DEBUG
+    private DateTime speedFrom;
+#endif
     private NSObject[] observers = [];
 
     public override UIInterfaceOrientationMask GetSupportedInterfaceOrientations() => UIInterfaceOrientationMask.All;
@@ -141,7 +144,15 @@ public sealed class PlayerViewController(IGameCore core, byte[] game, byte[]? sa
         core.RunFrame();
         var shown = core.Screens;
         for (var i = 0; i < Math.Min(shown.Count, screens.Count); i++) screens[i].Layer.Contents = Image(shown[i]);
-        if (++frames % 300 == 0) Checkpoint(); // about every five seconds
+        if (++frames % 300 == 0)
+        {
+            Checkpoint(); // about every five seconds
+#if DEBUG
+            var now = DateTime.UtcNow;
+            if (speedFrom != default) Console.WriteLine($"[Atlas player] {300 / (now - speedFrom).TotalSeconds:F1} frames/s (game runs at 60)");
+            speedFrom = now;
+#endif
+        }
         if (frames == 1) View!.SetNeedsLayout(); // the core reports its picture size on the first frame
     }
 
