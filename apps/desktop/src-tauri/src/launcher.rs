@@ -18,7 +18,7 @@ const MAX_ROM: u64 = 32 * 1024 * 1024;
 enum EmulatorKind { Mgba, MelonDs }
 
 #[derive(Clone, Copy)]
-struct EmulatorAdapter {
+pub(crate) struct EmulatorAdapter {
     kind: EmulatorKind,
     name: &'static str,
     consoles: &'static [&'static str],
@@ -35,10 +35,13 @@ const MELONDS: EmulatorAdapter = EmulatorAdapter {
     extensions: &["nds"], save_extension: "sav",
 };
 
+pub(crate) const ADAPTERS: [EmulatorAdapter; 2] = [MGBA, MELONDS];
+
 impl EmulatorAdapter {
     fn discover(self, directory: &Path) -> Option<(PathBuf, Vec<String>)> {
-        if self.kind == EmulatorKind::Mgba { return find_mgba(); }
-        chosen_path(directory, self.name).and_then(|p| melonds_executable(&p).ok()).map(|p| (p, Vec::new())).or_else(find_melonds)
+        // A location the user chose wins over the standard places.
+        let chosen = chosen_path(directory, self.name).and_then(|p| located_executable(&p, self.name).ok()).map(|p| (p, Vec::new()));
+        chosen.or_else(|| if self.kind == EmulatorKind::Mgba { find_mgba() } else { find_melonds() })
     }
     fn args(self, rom: &Path, session: &Path) -> Vec<String> {
         match self.kind {
@@ -91,12 +94,13 @@ fn chosen_path(directory: &Path, name: &str) -> Option<PathBuf> {
     let chosen: BTreeMap<String, String> = serde_json::from_slice(&text).ok()?;
     chosen.get(name).map(PathBuf::from)
 }
-/// The melonDS executable inside what the user chose: an .app bundle on macOS, else the program itself.
-fn melonds_executable(chosen: &Path) -> Result<PathBuf, String> {
-    let exe = if chosen.extension().is_some_and(|e| e == "app") { chosen.join("Contents/MacOS/melonDS") } else { chosen.to_path_buf() };
+/// The emulator's executable inside what the user chose: an .app bundle on macOS, else the program itself.
+/// `program` is the adapter name ("mGBA", "melonDS"); anything not named for it is refused.
+fn located_executable(chosen: &Path, program: &str) -> Result<PathBuf, String> {
+    let exe = if chosen.extension().is_some_and(|e| e == "app") { chosen.join("Contents/MacOS").join(program) } else { chosen.to_path_buf() };
     let name = exe.file_name().and_then(|n| n.to_str()).unwrap_or("").to_ascii_lowercase();
-    if !exe.is_file() || !name.contains("melonds") {
-        return Err(if cfg!(target_os = "macos") { "Choose melonDS.app.".into() } else { "Choose the melonDS program.".into() });
+    if !exe.is_file() || !name.contains(&program.to_ascii_lowercase()) {
+        return Err(if cfg!(target_os = "macos") { format!("Choose {program}.app.") } else { format!("Choose the {program} program.") });
     }
     Ok(exe)
 }
@@ -123,11 +127,6 @@ fn store_games(directory: &Path, games: &BTreeMap<String, GameFile>) -> Result<(
     let temporary = path.with_extension("tmp");
     std::fs::write(&temporary, serde_json::to_vec(games).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
     std::fs::rename(&temporary, &path).map_err(|e| e.to_string())
-}
-
-/// Where mGBA is installed, if it is. Atlas never downloads or modifies it.
-pub fn find_emulator() -> Option<(PathBuf, Vec<String>)> {
-    find_mgba()
 }
 
 fn find_mgba() -> Option<(PathBuf, Vec<String>)> {
@@ -271,14 +270,48 @@ async fn game_name(backend: &Backend, save_id: &str) -> Result<String, String> {
 
 #[tauri::command]
 pub fn emulator_status(backend: tauri::State<'_, Backend>) -> Value {
-    json!({"available": find_emulator().is_some(), "name": "mGBA",
-        "adapters": ([&MGBA, &MELONDS].iter().map(|a| json!({
+    json!({"available": MGBA.discover(&backend.directory).is_some(), "name": "mGBA",
+        "adapters": (ADAPTERS.iter().map(|a| json!({
             "name": a.name, "available": a.discover(&backend.directory).is_some(),
             "consoles": a.consoles, "extensions": a.extensions, "nativeSaveExtension": a.save_extension,
             "sessionVerified": a.kind == EmulatorKind::Mgba,
             "path": a.discover(&backend.directory).map(|(p, args)| if args.is_empty() { p.display().to_string() } else { "Flatpak".into() }),
             "installation": "manual", "shutdown": "exit emulator normally after saving in game"
         })).collect::<Vec<_>>())})
+}
+
+/// Official download pages and Flathub ids. Atlas only links to them; the user installs.
+const DOWNLOADS: [(&str, &str, &str, &str); 2] = [
+    ("mGBA", "https://mgba.io/downloads.html", "io.mgba.mGBA", "Game Boy, Game Boy Color and Game Boy Advance: Red to Crystal, Ruby to Emerald."),
+    ("melonDS", "https://melonds.kuribo64.net/downloads.php", "net.kuribo64.melonDS", "Nintendo DS: Diamond to Black 2 and White 2. Experimental in Atlas."),
+];
+pub(crate) fn download_page(name: &str) -> Option<&'static str> {
+    DOWNLOADS.iter().find(|d| d.0 == name).map(|d| d.1)
+}
+
+/// What the setup flow shows for each emulator: what it is for, whether Atlas finds it, where to get it,
+/// and how Atlas runs it. Claims stay at what the code does; gameplay verification is reported separately.
+pub(crate) fn setup_report(directory: &Path) -> Vec<Value> {
+    ADAPTERS.iter().map(|a| {
+        let (_, url, flatpak, purpose) = DOWNLOADS.iter().find(|d| d.0 == a.name).copied().unwrap_or_default();
+        let found = a.discover(directory);
+        let melon = a.kind == EmulatorKind::MelonDs;
+        json!({
+            "name": a.name, "purpose": purpose, "consoles": a.consoles, "extensions": a.extensions,
+            "available": found.is_some(),
+            "path": found.as_ref().map(|(p, args)| if args.is_empty() { p.display().to_string() } else { "Flatpak".into() }),
+            "located": chosen_path(directory, a.name).is_some(),
+            "downloadUrl": url, "flatpak": flatpak,
+            // Both adapters pass -f, so sessions open fullscreen.
+            "fullscreen": true,
+            "controller": if melon { "Each session starts from melonDS's default controls; map a controller in melonDS's own settings during play (not kept between sessions yet)." }
+                else { "Uses the controls you set in mGBA itself." },
+            "isolation": if melon { "Private settings per session: Atlas never reads or changes your own melonDS settings." }
+                else { "Uses your own mGBA settings; Atlas only points its save folder at the session." },
+            // Only the owner's FireRed round trip on macOS (2026-11-27) is gameplay evidence so far.
+            "gameplayVerifiedOn": if melon { Vec::<&str>::new() } else { vec!["macOS"] },
+        })
+    }).collect()
 }
 
 #[tauri::command]
@@ -294,15 +327,15 @@ pub fn games(backend: tauri::State<'_, Backend>) -> Value {
         .into()
 }
 
-/// Lets the user point Atlas at an emulator installed anywhere. Only melonDS is locatable for now.
+/// Lets the user point Atlas at mGBA or melonDS installed anywhere. Atlas only records the location.
 #[tauri::command]
 pub async fn locate_emulator(backend: tauri::State<'_, Backend>, name: String) -> Result<bool, String> {
-    if name != MELONDS.name { return Err("Only melonDS can be located for now.".into()); }
-    let mut dialog = rfd::AsyncFileDialog::new().set_title("Locate melonDS");
-    if cfg!(target_os = "macos") { dialog = dialog.add_filter("melonDS", &["app"]).set_directory("/Applications"); }
+    let adapter = ADAPTERS.iter().find(|a| a.name == name).ok_or("Atlas has no emulator by that name.")?;
+    let mut dialog = rfd::AsyncFileDialog::new().set_title(format!("Locate {}", adapter.name));
+    if cfg!(target_os = "macos") { dialog = dialog.add_filter(adapter.name, &["app"]).set_directory("/Applications"); }
     let Some(file) = dialog.pick_file().await else { return Ok(false) };
     let chosen = file.path().to_path_buf();
-    melonds_executable(&chosen)?;
+    located_executable(&chosen, adapter.name)?;
     let path = backend.directory.join("device-config/emulators.json");
     let mut all: BTreeMap<String, String> = fs::read(&path).ok().and_then(|t| serde_json::from_slice(&t).ok()).unwrap_or_default();
     all.insert(name, chosen.to_str().ok_or("That folder name is not supported.")?.to_owned());
@@ -500,19 +533,27 @@ mod tests {
         let bundle = root.join("Somewhere/melonDS.app");
         std::fs::create_dir_all(bundle.join("Contents/MacOS")).unwrap();
         std::fs::write(bundle.join("Contents/MacOS/melonDS"), b"x").unwrap();
-        assert_eq!(melonds_executable(&bundle).unwrap(), bundle.join("Contents/MacOS/melonDS"));
+        assert_eq!(located_executable(&bundle, "melonDS").unwrap(), bundle.join("Contents/MacOS/melonDS"));
         let program = root.join("melonDS-x86_64.AppImage");
         std::fs::write(&program, b"x").unwrap();
-        assert!(melonds_executable(&program).is_ok());
+        assert!(located_executable(&program, "melonDS").is_ok());
         std::fs::write(root.join("mGBA"), b"x").unwrap();
-        assert!(melonds_executable(&root.join("mGBA")).is_err());
-        assert!(melonds_executable(&root.join("Empty.app")).is_err());
+        assert!(located_executable(&root.join("mGBA"), "melonDS").is_err());
+        assert!(located_executable(&root.join("Empty.app"), "melonDS").is_err());
         // A chosen location is read back by name; nothing chosen means the standard places.
         assert!(chosen_path(&root, "melonDS").is_none());
         std::fs::create_dir_all(root.join("device-config")).unwrap();
         std::fs::write(root.join("device-config/emulators.json"), format!("{{\"melonDS\": {:?}}}", bundle.to_str().unwrap())).unwrap();
         assert_eq!(chosen_path(&root, "melonDS"), Some(bundle.clone()));
         assert_eq!(MELONDS.discover(&root).unwrap().0, bundle.join("Contents/MacOS/melonDS"));
+        // mGBA can be located the same way, and melonDS is not accepted as mGBA.
+        let mgba = root.join("Elsewhere/mGBA.app");
+        std::fs::create_dir_all(mgba.join("Contents/MacOS")).unwrap();
+        std::fs::write(mgba.join("Contents/MacOS/mGBA"), b"x").unwrap();
+        assert!(located_executable(&mgba, "mGBA").is_ok());
+        assert!(located_executable(&bundle, "mGBA").is_err());
+        std::fs::write(root.join("device-config/emulators.json"), format!("{{\"mGBA\": {:?}}}", mgba.to_str().unwrap())).unwrap();
+        assert_eq!(MGBA.discover(&root).unwrap().0, mgba.join("Contents/MacOS/mGBA"));
         std::fs::remove_dir_all(root).unwrap();
     }
     #[test]

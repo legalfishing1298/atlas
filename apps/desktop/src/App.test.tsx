@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { addGame, chooseRom, confirmImport, confirmUpdate, emulatorStatus, exportSave, gameFiles, gameLibrary, loadSprite, playGame, playNew, prepareUpdate, request } from './api';
+import { addGame, addScannedGames, finishSetup, reviewScannedSave, scanFolder, setupStatus, chooseRom, confirmImport, confirmUpdate, emulatorStatus, exportSave, gameFiles, gameLibrary, loadSprite, playGame, playNew, prepareUpdate, request } from './api';
 import { App } from './App';
 
 vi.mock('./api', () => ({
@@ -9,6 +9,7 @@ vi.mock('./api', () => ({
   emulatorStatus: vi.fn(), gameFiles: vi.fn(), chooseRom: vi.fn(), playGame: vi.fn(), finishSession: vi.fn(), discardSession: vi.fn(),
   setFullscreen: vi.fn(), isFullscreen: vi.fn(), loadGameIcon: vi.fn(),
   addGame: vi.fn(), gameLibrary: vi.fn(), playNew: vi.fn(), locateEmulator: vi.fn(),
+  setupStatus: vi.fn(), finishSetup: vi.fn(), openDownloadPage: vi.fn(), scanFolder: vi.fn(), addScannedGames: vi.fn(), reviewScannedSave: vi.fn(),
   onGamesAdded: vi.fn(() => Promise.resolve(() => {})), onDropHover: vi.fn(() => Promise.resolve(() => {})),
 }));
 
@@ -31,6 +32,7 @@ beforeEach(() => {
   vi.mocked(emulatorStatus).mockResolvedValue({ available: true, name: 'mGBA' });
   vi.mocked(gameFiles).mockResolvedValue({});
   vi.mocked(gameLibrary).mockResolvedValue([]);
+  vi.mocked(setupStatus).mockResolvedValue({ completed: true, platform: 'macos', steamDeck: false, emulators: [] });
   vi.mocked(playGame).mockReset();
   vi.mocked(chooseRom).mockReset();
   vi.mocked(request).mockReset();
@@ -232,4 +234,38 @@ it('summarises the selected Pokémon from the host and its own dry run', async (
   expect(await screen.findByText('Held item goes to escrow.')).toBeInTheDocument();
   expect(calls('preview_batch')[0]![1]).toMatchObject({ saveId: 's1', expectedHash: 'abc', moves: [{ kind: 'deposit', box: 0, slot: 0 }] });
   expect(calls('apply_batch')).toHaveLength(0);
+});
+
+it('first run guides setup and adds nothing until the user confirms each game and save', async () => {
+  const melon = { name: 'melonDS' as const, purpose: 'Nintendo DS', consoles: ['Nintendo DS'], available: false, path: null, located: false,
+    downloadUrl: 'https://melonds.kuribo64.net/downloads.php', flatpak: 'net.kuribo64.melonDS', fullscreen: true,
+    controller: 'Defaults.', isolation: 'Private settings per session.', gameplayVerifiedOn: [] };
+  vi.mocked(setupStatus).mockResolvedValue({ completed: false, platform: 'macos', steamDeck: false, emulators: [melon] });
+  vi.mocked(scanFolder).mockResolvedValue({ folder: '/Games', truncated: false, skipped: ['broken.gba: No supported game header'],
+    games: [{ id: 'g0', file: 'FireRed.gba', title: 'POKEMON FIRE', console: 'Game Boy Advance', game: 'FireRed', inLibrary: false },
+      { id: 'g1', file: 'Tetris.gb', title: 'TETRIS', console: 'Game Boy', game: null, inLibrary: false }],
+    saves: [{ id: 's2', file: 'FireRed.sav', bytes: 131072, besideGame: 'FireRed' }] });
+  vi.mocked(addScannedGames).mockResolvedValue({ added: [{ title: 'POKEMON FIRE' }], errors: [] });
+  vi.mocked(reviewScannedSave).mockResolvedValue({ token: 't9', filename: 'FireRed.sav', duplicate: false, review: { gameName: 'FireRed / LeafGreen', trainer: 'RED' } });
+  vi.mocked(confirmImport).mockResolvedValue(state as never);
+  render(<App />);
+  await screen.findByRole('heading', { name: 'Set up Atlas' });
+  expect(screen.getByText('Not yet tested in play on any platform.')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Download page' })).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Choose folder…' }));
+  await screen.findByText('Games (2)');
+  // Only the recognised Pokémon game starts ticked, and nothing is added before Add.
+  expect(addScannedGames).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Add 1 to Library' }));
+  await waitFor(() => expect(addScannedGames).toHaveBeenCalledWith(['g0']));
+  await screen.findByText(/already in your Library/);
+  fireEvent.click(screen.getByRole('button', { name: 'Review…' }));
+  await screen.findByText('FireRed / LeafGreen · Trainer RED');
+  expect(confirmImport).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+  await waitFor(() => expect(confirmImport).toHaveBeenCalledWith('t9', 'FireRed'));
+  await screen.findByRole('heading', { name: 'Set up Atlas' });
+  expect(finishSetup).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Finish setup' }));
+  await waitFor(() => expect(finishSetup).toHaveBeenCalled());
 });

@@ -23,7 +23,7 @@ fn printable(bytes: &[u8]) -> String {
         if b.is_ascii_graphic() || b == b' ' { b as char } else { '?' }).collect::<String>().trim().to_owned()
 }
 
-fn inspect(path: &Path) -> Result<RegisteredGame, String> {
+pub(crate) fn inspect(path: &Path) -> Result<RegisteredGame, String> {
     let path = path.canonicalize().map_err(|e| e.to_string())?;
     let mut file = fs::File::open(&path).map_err(|e| e.to_string())?;
     let metadata = file.metadata().map_err(|e| e.to_string())?;
@@ -66,6 +66,8 @@ fn inspect(path: &Path) -> Result<RegisteredGame, String> {
         format: format.into(), game_code: code, revision, bytes: count, path })
 }
 impl RegisteredGame {
+    pub(crate) fn title(&self) -> &str { &self.title }
+    pub(crate) fn console(&self) -> &str { &self.console }
     pub(crate) fn path(&self) -> &Path { &self.path }
     pub(crate) fn id(&self) -> &str { &self.id }
     /// The Pokémon game this file is, from its header, in the names the emulator adapters use.
@@ -101,14 +103,14 @@ pub(crate) fn register_paths(root: &Path, paths: &[PathBuf]) -> (Vec<RegisteredG
     (added, errors)
 }
 fn registry(root: &Path) -> PathBuf { root.join("device-config/rom-library.json") }
-fn read(root: &Path) -> Result<Vec<RegisteredGame>, String> {
+pub(crate) fn read(root: &Path) -> Result<Vec<RegisteredGame>, String> {
     match fs::read(registry(root)) {
         Ok(bytes) => serde_json::from_slice(&bytes).map_err(|e| format!("Game library could not be read: {e}")),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(vec![]),
         Err(e) => Err(e.to_string()),
     }
 }
-fn register(root: &Path, game: RegisteredGame) -> Result<RegisteredGame, String> {
+pub(crate) fn register(root: &Path, game: RegisteredGame) -> Result<RegisteredGame, String> {
     let mut games = read(root)?;
     // Same content at a new location relinks one record, never duplicates the library.
     if let Some(existing) = games.iter_mut().find(|g| g.id == game.id) { *existing = game.clone(); }

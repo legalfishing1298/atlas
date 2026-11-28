@@ -2,7 +2,7 @@ import { CloudOff, Settings } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import {
   addGame, cancelImport, locateEmulator, chooseRom, confirmImport, discardSession, emulatorStatus, finishSession, gameFiles, gameLibrary, onDropHover,
-  onGamesAdded, playGame, playNew, prepareImport, request,
+  onGamesAdded, playGame, playNew, prepareImport, request, reviewScannedSave, setupStatus,
   type Emulators, type GameFile, type ImportPreview, type LibraryGame, type PlayResult, type Save, type State,
 } from './api';
 import { Dialog, SpriteVersion } from './components';
@@ -14,9 +14,10 @@ import { Cartridge } from './art';
 import { Home } from './screens/Home';
 import { ActivityLog, Games } from './screens/Library';
 import { Preferences, type Theme } from './screens/Preferences';
+import { Setup } from './screens/Setup';
 import { Transfer } from './screens/Transfer';
 
-export type Screen = 'home' | 'library' | 'game' | 'newgame' | 'collection' | 'transfer' | 'activity' | 'settings';
+export type Screen = 'home' | 'library' | 'game' | 'newgame' | 'collection' | 'transfer' | 'activity' | 'settings' | 'setup';
 const TABS = [['home', 'Home'], ['library', 'Library'], ['collection', 'Collection'], ['transfer', 'Transfers'], ['activity', 'Activity']] as const;
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -61,6 +62,8 @@ export function App() {
     void run(async () => {
       await refresh();
       await checkEmulators();
+      // First run: guided setup until the user finishes it once (re-openable from Settings).
+      if (!(await setupStatus())?.completed) setScreen('setup');
     });
   }, [refresh]);
   // Game files dropped on the window: the host checks and registers them, then reports back.
@@ -162,7 +165,9 @@ export function App() {
       {state && screen === 'transfer' && <Transfer state={state} setState={setState} initialSave={target.save} initialBank={target.bank} />}
       {state && screen === 'activity' && <ActivityLog state={state} />}
       {screen === 'settings' && <Preferences theme={theme} setTheme={setTheme} emulator={emulator} melonPath={melonPath} spritesChanged={() => setSprites(v => v + 1)}
-        locateMelon={() => run(async () => { if (await locateEmulator('melonDS')) await checkEmulators(); })} />}
+        locate={name => run(async () => { if (await locateEmulator(name)) await checkEmulators(); })} openSetup={() => go('setup')} />}
+      {screen === 'setup' && <Setup added={() => void refresh()} done={() => { void checkEmulators(); go('home'); }}
+        reviewSave={(id, saveName) => run(async () => { setImporting(await reviewScannedSave(id)); setName(saveName); })} />}
     </main>
 
     {dropping && <div className="drop-target" aria-hidden="true"><Cartridge blank /><p>Drop to add to your Library</p></div>}
@@ -180,7 +185,8 @@ export function App() {
         setState(await confirmImport(importing.token, name));
         setImporting(undefined);
         await refresh();
-        setScreen('library');
+        if (screen !== 'setup') setScreen('library');
+        else setNotice('Save added.');
       })}>
       <p>{importing.review.gameName} · Trainer {importing.review.trainer}</p>
       {importing.duplicate && <p>This save is already in Atlas.</p>}

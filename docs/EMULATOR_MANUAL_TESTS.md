@@ -16,6 +16,23 @@ Each session runs melonDS with a private configuration in the session folder: ma
 
 Supported game families: Diamond/Pearl/Platinum, HeartGold/SoulSilver, Black/White, Black 2/White 2. Limits: .nds only, no archives, no FullDex, no automatic installation, no gameplay yet verified on any platform.
 
+## First-run setup
+
+Use a disposable folder with copies, never the only copy of a save.
+
+1. On a fresh data folder Atlas opens Set up Atlas. Each emulator shows its purpose and Ready (with its path) or Not found. Download page opens the official site in the browser; nothing downloads by itself.
+2. Locate… accepts mGBA.app / melonDS.app (or the program on Windows and Linux) from an unusual folder and refuses the other emulator. Check again shows it Ready.
+3. Choose folder… on a folder with game files and saves. Expect Pokémon games ticked, other valid games unticked, broken files under Skipped, and nothing added until Add. Added games appear in Library once.
+4. Review… on a save opens the usual Add save review; Add adds it (linked to the game beside it if it has the same name), cancel adds nothing. Confirm the original save's bytes and date are unchanged.
+5. Finish setup; relaunch Atlas and expect Home. Settings > Setup > Run setup… reopens it.
+6. Steam Deck (Desktop Mode): expect the Flatpak note; install both from Discover and expect Ready (Flatpak).
+
+Not yet checked on any platform: the screen in the native window, the folder picker, opening the download page, and Steam Deck detection on real SteamOS.
+
+## Fullscreen and controllers
+
+Both adapters start sessions with `-f` (fullscreen). mGBA uses the user's own mGBA settings, including controller mapping; only its save folder is redirected. melonDS sessions use a private configuration that starts from melonDS defaults each time, so a controller mapped during a session is not kept yet; keeping a mapping needs a session-config field for it, not yet designed. Neither has been checked with a controller.
+
 ## mGBA regression check
 
 Choose an existing GB/GBC/GBA playthrough, launch, save normally and close.

@@ -10,6 +10,7 @@ use std::{
 };
 mod launcher;
 mod game_library;
+mod setup;
 use tauri::Manager;
 use tokio::{io::AsyncWriteExt, process::Command, sync::Mutex};
 
@@ -24,6 +25,8 @@ struct Backend {
     next_token: AtomicU64,
     /// Held while a game runs: one at a time.
     playing: Mutex<()>,
+    /// Files the last setup scan found; the page refers to them by id only.
+    scan: Mutex<Vec<setup::Found>>,
 }
 struct PendingImport {
     /// Set when the file replaces an existing managed save: its id and the reviewed hash.
@@ -534,6 +537,7 @@ fn main() {
             let _ = BUNDLED_ART.set(art);
             app.manage(Backend {
                 playing: Mutex::new(()),
+                scan: Mutex::new(Vec::new()),
                 directory,
                 executable,
                 gate: Mutex::new(()),
@@ -586,6 +590,12 @@ fn main() {
             launcher::play_new,
             launcher::finish_session,
             launcher::discard_session,
+            setup::setup_status,
+            setup::finish_setup,
+            setup::open_download_page,
+            setup::scan_folder,
+            setup::add_scanned_games,
+            setup::review_scanned_save,
         ])
         .run(tauri::generate_context!())
         .expect("Atlas desktop failed to start");
