@@ -55,6 +55,14 @@ function Summary({ facts, where, check, openProfile }: { facts?: Pokemon; where:
   </aside>;
 }
 
+function PickBar({ count, action, where, go, clear }: { count: number; action: string; where: string; go: () => void; clear: () => void }) {
+  return <span className="pick-bar" role="group" aria-label="Chosen Pokémon">
+    <strong>{count} chosen</strong>
+    <button className="primary" onClick={go}>{action} {count} {where}</button>
+    <button className="quiet" onClick={clear}>Clear</button>
+  </span>;
+}
+
 export function Transfer({ state, setState, initialSave, initialBank, openProfile }: {
   state: State; setState: (s: State) => void; initialSave?: string; initialBank?: string; openProfile: (atlasId: string) => void;
 }) {
@@ -65,6 +73,10 @@ export function Transfer({ state, setState, initialSave, initialBank, openProfil
   const [bankBox, setBankBox] = useState(state.bank.entries.find(e => e.id === initialBank)?.box ?? 0);
   const [fromSave, setFromSave] = useState<number>();
   const [fromBank, setFromBank] = useState(initialBank);
+  // Several Pokémon chosen at once (Cmd/Ctrl/Shift-click, or Select Several for touch and controllers).
+  const [multi, setMulti] = useState(false);
+  const [picked, setPicked] = useState<{ from: 'save' | 'bank'; keys: string[] }>();
+  const [short, setShort] = useState('');
   const [staged, setStaged] = useState<Staged[]>([]);
   const [review, setReview] = useState<BatchPlan>();
   const [update, setUpdate] = useState<UpdatePreview>();
@@ -121,6 +133,42 @@ export function Transfer({ state, setState, initialSave, initialBank, openProfil
   const freeSaveSlot = (slot: number) => !arrivingSave(slot) && (!box?.pokemon.some(x => x.slot === slot) || !!leavingSave(slot));
   const freeBankSlot = (slot: number) => !arrivingBank(slot) && !state.bank.entries.some(e => e.box === bankBox && e.slot === slot);
   const firstFree = (count: number, free: (slot: number) => boolean) => Array.from({ length: count }, (_, i) => i).find(free);
+  const pick = (from: 'save' | 'bank', key: string) => {
+    setShort(''); setFromSave(undefined); setFromBank(undefined);
+    setPicked(p => {
+      const keys = p?.from === from ? p.keys : [];
+      const next = keys.includes(key) ? keys.filter(k => k !== key) : [...keys, key];
+      return next.length ? { from, keys: next } : undefined;
+    });
+  };
+  const isPicked = (from: 'save' | 'bank', key: string) => picked?.from === from && picked.keys.includes(key);
+  // Stages every chosen Pokémon into the next free slots on the other side. Still only staging.
+  const stagePicked = () => {
+    if (!picked || !box) return;
+    const add: Staged[] = [];
+    const taken = new Set<number>();
+    for (const key of picked.keys) {
+      if (picked.from === 'save') {
+        const p = box.pokemon.find(x => x.slot === Number(key));
+        if (!p || leavingSave(p.slot)) continue;
+        const bankSlot = Array.from({ length: 30 }, (_, i) => i).find(i => freeBankSlot(i) && !taken.has(i));
+        if (bankSlot === undefined) break;
+        taken.add(bankSlot);
+        add.push({ move: { kind: 'deposit', box: box.index, slot: p.slot, bankBox, bankSlot }, look: p });
+      } else {
+        const entry = state.bank.entries.find(e => e.id === key);
+        if (!entry || leavingBank(entry.id)) continue;
+        const slot = Array.from({ length: box.slotCount }, (_, i) => i).find(i => freeSaveSlot(i) && !taken.has(i));
+        if (slot === undefined) break;
+        taken.add(slot);
+        add.push({ move: { kind: 'withdraw', box: box.index, slot, bankId: entry.id }, look: entry });
+      }
+    }
+    setShort(add.length < picked.keys.length ? `Only ${add.length} of ${picked.keys.length} fit in this box. Choose another box for the rest.` : '');
+    setNotice(''); setStaged(list => [...list, ...add]); setPicked(undefined);
+  };
+  const several = (e: { metaKey: boolean; ctrlKey: boolean; shiftKey: boolean }) => multi || e.metaKey || e.ctrlKey || e.shiftKey;
+
   const drag = useSlotDrag((from, key, _to, under) => {
     if (busy) return;
     if (from === 'save') {
@@ -213,7 +261,7 @@ export function Transfer({ state, setState, initialSave, initialBank, openProfil
     {contents?.readOnlyReason && <p className="error">{contents.readOnlyReason}</p>}
     <div className="columns">
       <section aria-label="Save box" data-panel="save">
-        <Pager title={box?.name ?? 'Reading…'} index={saveBox} count={contents?.boxes.length ?? 1} onChange={i => { setSaveBox(i); setFromSave(undefined); }} />
+        <Pager title={box?.name ?? 'Reading…'} index={saveBox} count={contents?.boxes.length ?? 1} onChange={i => { setSaveBox(i); setFromSave(undefined); if (picked?.from === 'save') setPicked(undefined); }} />
         <div className="grid">
           {Array.from({ length: box?.slotCount ?? 30 }, (_, slot) => {
             const p = box?.pokemon.find(x => x.slot === slot);
@@ -225,15 +273,16 @@ export function Transfer({ state, setState, initialSave, initialBank, openProfil
               : leaving ? `${leaving.look.speciesName} staged out of save slot ${slot + 1}`
                 : p ? `${p.speciesName}, save slot ${slot + 1}` : `Empty save slot ${slot + 1}`;
             return <button key={slot} aria-label={label} data-held={here ? '' : undefined}
-              className={arriving ? 'arriving' : leaving ? 'leaving' : fromSave === slot && p ? 'selected' : ''}
+              className={arriving ? 'arriving' : leaving ? 'leaving' : (fromSave === slot && p) || isPicked('save', String(slot)) ? 'selected' : ''}
               // Drop targets are never disabled: WebKit does not reliably deliver drag events to disabled buttons.
               disabled={busy || !contents}
               onPointerDown={here ? drag.grab('save', String(slot)) : undefined}
               data-slot={slot}
-              onClick={() => {
+              onClick={event => {
                 if (drag.wasDrag()) return;
                 if (arriving) unstage(arriving);
-                else if (here) { setFromSave(slot); setFromBank(undefined); }
+                else if (here && several(event)) pick('save', String(slot));
+                else if (here) { setFromSave(slot); setFromBank(undefined); setPicked(undefined); }
                 else if (fromBank) stageWithdraw(fromBank, slot);
                 else if (leaving) unstage(leaving);
               }}>
@@ -242,7 +291,9 @@ export function Transfer({ state, setState, initialSave, initialBank, openProfil
           })}
         </div>
         <footer>
-          <span>{fromBank ? `Choose a save slot for ${chosenBank?.speciesName}.` : fromSave !== undefined ? 'Choose an empty Bank slot.' : 'Drag Pokémon between the boxes.'}</span>
+          {picked?.from === 'save' ? <PickBar count={picked.keys.length} action="Store" where="in the Bank" go={stagePicked} clear={() => setPicked(undefined)} />
+            : <span>{short || (fromBank ? `Choose a save slot for ${chosenBank?.speciesName}.` : fromSave !== undefined ? 'Choose an empty Bank slot.' : 'Drag Pokémon between the boxes. Cmd-click to choose several.')}</span>}
+          <button className={multi ? 'quiet on' : 'quiet'} aria-pressed={multi} onClick={() => { setMulti(!multi); setPicked(undefined); }}>Select several</button>
         </footer>
         <div className="toolbar"><button className="quiet" disabled={busy || !contents || staged.length > 0} onClick={() => run(async () => {
           const save = state.saves.find(s => s.id === saveId)!;
@@ -271,22 +322,23 @@ export function Transfer({ state, setState, initialSave, initialBank, openProfil
               : leaving ? `${e!.speciesName} staged out of Bank slot ${slot + 1}`
                 : e ? `${e.speciesName}, Bank slot ${slot + 1}` : `Empty Bank slot ${slot + 1}`;
             return <button key={slot} aria-label={label} data-held={e && !leaving ? '' : undefined}
-              className={arriving ? 'arriving' : leaving ? 'leaving' : e && e.id === fromBank ? 'selected' : ''}
+              className={arriving ? 'arriving' : leaving ? 'leaving' : e && (e.id === fromBank || isPicked('bank', e.id)) ? 'selected' : ''}
               disabled={busy}
               onPointerDown={e && !leaving ? drag.grab('bank', e.id) : undefined}
               data-slot={slot}
-              onClick={() => {
+              onClick={event => {
                 if (drag.wasDrag()) return;
                 if (arriving) unstage(arriving);
                 else if (leaving) unstage(leaving);
-                else if (e) { setFromBank(e.id); setFromSave(undefined); setNotice(''); }
+                else if (e && several(event)) pick('bank', e.id);
+                else if (e) { setPicked(undefined); setFromBank(e.id); setFromSave(undefined); setNotice(''); }
                 else if (fromSave !== undefined) stageDeposit(fromSave, slot);
               }}>
               {(arriving || e) && <><Sprite look={arriving?.look ?? e!} />{(arriving?.look ?? e!).shiny && <Shiny />}</>}
             </button>;
           })}
         </div>
-        <footer><span>{chosenBank ? `${chosenBank.speciesName} · from ${chosenBank.sourceName}` : `${state.bank.entries.length} stored`}</span></footer>
+        <footer>{picked?.from === 'bank' ? <PickBar count={picked.keys.length} action="Move" where="into this save" go={stagePicked} clear={() => setPicked(undefined)} /> : <span>{chosenBank ? `${chosenBank.speciesName} · from ${chosenBank.sourceName}` : `${state.bank.entries.length} stored`}</span>}</footer>
       </section>
     </div>
 

@@ -8,7 +8,9 @@ Done: compact sidebar shell; Home (time-of-day greeting, game hero scene with it
 
 Verified: interface tests 19/19 (two new: celebration only after commit; console filter and planned Events). Visual check in the in-app browser at 1280×800 with generated stand-in data injected at runtime (`.local/preview/mock.js`, ignored): Home, Games, game page, Add Game, Pokémon, profile and journey, Transfer (dark), Settings. Not checked: the native Tauri window, 800×600 and 1920×1080, controller input, a real drop, real sprites from a user folder.
 
-Not done from the directive: multi-select and folders/Smart Boxes in storage, box wallpapers, per-game playtime (the host does not record it), historical evolution sprites in the journey (no recorded data), ribbon artwork (none with known rights; a generic award icon is used), sounds, sync animation (sync does not exist), full LivingDex.
+Follow-up (same branch): Transfer can choose several Pokémon (Cmd/Ctrl/Shift-click or Select Several for touch and controller) and stages them into the next free slots, still only staging. LivingDex is now real for the Bank: nine regional tabs, progress bar, owned species in colour, missing ones faded with their number, and a region-complete badge only when every species is held. Tests 21/21; checked in the browser at 800×600, 1280×800 and 1920×1080 with stand-in data.
+
+Not done from the directive: folders/Smart Boxes in storage, multi-select on the Pokémon screen, box wallpapers, per-game playtime (the host does not record it), historical evolution sprites in the journey (no recorded data), ribbon artwork (none with known rights; a generic award icon is used), sounds, sync animation (sync does not exist), LivingDex forms and acquisition guides.
 
 ## DS validation and lockfile resolution
 

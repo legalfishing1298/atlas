@@ -312,3 +312,27 @@ it('filters the game library by console and keeps planned sections honest', asyn
   expect(await screen.findByText(/Nothing can be activated yet/)).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: /Activate/ })).not.toBeInTheDocument();
 });
+
+it('stages several chosen Pokémon together without calling the backend', async () => {
+  fireEvent.click(await openTransfer());
+  await screen.findByText('Can move to the Atlas Bank.');
+  const checks = calls('preview_batch').length;
+  fireEvent.click(screen.getByRole('button', { name: 'Select several' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Eevee, save slot 1' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Store 1 in the Bank' }));
+  expect(await screen.findByRole('button', { name: 'Apply 1 move…' })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Eevee staged into Bank slot 1' })).toBeInTheDocument();
+  expect(calls('preview_batch')).toHaveLength(checks);
+  expect(calls('apply_batch')).toHaveLength(0);
+});
+
+it('counts the LivingDex only from Pokémon actually in the Bank', async () => {
+  state = { saves, bank: { boxCount: 1, entries: [stored] }, operations: [], needsAttention: false };
+  render(<App />);
+  await screen.findByRole('button', { name: 'View Game' });
+  fireEvent.click(screen.getByRole('button', { name: 'LivingDex' }));
+  expect(await screen.findByText('1 of 1,025 species in your Bank')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: '#0133 Eevee, in your Bank' })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: '#0001, missing' }));
+  expect(screen.getByText('· Not in your Bank yet.', { exact: false })).toBeInTheDocument();
+});

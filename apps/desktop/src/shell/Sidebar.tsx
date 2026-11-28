@@ -6,7 +6,7 @@ export type Section = 'home' | 'games' | 'pokemon' | 'transfer' | 'livingdex' | 
 /** Sidebar order; L1 and R1 on a controller step through it. */
 export const SECTIONS: readonly (readonly [Section, string, ReactNode, string?])[] = [
   ['home', 'Home', <House key="i" />], ['games', 'Games', <Gamepad2 key="i" />], ['pokemon', 'Pokémon', <PokeBall key="i" size={19} />],
-  ['transfer', 'Transfer', <ArrowLeftRight key="i" />], ['livingdex', 'LivingDex', <BookOpen key="i" />, 'Planned'],
+  ['transfer', 'Transfer', <ArrowLeftRight key="i" />], ['livingdex', 'LivingDex', <BookOpen key="i" />],
   ['events', 'Events', <Gift key="i" />, 'Planned'], ['activity', 'Activity', <History key="i" />], ['settings', 'Settings', <Settings key="i" />],
 ];
 

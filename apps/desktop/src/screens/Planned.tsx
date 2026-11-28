@@ -1,16 +1,51 @@
-import { BookOpen, Gift, Map as MapIcon, Ticket } from 'lucide-react';
+import { Award, Gift, Map as MapIcon, Ticket } from 'lucide-react';
+import { useState } from 'react';
 import { PokeBall } from '../art';
-import { Empty, Sprite } from '../components';
-import type { State } from '../api';
+import { Sprite } from '../components';
+import { dexNumber } from '../games';
+import type { BankEntry, State } from '../api';
 
-/** LivingDex: what Atlas can count honestly today (species held in the Bank), without inventing completion. */
+const REGIONS = [['Kanto', 1, 151], ['Johto', 152, 251], ['Hoenn', 252, 386], ['Sinnoh', 387, 493], ['Unova', 494, 649],
+  ['Kalos', 650, 721], ['Alola', 722, 809], ['Galar', 810, 905], ['Paldea', 906, 1025]] as const;
+type Region = typeof REGIONS[number][0];
+
+/**
+ * LivingDex of the Atlas Bank: one of every species, by region. Owned means a Pokémon of that species is in the Bank now,
+ * nothing more; missing entries are faded and Atlas does not guess how to get them.
+ */
 export function LivingDex({ state }: { state: State }) {
-  const species = [...new Map(state.bank.entries.map(e => [e.species, e])).values()].sort((a, b) => a.species - b.species);
+  const [region, setRegion] = useState<Region>('Kanto');
+  const [chosen, setChosen] = useState<number>();
+  const held = new Map<number, BankEntry[]>();
+  for (const e of state.bank.entries) held.set(e.species, [...(held.get(e.species) ?? []), e]);
+  const [, first, last] = REGIONS.find(r => r[0] === region)!;
+  const numbers = Array.from({ length: last - first + 1 }, (_, i) => first + i);
+  const have = numbers.filter(n => held.has(n)).length;
+  const total = [...held.keys()].filter(n => n >= 1 && n <= 1025).length;
+  const pick = chosen && held.get(chosen);
   return <>
-    <header className="page-head"><h1 className="page-title">LivingDex</h1><span className="muted">{species.length} species in your Bank</span></header>
-    <p className="muted">A full LivingDex with missing entries and regional dexes is planned. Until then, these are the species Atlas already holds.</p>
-    {species.length === 0 ? <Empty art={<BookOpen size={44} />} title="Your Pokédex is waiting"><p>Every Pokémon you store adds its page.</p></Empty>
-      : <div className="dex-grid">{species.map(e => <div key={e.species} className="dex-entry"><Sprite look={{ ...e, shiny: false, form: 0 }} /><small>#{String(e.species).padStart(4, '0')}</small><span>{e.speciesName}</span></div>)}</div>}
+    <header className="page-head"><h1 className="page-title">LivingDex</h1>
+      <span className="muted">{total} of 1,025 species in your Bank</span></header>
+    <div className="chips" role="group" aria-label="Region">{REGIONS.map(([name, a, b]) => {
+      const n = Array.from({ length: b - a + 1 }, (_, i) => a + i).filter(x => held.has(x)).length;
+      return <button key={name} aria-pressed={region === name} onClick={() => { setRegion(name); setChosen(undefined); }}>{name} <i>{n}/{b - a + 1}</i></button>;
+    })}</div>
+    <div className="dex-progress">
+      <span className="track"><span style={{ width: `${(have / numbers.length) * 100}%` }} /></span>
+      <strong>{have} / {numbers.length}</strong>
+      {have === numbers.length && <span className="complete"><Award size={16} /> {region} complete</span>}
+    </div>
+    {chosen && <p className="dex-note" role="status">{pick
+      ? <><strong>{dexNumber(chosen)} {pick[0]!.speciesName}</strong> · {pick.length} in your Bank, from {[...new Set(pick.map(e => e.sourceName))].join(', ')}</>
+      : <><strong>{dexNumber(chosen)}</strong> · Not in your Bank yet.</>}</p>}
+    <div className="dex-grid" key={region}>{numbers.map(n => {
+      const entry = held.get(n)?.[0];
+      return <button key={n} className={entry ? 'dex-entry owned' : 'dex-entry'} aria-pressed={chosen === n}
+        aria-label={entry ? `${dexNumber(n)} ${entry.speciesName}, in your Bank` : `${dexNumber(n)}, missing`} onClick={() => setChosen(n)}>
+        <Sprite look={{ species: n, form: 0, shiny: false, gender: 0, speciesName: '' }} />
+        <small>{dexNumber(n)}</small>{entry && <span>{entry.speciesName}</span>}
+      </button>;
+    })}</div>
   </>;
 }
 

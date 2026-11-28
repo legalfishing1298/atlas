@@ -61,6 +61,7 @@ Nintendo personality, Apple execution. A calm, warm desktop app — paper-toned 
 - **Poké Ball** (`PokeBall`): `rock` while working (dialogs, loading), `catch` with a small gold burst after a confirmed transfer. Not used as a spinner everywhere.
 - **Sprites:** hop on selection, idle wiggle on hover, settle into staged slots, lift when dragged. Shiny sprites carry a glinting ✦. Protected Pokémon show a small lock; protecting latches it.
 - **Empty states:** a small picture and one useful line — a handheld for no games, a sleeping Poké Ball for an empty Bank, a beating heart for no favourites.
+- **LivingDex:** missing species are greyscale at 28% opacity with their number; held species settle in colour. A region badge appears only when every species is in the Bank.
 - **Profile:** type-tinted header with a faint Poké Ball outline, radar of the six stats on a shared ceiling (≥200) so shapes compare, earned ribbons shining in gold and unearned ones faded, and a journey timeline of observed steps only.
 
 ## Motion
@@ -70,7 +71,7 @@ Ordinary transitions 120–200ms on the shared easing; small spring for hops, he
 ## Rules
 
 - **The Confirmed Celebration Rule.** Success animation follows only a host-confirmed result. Staging uses dashed outlines, never success styling.
-- **The Honest Section Rule.** Planned features (LivingDex completion, Events, sync, sounds, more emulators) are labelled and have no working-looking controls.
+- **The Honest Section Rule.** Planned features (Events, sync, sounds, more emulators) are labelled and have no working-looking controls.
 - **The Real Art Rule.** Pokémon and game imagery comes only from the user's sprite folder or the bundled `art/` folder (private use, see `AGENTS.md`). No invented artwork stands in for a Pokémon or a game.
 - **The One Accent Rule.** Red marks action and selection; game and type colours stay in their own objects.
 - Avoid: cards nested in cards, badges everywhere, gradient text, eyebrow labels, explanatory paragraphs, oversized headings.
