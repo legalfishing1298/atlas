@@ -301,9 +301,15 @@ main:has(.profile-head) .radar .shape{fill:color-mix(in srgb,var(--accent) 22%,t
 .notes{display:grid;gap:12px;max-width:680px}
 
 /* ——— LivingDex and events (planned) ——— */
-.dex-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:10px}
-.dex-entry{display:grid;justify-items:center;gap:2px;padding:10px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-m)}
-.dex-entry .sprite{width:72px;height:72px}.dex-entry span{font-size:13px;font-weight:600}
+.dex-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px}
+.dex-entry{display:grid;justify-items:center;align-content:start;gap:0;padding:8px 6px;min-height:0;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-m)}
+.dex-entry .sprite{width:64px;height:64px;filter:grayscale(1) brightness(1.15);opacity:.28;transition:filter var(--t-base) var(--ease),opacity var(--t-base) var(--ease)}
+.dex-entry.owned .sprite{filter:none;opacity:1;animation:settle 320ms var(--spring)}.dex-entry:hover:not(:disabled){background:var(--surface);border-color:var(--fill-2)}
+.dex-entry small{font-size:11px}.dex-entry span{font-size:12px;font-weight:600}.dex-entry[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--accent)}
+.dex-progress{display:flex;align-items:center;gap:12px}.dex-progress .track{flex:1;max-width:420px;height:8px;border-radius:4px;background:var(--fill);overflow:hidden}
+.dex-progress .track span{display:block;height:100%;border-radius:4px;background:var(--ok);transition:width var(--t-slow) var(--ease)}
+.complete{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;color:var(--gold);background:color-mix(in srgb,var(--gold) 14%,var(--surface));font-weight:650;font-size:13px;animation:pop var(--t-slow) var(--spring)}
+.dex-note{padding:9px 14px;border-radius:var(--r-m);background:var(--surface);border:1px solid var(--line);align-self:flex-start}
 .event-hero{display:flex;justify-content:space-between;align-items:center;gap:20px;padding:28px 30px;border-radius:var(--r-xl);color:#fff;background:linear-gradient(120deg,#4a3aa8,#8a4cc7 60%,#c26ad8)}
 .event-hero h2{font-size:26px;font-weight:750}.event-hero p{color:#ffffffd6;max-width:52ch;margin-top:6px}.gift{opacity:.9}
 .event-kinds{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
@@ -339,3 +345,26 @@ label{display:grid;gap:6px}
 
 @media (pointer:coarse){button,select,input{min-height:46px}.grid button{min-height:0}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition-duration:1ms!important;animation:none!important}}
+
+/* Several Pokémon chosen on Transfer: stage them together. */
+.pick-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;animation:pop var(--t-base) var(--ease)}.pick-bar strong{color:var(--text)}
+footer .quiet{min-height:30px;padding:4px 10px;font-size:12px}footer .quiet.on{background:var(--accent-soft);color:var(--accent)}
+footer .quiet{white-space:nowrap;flex:none}
+
+/* PokéSprite icons: sharp pixels at whole-number scales. */
+.ps-icon{image-rendering:pixelated;flex:none;display:inline-grid;place-items:center;vertical-align:middle}
+.ps-icon.missing{color:var(--muted)}
+.sprite.box-icon{object-fit:contain;image-rendering:pixelated;transform:scale(1.12)}
+.ribbon .ps-icon{width:36px;height:36px;object-fit:contain}.ribbons.small .ps-icon{width:26px;height:26px}
+.ribbon .ribbon-art.faded{filter:grayscale(1);opacity:.5}
+.ribbon{opacity:1}.ribbon:not(.earned){background:var(--fill)}
+.ribbon.earned .ps-icon{animation:shine 6s ease-in-out infinite}
+.ribbon-strip{display:inline-flex;flex-wrap:wrap;gap:2px;align-items:center;justify-content:flex-end}.ribbon-strip .ps-icon{width:22px;height:22px;object-fit:contain}
+.origin-mark{display:inline-flex;align-items:center;gap:6px}.origin-mark .ps-icon{width:20px;height:20px;object-fit:contain}
+:root[data-theme=dark] .origin-mark img{filter:invert(1) hue-rotate(180deg)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .origin-mark img{filter:invert(1) hue-rotate(180deg)}}
+.with-icon{display:inline-flex!important;align-items:center;gap:6px;justify-content:flex-end}.facts .with-icon{justify-content:flex-start}
+.with-icon .ps-icon{width:24px;height:24px;object-fit:contain}
+.title-line{font-size:13px;font-weight:600;color:var(--muted);font-style:italic}
+.ribbon-note p{margin-top:4px;font-size:13px}
+.ps-icon.smooth{image-rendering:auto}

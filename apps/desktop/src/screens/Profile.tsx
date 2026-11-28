@@ -1,10 +1,11 @@
-import { Award, ChevronLeft, Flag, House, Sparkles, Star } from 'lucide-react';
+import { ChevronLeft, Flag, House, Sparkles } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { pokemonProfile, setPokemonNotes, type PokemonProfile } from '../api';
 import { Cover, PokeBall } from '../art';
 import { Loading, Shiny, Sprite, Tabs, Types } from '../components';
 import { dexNumber, genderMark, TYPE_COLORS } from '../games';
 import { displayName, Marks } from './Collection';
+import { BallIcon, describe, expand, ItemIcon, OriginMark, RibbonIcon } from '../pokesprite';
 
 type Tab = 'overview' | 'stats' | 'moves' | 'ribbons' | 'journey' | 'notes';
 const TABS = [['overview', 'Overview'], ['stats', 'Stats'], ['moves', 'Moves'], ['ribbons', 'Ribbons'], ['journey', 'Journey'], ['notes', 'Notes']] as const;
@@ -39,7 +40,7 @@ export function Profile({ atlasId, back, backLabel }: { atlasId: string; back: (
   const [profile, setProfile] = useState<PokemonProfile>();
   const [error, setError] = useState('');
   const [tab, setTab] = useState<Tab>('overview');
-  const [ribbon, setRibbon] = useState<string>();
+  const [ribbon, setRibbon] = useState<{ id: string; tier?: number }>();
   const [text, setText] = useState('');
   const [saved, setSaved] = useState('');
   useEffect(() => {
@@ -55,11 +56,16 @@ export function Profile({ atlasId, back, backLabel }: { atlasId: string; back: (
   const p = profile;
   const tint = TYPE_COLORS[p.types?.[0] ?? ''] ?? '#6d6a86';
   const met = [p.metLocation, p.metLevel ? `Lv. ${p.metLevel}` : '', p.metDate].filter(Boolean);
-  const ribbons = p.ribbonList.filter(r => !r.isMark);
-  const marks = p.ribbonList.filter(r => r.isMark);
-  const earned = ribbons.filter(r => r.earned).length;
-  const chosen = p.ribbonList.find(r => r.id === ribbon);
-  const shown = (list: typeof p.ribbonList) => list.filter(r => r.earned || r.obtainable);
+  // Earned ones expanded (a Gen 3 contest count of 3 is three ribbons); unearned ones only where still obtainable.
+  const owned = expand(p.ribbonList.filter(r => r.earned).map(r => ({ id: r.id, count: r.count, isMark: r.isMark })));
+  const open = p.ribbonList.filter(r => !r.earned && r.obtainable);
+  const ribbons = owned.filter(r => !r.isMark), marks = owned.filter(r => r.isMark);
+  const earned = ribbons.length;
+  const chosen = ribbon && { ...describe(ribbon.id, ribbon.tier, p.ribbonList.find(r => r.id === ribbon.id)?.name), entry: p.ribbonList.find(r => r.id === ribbon.id) };
+  const title = p.affixedRibbon ? describe(p.affixedRibbon).title : undefined;
+  const tile = (r: { key: string; id: string; tier?: number }, has: boolean) => <button key={r.key} className={has ? 'ribbon earned' : 'ribbon'}
+    aria-pressed={ribbon?.id === r.id && ribbon?.tier === r.tier} aria-label={`${describe(r.id, r.tier).name}${has ? ', earned' : ', not earned'}`}
+    onClick={() => setRibbon({ id: r.id, tier: r.tier })}><RibbonIcon id={r.id} tier={r.tier} earned={has} /></button>;
 
   return <>
     {head}
@@ -68,12 +74,14 @@ export function Profile({ atlasId, back, backLabel }: { atlasId: string; back: (
       <div className="who">
         <p className="dex">{dexNumber(p.species)} · {p.speciesName}</p>
         <h1>{displayName(p)} <span className="gender">{genderMark(p.gender)}</span>{p.shiny && <Shiny />}</h1>
+        {title && <p className="title-line">{displayName(p)} {title}</p>}
         <p className="type-row"><Types types={p.types} /><span className="level">Lv. {p.level}</span></p>
         <Marks atlasId={atlasId} />
       </div>
       <dl className="origin">
         <dt>OT</dt><dd>{p.originalTrainer || 'Unknown'}</dd>
-        {p.originGame && <><dt>Origin</dt><dd>{p.originGame}</dd></>}
+        {p.originGame && <><dt>Origin game</dt><dd>{p.originGame}</dd></>}
+        {p.originMark && <><dt>Origin mark</dt><dd><OriginMark mark={p.originMark} /></dd></>}
         {met.length > 0 && <><dt>Met</dt><dd>{met.join(' · ')}</dd></>}
         <dt>Now</dt><dd>{p.where}</dd>
       </dl>
@@ -85,15 +93,15 @@ export function Profile({ atlasId, back, backLabel }: { atlasId: string; back: (
       <div className="panel"><h3>Details</h3><dl className="facts">
         <div><dt>Nature</dt><dd>{p.nature || '—'}</dd></div>
         <div><dt>Ability</dt><dd>{p.ability || '—'}{p.abilityEffect && <small>{p.abilityEffect}</small>}</dd></div>
-        <div><dt>Held item</dt><dd>{p.item || 'None'}</dd></div>
-        <div><dt>Poké Ball</dt><dd>{p.ball || '—'}</dd></div>
+        <div><dt>Held item</dt><dd className="with-icon"><ItemIcon id={p.heldItemId} name={p.item} />{p.item || 'None'}</dd></div>
+        <div><dt>Poké Ball</dt><dd className="with-icon"><BallIcon id={p.ballId} name={p.ball} />{p.ball || '—'}</dd></div>
         <div><dt>Shiny</dt><dd>{p.shiny ? 'Yes' : 'No'}</dd></div>
         {p.fatefulEncounter && <div><dt>Encounter</dt><dd>Fateful encounter</dd></div>}
       </dl></div>
       <div className="panel"><h3>Stats</h3>{p.stats?.length === 6 ? <Radar stats={p.stats} /> : <p className="muted">This format doesn’t record stats.</p>}</div>
       <div className="panel"><h3>Ribbons</h3>
-        <div className="ribbons small">{ribbons.filter(r => r.earned).slice(0, 12).map(r => <span key={r.id} className="ribbon earned" title={r.name}><Award size={20} /></span>)}</div>
-        <p className="muted">{earned ? `${earned} earned` : 'No ribbons yet'}</p>
+        <div className="ribbons small">{[...ribbons, ...marks].slice(0, 12).map(r => <span key={r.key} className="ribbon earned"><RibbonIcon id={r.id} tier={r.tier} /></span>)}</div>
+        <p className="muted">{earned || marks.length ? [earned && `${earned} ribbon${earned === 1 ? '' : 's'}`, marks.length && `${marks.length} mark${marks.length === 1 ? '' : 's'}`].filter(Boolean).join(' · ') : 'No ribbons yet'}</p>
         <button className="link" onClick={() => setTab('ribbons')}>All ribbons</button>
       </div>
     </div>}
@@ -118,13 +126,17 @@ export function Profile({ atlasId, back, backLabel }: { atlasId: string; back: (
     </li>)}</ul>}
 
     {tab === 'ribbons' && <>
-      {shown(ribbons).length === 0 && shown(marks).length === 0 ? <p className="muted">This Pokémon has no ribbons, and none it could still earn are known.</p> : <>
+      {owned.length === 0 && open.length === 0 ? <p className="muted">This Pokémon has no ribbons or marks, and none it could still earn are known.</p> : <>
         <h2>Ribbons <span className="muted">{earned} earned</span></h2>
-        <div className="ribbons">{shown(ribbons).map(r => <button key={r.id} className={r.earned ? 'ribbon earned' : 'ribbon'} aria-pressed={ribbon === r.id}
-          aria-label={`${r.name}${r.earned ? ', earned' : ', not earned'}`} onClick={() => setRibbon(r.id)}><Award size={26} /></button>)}</div>
-        {shown(marks).length > 0 && <><h2>Marks</h2><div className="ribbons">{shown(marks).map(r => <button key={r.id} className={r.earned ? 'ribbon earned' : 'ribbon'} aria-pressed={ribbon === r.id}
-          aria-label={`${r.name}${r.earned ? ', earned' : ', not earned'}`} onClick={() => setRibbon(r.id)}><Star size={24} /></button>)}</div></>}
-        {chosen && <p className="ribbon-note" role="status"><strong>{chosen.name}</strong> · {chosen.earned ? (chosen.count ? `Earned ${chosen.count}×` : 'Earned') : 'Not earned yet; still possible in a game this Pokémon can visit.'}</p>}
+        <div className="ribbons">{ribbons.map(r => tile(r, true))}{open.filter(r => !r.isMark).map(r => tile({ key: r.id, id: r.id, tier: describe(r.id).name.endsWith('Ribbons') ? 1 : undefined }, false))}</div>
+        {(marks.length > 0 || open.some(r => r.isMark)) && <><h2>Marks <span className="muted">{marks.length} earned</span></h2>
+          <div className="ribbons">{marks.map(r => tile(r, true))}{open.filter(r => r.isMark).map(r => tile({ key: r.id, id: r.id }, false))}</div></>}
+        {chosen && <div className="ribbon-note" role="status">
+          <strong>{chosen.name}</strong>{chosen.title && <span className="muted"> · Title: {chosen.title}</span>}
+          {chosen.description && <p>{chosen.description}</p>}
+          <p className="muted">{chosen.entry?.earned ? (chosen.entry.count && !ribbon?.tier ? `Earned ${chosen.entry.count}×` : 'Earned') : 'Not earned. Still possible in a game this Pokémon can visit.'}
+            {p.affixedRibbon === ribbon?.id && ' · Shown as its title'}</p>
+        </div>}
       </>}
     </>}
 

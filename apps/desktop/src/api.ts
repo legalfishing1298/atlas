@@ -12,6 +12,9 @@ export type Pokemon = {
   /** Read-only facts PKForge decodes; empty or 0 where the format does not record them. */
   types?: string[]; ball?: string; originGame?: string; metLocation?: string; metLevel?: number; metDate?: string;
   fatefulEncounter?: boolean; ribbons?: number; marks?: number;
+  /** PKHeX's origin mark name ("GameBoy", "Gen8Galar"), empty when the games show none. Never derived from the current game. */
+  originMark?: string; ballId?: number; heldItemId?: number; affixedRibbon?: string | null;
+  earned?: { id: string; isMark: boolean; count: number | null }[];
   /** Set on boxed save records Atlas recognises. */
   atlasId?: string | null; protected?: boolean;
 };
@@ -54,6 +57,8 @@ export const finishSession = (saveId: string) => invoke<PlayResult>('finish_sess
 export const discardSession = (saveId: string) => invoke<State>('discard_session', { saveId });
 export const setFullscreen = (on: boolean) => getCurrentWindow().setFullscreen(on);
 export const isFullscreen = () => getCurrentWindow().isFullscreen();
+/** A PokéSprite icon mapped by the host (see src-tauri/src/pokesprite.rs), or null when there is none. */
+export const pokespriteIcon = (kind: string, key: string) => invoke<string | null>('pokesprite_icon', { kind, key });
 export const loadGameIcon = (game: string) => invoke<string | null>('game_icon', { game });
 
 /** A game file in the library, independent of any save. `saves` are managed saves that play from it. */

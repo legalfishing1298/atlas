@@ -1,5 +1,15 @@
 # Progress
 
+## PokéSprite icons, ribbons, marks and origin (2026-11-28)
+
+Branch `feature/wireframe-ui` (PR 5). Bundled PokéSprite `c5aaa61` under `art/pokesprite` with the owner's authorization, through `scripts/pokesprite-import.mjs` (explicit `map.json`). Box grids, Home, LivingDex and game pages use PokéSprite box icons for base forms and fall back to the sprite folder's exact file, then the name. The profile shows origin game, origin mark and current location as separate rows; earned ribbons and marks with names, descriptions and mark titles; the affixed title ("Leafy the Peckish"); ball and held-item icons. The Pokémon inspector and the Transfer summary show the same in compact form.
+
+Backend (read-only, no upstream edits): `Describe` adds `originMark` (PKHeX `OriginMarkUtil`), `ballId`, `heldItemId`, `affixedRibbon` and `earned`. Fixed two existing faults found by the new fixture test: Gen 3 held items were named from the wrong list (Leftovers showed as Chilan Berry), and PKHeX's computed Gen 3 Memory ribbon counts were counted as earned ribbons.
+
+Verified: host 29/29 (new: origin, ball, item and ribbons from a generated Emerald record), Rust 24/24 (new: mapping and every mapped file exists), interface 22/22 (new: only held ribbons, tiers, title and origin mark shown), `npm run verify`. Browser check at 1280×800 with stand-in data.
+
+Needs the owner's validation: real Pokémon with ribbons, marks and origin symbols from actual saves (Gen 3 contest ribbons, a Gen 6+ or HOME-era record if any), the native window, dark mode of the origin symbol, and whether box icons read well at Steam Deck size. Missing coverage is listed in `ASSET_SOURCES.md` (Gen 9, alternate forms, three origin marks, 13 newer ribbons and marks).
+
 ## Production interface from the wireframe (2026-11-28)
 
 Branch `feature/wireframe-ui`, cut from `feature/first-run-setup` (PR 4, not yet merged) so the setup wizard is kept. Replaces the rejected cartridge look with the "Trainer's PC" system in `DESIGN.md`.
@@ -8,7 +18,9 @@ Done: compact sidebar shell; Home (time-of-day greeting, game hero scene with it
 
 Verified: interface tests 19/19 (two new: celebration only after commit; console filter and planned Events). Visual check in the in-app browser at 1280×800 with generated stand-in data injected at runtime (`.local/preview/mock.js`, ignored): Home, Games, game page, Add Game, Pokémon, profile and journey, Transfer (dark), Settings. Not checked: the native Tauri window, 800×600 and 1920×1080, controller input, a real drop, real sprites from a user folder.
 
-Not done from the directive: multi-select and folders/Smart Boxes in storage, box wallpapers, per-game playtime (the host does not record it), historical evolution sprites in the journey (no recorded data), ribbon artwork (none with known rights; a generic award icon is used), sounds, sync animation (sync does not exist), full LivingDex.
+Follow-up (same branch): Transfer can choose several Pokémon (Cmd/Ctrl/Shift-click or Select Several for touch and controller) and stages them into the next free slots, still only staging. LivingDex is now real for the Bank: nine regional tabs, progress bar, owned species in colour, missing ones faded with their number, and a region-complete badge only when every species is held. Tests 21/21; checked in the browser at 800×600, 1280×800 and 1920×1080 with stand-in data.
+
+Not done from the directive: folders/Smart Boxes in storage, multi-select on the Pokémon screen, box wallpapers, per-game playtime (the host does not record it), historical evolution sprites in the journey (no recorded data), ribbon artwork (none with known rights; a generic award icon is used), sounds, sync animation (sync does not exist), LivingDex forms and acquisition guides.
 
 ## DS validation and lockfile resolution
 

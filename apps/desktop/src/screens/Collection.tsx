@@ -4,6 +4,7 @@ import { pokemonNotes, request, setPokemonNotes, type BankEntry, type BankFacts,
 import { PokeBall } from '../art';
 import { Empty, Loading, Pager, Shiny, Sprite, Types } from '../components';
 import { dexNumber, genderMark } from '../games';
+import { BallIcon, ItemIcon, OriginMark, RibbonStrip } from '../pokesprite';
 
 type Filter = 'all' | 'shiny' | 'protected';
 type Sort = 'box' | 'dex' | 'level' | 'name' | 'recent';
@@ -65,7 +66,7 @@ export function Collection({ state, move, openProfile, refresh }: {
   const slot = (e: BankEntry | undefined, key: string | number, label: string) =>
     <button key={key} className={e && e.id === selected ? 'selected' : ''} disabled={!e} aria-label={e ? `${e.speciesName}, ${label}` : `Empty ${label}`}
       onClick={() => choose(e!.id)} onDoubleClick={() => e?.atlasId && openProfile(e.atlasId)}>
-      {e && <><span className="hop" key={e.id === selected ? bounce : 0}><Sprite look={e} /></span>{e.shiny && <Shiny />}{e.protected && <Lock className="locked" size={11} />}</>}
+      {e && <><span className="hop" key={e.id === selected ? bounce : 0}><Sprite box look={e} /></span>{e.shiny && <Shiny />}{e.protected && <Lock className="locked" size={11} />}</>}
     </button>;
   const turn = (next: number) => { setSlide(next > box || (box === state.bank.boxCount - 1 && next === 0) ? 'left' : 'right'); setBox(next); };
   const data = detail?.id === selected ? detail?.data : undefined;
@@ -118,8 +119,10 @@ export function Collection({ state, move, openProfile, refresh }: {
                 <dt>Trainer</dt><dd>{data.originalTrainer || '—'}</dd>
                 <dt>Nature</dt><dd>{data.nature || '—'}</dd>
                 <dt>Ability</dt><dd>{data.ability || '—'}</dd>
-                <dt>Held item</dt><dd>{data.item || 'None'}</dd>
-                {data.ribbons ? <><dt>Ribbons</dt><dd>{data.ribbons}</dd></> : null}
+                <dt>Held item</dt><dd className="with-icon"><ItemIcon id={data.heldItemId} name={data.item} />{data.item || 'None'}</dd>
+                {data.ball && <><dt>Poké Ball</dt><dd className="with-icon"><BallIcon id={data.ballId} name={data.ball} />{data.ball}</dd></>}
+                {data.originMark && <><dt>Origin mark</dt><dd><OriginMark mark={data.originMark} /></dd></>}
+                {data.earned && data.earned.length > 0 && <><dt>Ribbons</dt><dd><RibbonStrip earned={data.earned} limit={6} /></dd></>}
               </>}
             </dl>
             {!data && !detail?.error && <Loading label="Reading…" />}

@@ -51,3 +51,9 @@ limitations and the pending production allowlist integration.
 - `scan_folder()` opens a folder picker and lists, without adding anything: `games` (`id`, `file` relative to the folder, `title`, `console`, `game`, `inLibrary`) checked by the game library's header rules; `saves` (`id`, `file`, `bytes`, `besideGame`) by extension (`.sav`, `.srm`, `.dsv`) and size only (not opened); `skipped` reasons; `truncated` past the limits (depth 6, 20,000 entries, 200 candidates). Links, hidden folders, app bundles and Atlas's data folder are never scanned. Paths stay in Rust; the page only gets ids, valid until the next scan.
 - `add_scanned_games(ids)` registers the ticked games exactly like Add Game (re-checked, one record per file content) → `{added, errors}`.
 - `review_scanned_save(id)` → the same review as `prepare_save_import`; add it with `confirm_save_import(token, name)` or drop it with `cancel_save_import`. When a game file with the same name sits beside the save and PKForge says the save is that game, the imported save is linked to it.
+
+# Display facts and PokéSprite icons
+
+Boxed save records, `bank_detail` and `pokemon_profile` also include `originMark` (PKHeX `OriginMark` name, empty when the games show none; never derived from the record's current game), `ballId`, `heldItemId` (national item index), `affixedRibbon` (PKHeX ribbon property shown as a title, or null) and `earned` (`{id, isMark, count}` for each ribbon or mark the record stores). Ribbon lists contain only stored properties; PKHeX's computed Gen 3 Memory ribbon counts are excluded. `item` is named by the national index, which fixes Gen 3 item names.
+
+Native command `pokesprite_icon(kind, key)` returns a data URI or null. Kinds: `pokemon` (`species:shiny:female`, base form only), `ribbon` (PKHeX property, or `RibbonCountG3Cool:2` for one tier), `origin`, `ball`, `item`. Paths come only from `art/pokesprite/map.json`.
