@@ -76,10 +76,15 @@ public sealed class GameLibrary(string dataDirectory)
         };
     }
 
+    /// <summary>
+    /// The library with each game's full path. iOS may move the app's data folder between installs, so the file stores
+    /// only the name inside games/; older absolute entries are re-rooted the same way.
+    /// </summary>
     public List<RegisteredGame> Read()
     {
         if (!File.Exists(Registry)) return [];
-        return JsonSerializer.Deserialize<List<RegisteredGame>>(File.ReadAllBytes(Registry), HostGateway.Json) ?? [];
+        var stored = JsonSerializer.Deserialize<List<RegisteredGame>>(File.ReadAllBytes(Registry), HostGateway.Json) ?? [];
+        return stored.Select(g => g with { Path = System.IO.Path.Combine(Games, System.IO.Path.GetFileName(g.Path)) }).ToList();
     }
 
     /// <summary>The page's LibraryGame list. No save plays from a game on iPhone until in-app gameplay exists.</summary>
@@ -118,7 +123,8 @@ public sealed class GameLibrary(string dataDirectory)
         if (at >= 0) games[at] = game; else games.Add(game);
         System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(Registry)!);
         var staged = Registry + ".tmp";
-        File.WriteAllBytes(staged, JsonSerializer.SerializeToUtf8Bytes(games, new JsonSerializerOptions(HostGateway.Json) { WriteIndented = true }));
+        var relative = games.Select(g => g with { Path = "games/" + System.IO.Path.GetFileName(g.Path) }).ToList();
+        File.WriteAllBytes(staged, JsonSerializer.SerializeToUtf8Bytes(relative, new JsonSerializerOptions(HostGateway.Json) { WriteIndented = true }));
         File.Move(staged, Registry, true);
         return game;
     }

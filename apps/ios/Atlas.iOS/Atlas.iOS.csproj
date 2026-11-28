@@ -16,6 +16,9 @@
     <ApplicationVersion>1</ApplicationVersion>
     <!-- No JIT on iOS: AOT, with the interpreter (allowed) for generic code AOT cannot pre-compile. -->
     <UseInterpreter>true</UseInterpreter>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- mGBA's core, compiled from upstream/mgba for the runtime being built (apps/ios/mgba/build.sh). -->
+    <MgbaLibrary>$(MSBuildThisFileDirectory)../../../.local/build/mgba-$(RuntimeIdentifier)/libatlas_mgba.a</MgbaLibrary>
     <WebDist>$(MSBuildThisFileDirectory)../../desktop/dist</WebDist>
     <ArtRoot>$(MSBuildThisFileDirectory)../../../art</ArtRoot>
   </PropertyGroup>
@@ -29,6 +32,12 @@
     <BundleResource Include="$(WebDist)/**/*" LogicalName="web/%(RecursiveDir)%(Filename)%(Extension)" />
     <BundleResource Include="$(ArtRoot)/**/*" Exclude="$(ArtRoot)/README.md" LogicalName="art/%(RecursiveDir)%(Filename)%(Extension)" />
   </ItemGroup>
+  <ItemGroup>
+    <NativeReference Include="$(MgbaLibrary)" Kind="Static" ForceLoad="true" SmartLink="false" />
+  </ItemGroup>
+  <Target Name="AtlasBuildMgba" BeforeTargets="Build;_CompileToNative" Condition="!Exists('$(MgbaLibrary)') And '$(RuntimeIdentifier)' != ''">
+    <Exec Command="&quot;$(MSBuildThisFileDirectory)../mgba/build.sh&quot; $(RuntimeIdentifier)" />
+  </Target>
   <Target Name="AtlasRequireWeb" BeforeTargets="Build" Condition="!Exists('$(WebDist)/index.html')">
     <Error Text="Build the interface first: npm run build:web (from the repository root)." />
   </Target>

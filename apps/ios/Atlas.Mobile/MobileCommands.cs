@@ -12,6 +12,13 @@ public interface IDevice
     Task<PickedFile?> PickFileAsync(string purpose);
     /// <summary>Offers a finished file to save in Files; true only after the user saved it.</summary>
     Task<bool> ExportAsync(string file);
+    /// <summary>Whether an emulator built into the app plays this game format ("gba", "gb", "gbc", "nds").</summary>
+    bool CanPlay(string format);
+    /// <summary>
+    /// Plays a game until the player stops; returns the final in-game save memory, or null when the game has none.
+    /// While playing, the device keeps a safety copy at <c>checkpoint</c> (a private session file).
+    /// </summary>
+    Task<byte[]?> PlayAsync(string gamePath, string title, string checkpoint);
 }
 
 /// <summary>
@@ -46,9 +53,11 @@ public sealed class MobileCommands(HostGateway host, ArtStore art, GameLibrary l
             case "game_icon": return art.GameIcon(Text("game"));
             case "game_library": return library.List();
             case "add_game": return await AddGameAsync();
-            // No emulator runs on iPhone yet: report that honestly so Play stays unavailable.
+            // mGBA is compiled into the app; melonDS is not yet, so DS games stay unplayable here.
             case "emulator_status":
-                return new { available = false, name = "mGBA", adapters = new object[] { new { name = "mGBA", available = false, path = (string?)null }, new { name = "melonDS", available = false, path = (string?)null } } };
+                var mgba = device.CanPlay("gba");
+                return new { available = mgba, name = "mGBA", adapters = new object[] { new { name = "mGBA", available = mgba, path = mgba ? "Built in" : null }, new { name = "melonDS", available = device.CanPlay("nds"), path = (string?)null } } };
+            case "play_new": return await PlayNewAsync(Text("gameId"));
             // Desktop maps managed saves to game files for Play; nothing plays on iPhone yet.
             case "games": return new Dictionary<string, object>();
             default: throw new InvalidOperationException(Unavailable);
@@ -150,6 +159,38 @@ public sealed class MobileCommands(HostGateway host, ArtStore art, GameLibrary l
         }
         finally { try { Directory.Delete(staging, true); } catch (IOException) { } }
     }
+
+    /// <summary>
+    /// Desktop's play_new: a library game with no save runs in a private folder under new-games/. What it saved comes
+    /// back as the same review as Import a Save and is added only after confirm_save_import. The played file stays in
+    /// new-games/ either way, so cancelling the review never loses progress.
+    /// </summary>
+    private async Task<object?> PlayNewAsync(string gameId)
+    {
+        var game = library.Read().FirstOrDefault(g => g.Id == gameId) ?? throw new InvalidOperationException("That game is no longer in the library.");
+        if (!File.Exists(game.Path)) throw new InvalidOperationException("This game's file is missing. Add it again.");
+        if (!device.CanPlay(game.Format)) throw new InvalidOperationException(Unavailable);
+        pending = null;
+        var session = Path.Combine(host.Directory, "new-games", $"{game.Id[..12]}-{DateTime.UtcNow:yyyyMMddHHmmss}");
+        Directory.CreateDirectory(session);
+        var checkpoint = Path.Combine(session, "game.sav");
+        var played = await device.PlayAsync(game.Path, GameLibrary.PokemonGame(game) ?? game.Title, checkpoint);
+        played ??= File.Exists(checkpoint) ? await File.ReadAllBytesAsync(checkpoint) : null;
+        if (played is null || IsBlank(played))
+        {
+            try { Directory.Delete(session, true); } catch (IOException) { }
+            return new { outcome = "none" };
+        }
+        await File.WriteAllBytesAsync(checkpoint, played);
+        var preview = await host.CallAsync("inspect_save", new { bytes = Convert.ToBase64String(played) });
+        var filename = CleanName($"{GameLibrary.PokemonGame(game) ?? game.Title}.sav");
+        var token = Token();
+        pending = new Pending(token, filename, played, null, null);
+        return new { outcome = "saved", import = new { token, filename, review = preview.GetProperty("review"), duplicate = preview.GetProperty("duplicate") } };
+    }
+
+    /// <summary>Save memory the game never wrote: still erased flash (0xFF) or zeroed SRAM.</summary>
+    public static bool IsBlank(byte[] save) => save.All(b => b == 0xFF) || save.All(b => b == 0);
 
     private async Task<object?> AddGameAsync()
     {

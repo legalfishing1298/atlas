@@ -26,6 +26,11 @@ public sealed class MobileCommandTests : IDisposable
         public string? ExportPath { get; private set; }
         public Task<PickedFile?> PickFileAsync(string purpose) => Task.FromResult(Picks.Dequeue());
         public Task<bool> ExportAsync(string file) { ExportPath = file; Exported = File.ReadAllBytes(file); return Task.FromResult(SaveExport); }
+        public bool Emulator { get; set; } = true;
+        public byte[]? PlayedSave { get; set; }
+        public string? Checkpoint { get; private set; }
+        public bool CanPlay(string format) => Emulator && format is "gba" or "gb" or "gbc";
+        public Task<byte[]?> PlayAsync(string gamePath, string title, string checkpoint) { Checkpoint = checkpoint; return Task.FromResult(PlayedSave); }
     }
 
     /// <summary>Like the system picker: a private copy of the chosen file.</summary>
@@ -120,13 +125,61 @@ public sealed class MobileCommandTests : IDisposable
         await Assert.ThrowsAsync<InvalidOperationException>(() => Page("pokemon_notes", new { atlasId = new string('a', 5000) }));
 
     [Theory]
-    [InlineData("play")] [InlineData("play_new")] [InlineData("configure_sprite_pack")] [InlineData("scan_folder")] [InlineData("download_emulator")]
+    [InlineData("play")] [InlineData("configure_sprite_pack")] [InlineData("scan_folder")] [InlineData("download_emulator")]
     public async Task DesktopOnlyCommandsAreRefusedNotSimulated(string command) =>
         Assert.Equal(MobileCommands.Unavailable, (await Assert.ThrowsAsync<InvalidOperationException>(() => Run(command))).Message);
+
+    private async Task<string> AddFireRed()
+    {
+        Pick("firered.gba", Fixtures.FireRedHeader());
+        return (await Run("add_game")).GetProperty("id").GetString()!;
+    }
+
+    [Fact]
+    public async Task ANewGameThatNeverSavedAddsNothing()
+    {
+        var gameId = await AddFireRed();
+        device.PlayedSave = Enumerable.Repeat((byte)0xFF, 0x20000).ToArray();
+        Assert.Equal("none", (await Run("play_new", new { gameId })).GetProperty("outcome").GetString());
+        Assert.False(Directory.Exists(Path.GetDirectoryName(device.Checkpoint)));
+        Assert.Empty((await Page("state")).GetProperty("saves").EnumerateArray());
+    }
+
+    [Fact]
+    public async Task ANewGamesSaveIsReviewedAndKeptBeforeItIsAdded()
+    {
+        var gameId = await AddFireRed();
+        device.PlayedSave = Fixtures.Emerald(true);
+        var result = await Run("play_new", new { gameId });
+        Assert.Equal("saved", result.GetProperty("outcome").GetString());
+        Assert.Equal(Fixtures.Emerald(true), File.ReadAllBytes(device.Checkpoint!)); // kept even if the review is cancelled
+        Assert.Empty((await Page("state")).GetProperty("saves").EnumerateArray());
+        var token = result.GetProperty("import").GetProperty("token").GetString();
+        var state = await Run("confirm_save_import", new { token, name = "New FireRed" });
+        Assert.Single(state.GetProperty("saves").EnumerateArray());
+    }
+
+    [Fact]
+    public async Task WithoutABuiltInEmulatorNothingPlays()
+    {
+        var gameId = await AddFireRed();
+        device.Emulator = false;
+        Assert.False((await Run("emulator_status")).GetProperty("available").GetBoolean());
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Run("play_new", new { gameId }));
+    }
+
+    [Fact]
+    public async Task OnlyMgbaIsBuiltIn()
+    {
+        var status = await Run("emulator_status");
+        Assert.True(status.GetProperty("available").GetBoolean());
+        Assert.False(status.GetProperty("adapters")[1].GetProperty("available").GetBoolean());
+    }
 
     [Fact]
     public async Task NoEmulatorIsReported()
     {
+        device.Emulator = false;
         var status = await Run("emulator_status");
         Assert.False(status.GetProperty("available").GetBoolean());
         Assert.All(status.GetProperty("adapters").EnumerateArray(), a => Assert.False(a.GetProperty("available").GetBoolean()));
@@ -174,6 +227,8 @@ public sealed class MobileCommandTests : IDisposable
         Assert.Equal(first.GetProperty("id").GetString(), game.GetProperty("id").GetString());
         Assert.True(game.GetProperty("found").GetBoolean());
         Assert.Empty(game.GetProperty("saves").EnumerateArray());
+        // The registry names files inside Atlas's data only, so a moved app container still finds them.
+        Assert.DoesNotContain(root, File.ReadAllText(Path.Combine(root, "data", "device-config", "rom-library.json")));
     }
 
     [Fact]

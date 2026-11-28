@@ -1,3 +1,6 @@
 [submodule "upstream/PKForge"]
 	path = upstream/PKForge
 	url = https://github.com/sofianeelhor/PKForge.git
+[submodule "upstream/mgba"]
+	path = upstream/mgba
+	url = https://github.com/mgba-emu/mgba.git

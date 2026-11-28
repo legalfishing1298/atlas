@@ -1,5 +1,21 @@
 # Progress
 
+## iPhone app, first milestone (2026-11-28)
+
+Branch `feature/ios-app`. Owner request: Atlas on their own iPhone, installed from Xcode with a free Apple ID. Decision (recorded in `UPSTREAM.md`): a .NET for iOS app (UIKit + WKWebView), not MAUI and not Tauri iOS. The desktop interface is reused unchanged except for a native bridge in `api.ts` (desktop still uses Tauri `invoke`) and honest iPhone wording (no setup wizard or fullscreen toggle; Atlas keeps its own copy of a game, since iOS opens only copies).
+
+Files: `apps/ios/{Atlas.Mobile,Atlas.iOS,mgba}`, `tests/Atlas.Mobile.Tests`, `upstream/mgba` (new submodule, 0.10.5), `apps/desktop/src/{api.ts,api.test.ts,App.tsx,games.ts,screens/AddGame.tsx,screens/Preferences.tsx}`, `scripts/verify.mjs`, `package.json`.
+
+Runs in the iOS 27.2 simulator (iPhone 17), checked on screen with generated fixtures: the interface loads from the app bundle; Import a Save through the Files picker (review first, nothing added before Add; cancelling adds nothing); boxes read by PKForge in process; deposit, withdraw and release each after the host's review, with backups and journal entries on disk; bundled cover art and PokéSprite icons; Add Game identifies a FireRed header and the owner's LeafGreen. **Gameplay:** with the owner's authorization, their LeafGreen ROM (a copy in the simulator) ran on the built-in mGBA: intro, title, Start and A verified with the touch controls; full-height picture with see-through controls; Done with no in-game save added nothing.
+
+Verified: interface 28/28 (4 new bridge tests), iPhone bridge 26/26 over the real host (import, read, deposit, withdraw, release, export only after saving, update, refused methods, game library, new game save reviewed before it is added), `npm run verify`. mGBA's core also compiles for a device (`ios-arm64`).
+
+Not verified: anything on a real iPhone (signing, Release AOT with PKHeX reflection, speed, sound); sound in the simulator (not audible to the agent); an in-game save from a new game coming back through review on screen (unit-tested only); Export and Update from file on screen. Startup takes about 10–15 s in the Debug simulator build with a blank screen.
+
+Gaps: Play for an imported save is refused on iPhone (needs host sessions like desktop, next); DS (melonDS) not built in; no game controller support in the player; no save states; the interface is the desktop layout (works best in landscape); a game's file is copied into Atlas's data (iOS requires it).
+
+Next: owner installs on the phone (`apps/ios/README.md`); then Play for imported saves through `session_start`/`session_finish`, melonDS, controllers, and a phone layout.
+
 ## Denser, more colourful Home with cover-art banner (2026-11-28)
 
 Branch `feature/home-color`. Owner request: less open space, more colour, real art in the top element. The banner now uses the featured game's own cover from `art/game-icons` (blurred background plus a sharp tilted cover), falling back to the drawn landscape when a game has none; no new artwork was added (no map art exists in the repository). The greeting and playthrough dots moved into the banner; the library sits in a tinted panel beside the Bank and colour-coded quick actions; the featured game's colour washes the top of the page. Verified: interface 24/24, `npm run verify`; browser check at 1280×800, light and dark, Emerald (photo cover) and HeartGold (pixel cover). Not checked in the native window.

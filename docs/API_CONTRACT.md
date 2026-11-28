@@ -1,5 +1,8 @@
 # Host contract
 
+The iPhone app answers the same Tauri command names in process (`apps/ios/Atlas.Mobile/MobileCommands.cs`): the page posts `{command, args}` to `webkit.messageHandlers.atlas` and gets `{ok, result | error}`. `atlas_request` keeps the desktop allowlist and 4 KiB limit. Desktop-only commands (setup, emulator downloads, sprite folders, folder scans, Play for an imported save) are refused on iPhone. `emulator_status` reports mGBA as built in; `play_new` runs a library game in the built-in player and returns the same `{outcome}` as desktop.
+
+
 One JSON line `{version:1, method, payload}` → `{version:1, ok, result | error}`. Data lives in `$ATLAS_DATA_DIR/core`. Types: `apps/desktop/src/api.ts`.
 
 | Method | Payload → result |

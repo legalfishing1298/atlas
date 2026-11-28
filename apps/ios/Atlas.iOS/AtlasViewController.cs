@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Atlas.iOS.Emulation;
 using Atlas.Mobile;
 using Foundation;
 using UIKit;
@@ -118,6 +119,24 @@ public sealed class AtlasViewController : UIViewController, IWKScriptMessageHand
         public override void DidFailNavigation(WKWebView webView, WKNavigation navigation, NSError error) => Console.WriteLine($"[Atlas page] failed: {error}");
     }
 #endif
+
+    // ---------- IDevice: the built-in emulator ----------
+
+    /// <summary>mGBA is compiled in for Game Boy, Game Boy Color and Game Boy Advance; DS (melonDS) is not yet.</summary>
+    public bool CanPlay(string format) => format is "gba" or "gb" or "gbc";
+
+    public async Task<byte[]?> PlayAsync(string gamePath, string title, string checkpoint)
+    {
+        var game = await File.ReadAllBytesAsync(gamePath);
+        var scratch = Path.Combine(Path.GetTempPath(), "mgba");
+        var shown = new TaskCompletionSource<PlayerViewController>(TaskCreationOptions.RunContinuationsAsynchronously);
+        InvokeOnMainThread(() =>
+        {
+            var player = new PlayerViewController(game, title, scratch, checkpoint) { ModalPresentationStyle = UIModalPresentationStyle.FullScreen };
+            PresentViewController(player, true, () => shown.TrySetResult(player));
+        });
+        return await (await shown.Task).Finished.Task;
+    }
 
     private sealed class PickerDelegate(Action<NSUrl[]?> finished) : UIDocumentPickerDelegate
     {

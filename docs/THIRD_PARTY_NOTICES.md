@@ -11,6 +11,7 @@ This file is a working compliance index, not legal advice and not yet a distribu
 | PKHeX-Plugins (compiled via PKForge.AutoMod) | Referenced by PKForge.Engine; not exposed | submodule `8e80759a` | MIT. |
 | Tauri | Desktop shell | Cargo lockfile | Include exact locked crates and licenses in generated release inventory. |
 | React, Vite, Vitest and JS dependencies | UI/build/test | `package-lock.json` | Generate exact production dependency notice inventory before release. |
+| mGBA (iPhone app only) | GB/GBC/GBA core compiled into the iOS app | submodule `upstream/mgba` 0.10.5 | MPL-2.0; source files unmodified; provide source and license with any build given to others. |
 | Lucide React | Interface icons | `package-lock.json` | Preserve package license/attribution. |
 
 ## Candidate upstream projects
