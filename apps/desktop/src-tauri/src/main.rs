@@ -630,6 +630,11 @@ mod tests {
         std::fs::remove_dir_all(root).unwrap();
     }
     #[test]
+    fn bundled_emerald_icon_is_found() {
+        let art = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../art");
+        assert!(read_game_icon(&art, "Emerald").unwrap().starts_with("data:image/jpeg"));
+    }
+    #[test]
     fn stale_source_is_rejected() {
         assert!(unchanged(b"original", b"changed").is_err());
         assert!(unchanged(b"original", b"original").is_ok());
