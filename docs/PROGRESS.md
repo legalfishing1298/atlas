@@ -1,5 +1,15 @@
 # Progress
 
+## Codex adapter checkpoint
+
+The compatibility worktree now routes native launch commands through mGBA and
+experimental melonDS adapters. Production React/style files are untouched.
+Nine Rust tests passed. macOS melonDS portable configuration, DS game-code
+matching, and normal-exit reconciliation are implemented but have no installed
+emulator runtime evidence yet. Do not advertise melonDS as verified gameplay.
+Remaining: actual melonDS run/save test, stronger DS header validation,
+installation and other-platform isolation, then Azahar.
+
 Last updated: 2026-11-27. Branch: `rebuild/pkforge-foundation` (not merged into `main`). Previous implementation: `archive/atlas-v1`, tag `atlas-v1-final`.
 
 ## PKForge foundation (done)

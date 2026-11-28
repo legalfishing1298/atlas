@@ -1,5 +1,21 @@
 # Compatibility catalog handoff
 
+## Emulator adapter checkpoint
+
+Existing choose_rom/play commands now select mGBA or melonDS from the managed
+save's game name. emulator_status retains its existing top-level mGBA fields
+and adds an adapters array (name, available, consoles, extensions,
+nativeSaveExtension, sessionVerified, installation, shutdown).
+melonDS is experimental: macOS launch copies the app into the session runtime
+directory with a portable/melonDS.toml containing Instance0 save paths.
+It uses the existing game.sav session and PKForge reconciliation on normal exit.
+Failed process exits retain the session for explicit recovery.
+Other OS launch paths fail before opening a session until isolation is implemented.
+DS detection currently checks game-code families only; it does not authenticate
+ROM hashes, hacks, regional coverage or full ROM integrity. Archives unsupported.
+Installation remains manual. No installed melonDS bundle was found for a runtime
+check; nine Rust tests pass but gameplay/save flushing remain unverified.
+
 Branch: codex/compatibility-registry. No production UI files changed.
 
 Sidecar protocol command: `compatibility`, payload `{}`, read-only.
