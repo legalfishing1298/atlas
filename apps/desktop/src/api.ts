@@ -87,5 +87,30 @@ export type PokemonProfile = Pokemon & {
 };
 export const pokemonProfile = (atlasId: string) => request<PokemonProfile>('pokemon_profile', { atlasId });
 
-/** Opens the system picker so the user can point Atlas at melonDS wherever it is installed. */
-export const locateEmulator = (name: 'melonDS') => invoke<boolean>('locate_emulator', { name });
+/** Opens the system picker so the user can point Atlas at an emulator wherever it is installed. */
+export const locateEmulator = (name: 'mGBA' | 'melonDS') => invoke<boolean>('locate_emulator', { name });
+
+/** First-run setup. The host finds emulators and lists what a chosen folder holds; it installs and adds nothing by itself. */
+export type SetupEmulator = {
+  name: 'mGBA' | 'melonDS'; purpose: string; consoles: string[]; available: boolean; path: string | null; located: boolean;
+  downloadUrl: string; flatpak: string; fullscreen: boolean; controller: string; isolation: string; gameplayVerifiedOn: string[];
+};
+export type SetupStatus = { completed: boolean; platform: 'macos' | 'windows' | 'linux'; steamDeck: boolean; emulators: SetupEmulator[] };
+export type ScannedGame = { id: string; file: string; title: string; console: string; game: string | null; inLibrary: boolean };
+export type ScannedSave = { id: string; file: string; bytes: number; besideGame: string | null };
+export type FolderScan = { folder: string; games: ScannedGame[]; saves: ScannedSave[]; skipped: string[]; truncated: boolean };
+export const setupStatus = () => invoke<SetupStatus>('setup_status');
+export const finishSetup = () => invoke<void>('finish_setup');
+export const openDownloadPage = (name: string) => invoke<void>('open_download_page', { name });
+export const scanFolder = () => invoke<FolderScan | null>('scan_folder');
+export const addScannedGames = (ids: string[]) => invoke<{ added: { title: string }[]; errors: string[] }>('add_scanned_games', { ids });
+/** Same review as Import a Save; confirm with `confirmImport`. */
+export const reviewScannedSave = (id: string) => invoke<ImportPreview>('review_scanned_save', { id });
+/** What a download would fetch and where it goes, for the user to confirm first. */
+export type DownloadPlan = {
+  name: string; method: 'download' | 'flatpak'; file: string; source: string; bytes: number | null;
+  destination?: string; command?: string; check: string; installer?: boolean; version?: string;
+};
+export const emulatorDownloadPlan = (name: string) => invoke<DownloadPlan>('emulator_download_plan', { name });
+/** Resolves only after the host finds the installed emulator (or opens the official installer). */
+export const downloadEmulator = (name: string) => invoke<{ installed: boolean; message: string }>('download_emulator', { name });

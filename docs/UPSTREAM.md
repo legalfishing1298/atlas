@@ -92,6 +92,12 @@ Never push Atlas changes to an upstream project.
 
 Evaluate PokeSprite and PokeAPI sprites for exact 2D variant coverage and redistribution rights. Existing PKForge/PKVault/OpenHome mappings may inform identifiers. No provider is approved for bundling yet. See `ASSET_SOURCES.md`.
 
+## Emulator downloads (GitHub releases API, 2026-11-28)
+
+- mGBA 0.10.5 (`mgba-emu/mgba`): `mGBA-0.10.5-macos.dmg` 33,363,374 B, `mGBA-0.10.5-win64-installer.exe` 16,612,388 B, `mGBA-0.10.5-appimage-x64.appimage` 25,208,000 B. No `digest` is published for these assets (only for some console builds), so Atlas checks exact size and HTTPS origin only. The owner's installed mGBA.app is a universal binary.
+- melonDS 1.1 (`melonDS-emu/melonDS`): `melonDS-1.1-macOS-universal.zip`, `-windows-x86_64.zip`, `-appimage-x86_64.zip`, each with a published SHA-256 (pinned in `emulator_install.rs`). Archive layouts were not inspected; Atlas searches the unpacked folder for the program.
+- Flathub ids: `io.mgba.mGBA`, `net.kuribo64.melonDS`.
+
 ## melonDS (read 2026-11-28, master: Config.cpp, CLI.cpp, Platform.cpp, EmuInstance.cpp, main.cpp, SaveManager.cpp)
 
 - Config: `melonDS.toml` in `emuDirectory`. A folder named `portable` next to the executable (macOS: next to the `.app` bundle) makes that folder `emuDirectory`. Otherwise `QStandardPaths::ConfigLocation/melonDS` (Linux: honours `XDG_CONFIG_HOME`); Windows `WIN32_PORTABLE` builds use the program folder.

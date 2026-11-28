@@ -147,3 +147,21 @@ img.game-icon{object-fit:cover}img.game-icon.pixel{image-rendering:pixelated}
 .inspector.summary{grid-template-columns:150px minmax(0,1fr) minmax(0,260px);align-items:start;gap:18px;max-width:1000px}
 .inspector.summary .check{display:grid;gap:6px;font-size:13px}
 @media (max-width:900px){.inspector.summary{grid-template-columns:120px minmax(0,1fr)}.inspector.summary .check{grid-column:1 / -1}}
+
+/* First-run setup: steps with Back/Next, tiles that tick when chosen or ready (EmuDeck-inspired layout). */
+.wizard{width:100%;max-width:1040px;margin:0 auto;display:flex;flex-direction:column;gap:18px;min-height:calc(100vh - 140px)}
+.wizard section{display:flex;flex-direction:column;gap:14px}
+.wizard-title{font-size:30px;letter-spacing:-.025em;font-weight:650}
+.steps{display:flex;gap:6px;list-style:none;margin:0;padding:0;font-size:12px;font-weight:600;color:var(--muted)}
+.steps li{padding:4px 10px;border-radius:999px;background:var(--fill)}.steps li.past{color:var(--text)}
+.steps li[aria-current]{background:var(--accent);color:#fff}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px}
+.tile{position:relative;flex-direction:column;gap:6px;min-height:150px;padding:18px 14px;background:var(--surface);border:1.5px solid var(--line);border-radius:16px;text-align:center}
+.tile:hover:not(:disabled){border-color:var(--muted)}.tile[aria-pressed=true]{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,var(--surface))}
+.tile:disabled{opacity:.7}.tile svg{color:var(--muted)}.tile small{overflow-wrap:anywhere}.tile .ok{color:var(--accent);font-weight:600}
+.tick{position:absolute;top:10px;right:10px;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:var(--accent);color:#fff}.tile .tick svg{color:#fff}
+.detail{display:grid;gap:8px;padding:18px;background:var(--surface);border:1px solid var(--line);border-radius:16px}
+.actions{display:flex;flex-wrap:wrap;gap:8px}
+.wizard .list{margin:0;max-width:none}
+.wizard-nav{margin-top:auto;display:flex;justify-content:flex-end;gap:10px;position:sticky;bottom:12px}
+.pill{border-radius:999px;padding:10px 22px;font-weight:600}
