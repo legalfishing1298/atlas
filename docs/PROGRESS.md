@@ -1,5 +1,20 @@
 # Progress
 
+## iPhone: 3DS and GameCube cores, first install on the owner's phone (2026-11-28, not yet played)
+
+Branch `claude/ios-emulators` (from `claude/recover-new-game`). Owner request: every emulator in the iPhone app.
+
+- Installed on the owner's iPhone 18 Pro Max (iOS 27.2.1) with a free Apple ID. Signing was set up from the command line: a throwaway project in `.local/signing` built with `xcodebuild -allowProvisioningUpdates -allowProvisioningDeviceRegistration` made the certificate and the 7-day profile (expires 2026-12-05). Atlas opens and stays running.
+- Atlas is now a small libretro frontend (`apps/ios/Atlas.iOS/Emulation/LibretroCores.cs`): software rendering, legacy core options, joypad and pointer input. Cores are bundled as signed frameworks.
+- 3DS: Azahar's official iOS core 2127.0.1 (`apps/ios/azahar/fetch.sh`, GitHub SHA-256). Both screens, touch on the lower one; the save is `main` on the emulated SD card, as on desktop.
+- GameCube: libretro's Dolphin iOS nightly plus Dolphin's `Sys` folder (`apps/ios/dolphin/fetch.sh`, sums recorded here, since the buildbot keeps only the latest). Software renderer and cached interpreter; slot A as a GCI folder; the save is the disc's one `.gci`.
+- The iPhone library recognises decrypted X to Ultra Moon files and Colosseum/XD discs (up to 4 GiB and 2 GiB). Add Game offers them only when the core is in the build (not in the simulator).
+- Switch: not possible yet. Eden has no working iOS build and no libretro core exists.
+
+Verified: `npm run verify` (interface 36, host 49, iPhone host 28 with a new 3DS/GameCube header test, Rust 52); device build signed and installed. **Not verified:** no 3DS or GameCube game has been run; speed (both run without JIT, Dolphin with its software renderer, likely slow); whether Azahar's software renderer is chosen; where each core actually puts its SD card or memory card; whether Dolphin honours the GCI-folder setting; sound; controls by eye. Logs start with `[Atlas player]`.
+
+Next: owner adds a decrypted 3DS game and a Colosseum/XD disc on the phone and tries Start New Game; fix from the device log.
+
 ## One-click install for all five emulators (2026-11-28, no real install yet)
 
 Branch `claude/recover-new-game` (PR 13, based on `feature/eden`). Owner decision: setup installs the emulators itself, Eden included (this replaces "Atlas neither links to nor downloads Eden"). Setup > Emulators has Download on each and Install all, with one confirmation listing every file, source, size and check. macOS and Windows: pinned files for mGBA, melonDS, Dolphin, Azahar and Eden. Linux/Steam Deck: Flathub for all but Eden, which is an AppImage in the user's folder (its Flatpak is not wired for Atlas's private folder). Linux without Flatpak has no Dolphin download. Quarantine and never-overwrite are unchanged.

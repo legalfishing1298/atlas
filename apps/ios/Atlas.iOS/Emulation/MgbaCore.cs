@@ -62,8 +62,9 @@ public sealed unsafe class MgbaCore : IGameCore
         if (down) pressed |= bit; else pressed &= ~bit;
     }
 
-    public void Load(byte[] game, byte[]? save, string scratch)
+    public void Load(string gamePath, byte[]? save, string scratch)
     {
+        var game = File.ReadAllBytes(gamePath);
         if (loaded) throw new InvalidOperationException("A game is already running.");
         Directory.CreateDirectory(scratch);
         systemDirectory = Marshal.StringToCoTaskMemUTF8(scratch);

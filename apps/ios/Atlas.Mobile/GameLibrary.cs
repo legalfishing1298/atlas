@@ -37,6 +37,52 @@ public sealed class GameLibrary(string dataDirectory)
         return true;
     }
 
+    /// <summary>A 3DS game card holds at most 4 GiB (azahar.rs MAX_ROM).</summary>
+    public const long Max3ds = 4L * 1024 * 1024 * 1024;
+
+    /// <summary>Pokémon X to Ultra Moon by title ID (azahar.rs TITLES).</summary>
+    public static readonly IReadOnlyDictionary<ulong, string> Titles3ds = new Dictionary<ulong, string>
+    {
+        [0x0004_0000_0005_5D00] = "X", [0x0004_0000_0005_5E00] = "Y", [0x0004_0000_0011_C400] = "Omega Ruby", [0x0004_0000_0011_C500] = "Alpha Sapphire",
+        [0x0004_0000_0016_4800] = "Sun", [0x0004_0000_0017_5E00] = "Moon", [0x0004_0000_001B_5000] = "Ultra Sun", [0x0004_0000_001B_5100] = "Ultra Moon",
+    };
+
+    public static bool Is3ds(ReadOnlySpan<byte> header) => header.Length >= 0x104 && header[0x100..0x104].SequenceEqual("NCSD"u8) || header.Length >= 0x104 && header[0x100..0x104].SequenceEqual("NCCH"u8);
+
+    /// <summary>A decrypted Pokémon X to Ultra Moon file (azahar.rs inspect): the game partition's header names the title.</summary>
+    public static (string Console, string Format, string Title, string Code, int Revision) Identify3ds(Stream file)
+    {
+        if (file.Length > Max3ds) throw new InvalidOperationException("A 3DS game file is at most 4 GiB.");
+        var outer = new byte[0x200];
+        file.Position = 0; file.ReadExactly(outer);
+        long start = outer.AsSpan(0x100, 4).SequenceEqual("NCSD"u8) ? BitConverter.ToUInt32(outer, 0x120) * 0x200L : 0;
+        var game = new byte[0x200];
+        if (start + game.Length > file.Length) throw new InvalidOperationException("The 3DS game file is truncated.");
+        file.Position = start; file.ReadExactly(game);
+        if (!game.AsSpan(0x100, 4).SequenceEqual("NCCH"u8)) throw new InvalidOperationException("The 3DS game file has no game partition.");
+        if ((game[0x18F] & 0x04) == 0) throw new InvalidOperationException("This 3DS game file is encrypted. Atlas holds no keys: use a decrypted dump of your own game.");
+        var title = BitConverter.ToUInt64(game, 0x118);
+        if (!Titles3ds.TryGetValue(title, out var name)) throw new InvalidOperationException("Atlas only knows Pokémon X to Ultra Moon among 3DS games.");
+        return ("Nintendo 3DS", "3ds", name, title.ToString("X16"), game[0x112]);
+    }
+
+    /// <summary>A GameCube disc image is at most 2 GiB (dolphin.rs MAX_DISC).</summary>
+    public const long MaxDisc = 2L * 1024 * 1024 * 1024;
+
+    /// <summary>Colosseum or XD (dolphin.rs disc): the disc header follows a 0x58-byte RVZ or WIA header, or starts the file.</summary>
+    public static (string Console, string Format, string Title, string Code, int Revision)? IdentifyDisc(ReadOnlySpan<byte> header, long size)
+    {
+        if (header.Length < 0xB8) return null;
+        var (start, format) = header[..4].SequenceEqual("RVZ\x01"u8) ? (0x58, "rvz") : header[..4].SequenceEqual("WIA\x01"u8) ? (0x58, "wia") : (0, "iso");
+        var disc = header[start..(start + 0x60)];
+        if (!disc[0x1C..0x20].SequenceEqual(new byte[] { 0xC2, 0x33, 0x9F, 0x3D })) return null;
+        if (size > MaxDisc) throw new InvalidOperationException("A GameCube disc image is at most 2 GiB.");
+        var code = System.Text.Encoding.ASCII.GetString(disc[..4]);
+        if (code[3] is not ('E' or 'P' or 'J') || !(code.StartsWith("GC6") || code.StartsWith("GXX")))
+            throw new InvalidOperationException("Atlas only knows Pokémon Colosseum and XD among GameCube discs.");
+        return ("GameCube", format, Printable(disc[0x20..]), code, disc[7]);
+    }
+
     /// <summary>Identifies a game from its header, or explains why it is not one Atlas can register.</summary>
     public static (string Console, string Format, string Title, string Code, int Revision) Identify(ReadOnlySpan<byte> header, long size)
     {
@@ -61,6 +107,8 @@ public sealed class GameLibrary(string dataDirectory)
     public static string? PokemonGame(RegisteredGame game)
     {
         var code = game.GameCode.Length >= 3 ? game.GameCode[..3] : "";
+        if (game.Format is "iso" or "rvz" or "wia") return code == "GC6" ? "Colosseum" : code == "GXX" ? "XD: Gale of Darkness" : null;
+        if (game.Format == "3ds") return ulong.TryParse(game.GameCode, System.Globalization.NumberStyles.HexNumber, null, out var t) && Titles3ds.TryGetValue(t, out var n) ? n : null;
         return (game.Format, code, game.Title) switch
         {
             ("gba", "BPR", _) => "FireRed", ("gba", "BPG", _) => "LeafGreen", ("gba", "BPE", _) => "Emerald",
@@ -105,15 +153,16 @@ public sealed class GameLibrary(string dataDirectory)
         var size = info.Length;
         var header = new byte[0x160];
         string id;
+        (string Console, string Format, string Title, string Code, int Revision) found;
         using (var stream = File.OpenRead(incoming))
         {
             if (size < 0x160) throw new InvalidOperationException("Choose a regular GB/GBC/GBA/DS game file no larger than 512 MiB.");
             stream.ReadExactly(header);
-            Identify(header, size);
+            found = Is3ds(header) ? Identify3ds(stream) : IdentifyDisc(header, size) ?? Identify(header, size);
             stream.Position = 0;
             id = Convert.ToHexStringLower(SHA256.HashData(stream));
         }
-        var (console, format, title, code, revision) = Identify(header, size);
+        var (console, format, title, code, revision) = found;
         System.IO.Directory.CreateDirectory(Games);
         var kept = System.IO.Path.Combine(Games, $"{id}.{format}");
         if (!File.Exists(kept)) { var temporary = kept + ".tmp"; File.Copy(incoming, temporary, true); File.Move(temporary, kept); }

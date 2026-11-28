@@ -278,4 +278,36 @@ public sealed class MobileCommandTests : IDisposable
         File.WriteAllBytes(Path.Combine(output, "Generated FireRed header.gba"), Fixtures.FireRedHeader());
         File.WriteAllBytes(Path.Combine(output, "Generated Platinum header.nds"), Fixtures.PlatinumHeader());
     }
+
+    /// <summary>Generated headers only: a decrypted 3DS card image and a GameCube disc, no game data.</summary>
+    [Fact]
+    public void Recognises_3DS_and_GameCube_games_from_their_headers_only()
+    {
+        var library = new GameLibrary(Path.Combine(root, "library"));
+        var card = new byte[0x4400];
+        "NCSD"u8.CopyTo(card.AsSpan(0x100));
+        BitConverter.GetBytes(0x20u).CopyTo(card, 0x120); // game partition at 0x20 * 0x200
+        "NCCH"u8.CopyTo(card.AsSpan(0x4000 + 0x100));
+        BitConverter.GetBytes(0x0004_0000_0005_5D00ul).CopyTo(card, 0x4000 + 0x118);
+        card[0x4000 + 0x18F] = 0x04; // not encrypted
+        var file = Path.Combine(root, "x.3ds");
+        File.WriteAllBytes(file, card);
+        var x = library.Add(file);
+        Assert.Equal(("Nintendo 3DS", "3ds", "X"), (x.Console, x.Format, GameLibrary.PokemonGame(x)));
+        card[0x4000 + 0x18F] = 0;
+        File.WriteAllBytes(file, card);
+        Assert.Contains("encrypted", Assert.Throws<InvalidOperationException>(() => library.Add(file)).Message);
+
+        var disc = new byte[0x2000];
+        "GXXE01"u8.CopyTo(disc);
+        new byte[] { 0xC2, 0x33, 0x9F, 0x3D }.CopyTo(disc, 0x1C);
+        "Pokemon XD"u8.CopyTo(disc.AsSpan(0x20));
+        var iso = Path.Combine(root, "xd.iso");
+        File.WriteAllBytes(iso, disc);
+        var xd = library.Add(iso);
+        Assert.Equal(("GameCube", "iso", "XD: Gale of Darkness"), (xd.Console, xd.Format, GameLibrary.PokemonGame(xd)));
+        "GZLE01"u8.CopyTo(disc);
+        File.WriteAllBytes(iso, disc);
+        Assert.Contains("Colosseum and XD", Assert.Throws<InvalidOperationException>(() => library.Add(iso)).Message);
+    }
 }

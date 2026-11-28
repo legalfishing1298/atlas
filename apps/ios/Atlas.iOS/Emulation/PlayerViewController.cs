@@ -12,7 +12,7 @@ namespace Atlas.iOS.Emulation;
 /// collection) so a crash or a killed app does not lose progress. When the player taps Done, <see cref="Finished"/>
 /// receives the final save memory.
 /// </summary>
-public sealed class PlayerViewController(IGameCore core, byte[] game, byte[]? save, string title, string scratch, string checkpoint) : UIViewController
+public sealed class PlayerViewController(IGameCore core, string gamePath, byte[]? save, string title, string scratch, string checkpoint) : UIViewController
 {
     public TaskCompletionSource<byte[]?> Finished { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly List<UIView> screens = [];
@@ -60,7 +60,7 @@ public sealed class PlayerViewController(IGameCore core, byte[] game, byte[]? sa
         done.TouchUpInside += (_, _) => Stop();
         foreach (var v in new UIView[] { dpad, face, shoulderL, shoulderR, menu, done }) View.AddSubview(v);
 
-        core.Load(game, save, scratch);
+        core.Load(gamePath, save, scratch);
         lastCheckpoint = core.SaveMemory();
         StartAudio();
         loop = CADisplayLink.Create(Tick);

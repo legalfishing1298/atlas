@@ -11,6 +11,7 @@ case "$runtime" in
   *) echo "Unsupported runtime $runtime" >&2; exit 2 ;;
 esac
 out="$root/.local/build/mgba-$runtime"
+mkdir -p "$out"
 cmake -S "$here" -B "$out" -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DCMAKE_SYSTEM_NAME=iOS \
   -DCMAKE_OSX_SYSROOT="$sysroot" -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET=17.0 \
   -DCMAKE_BUILD_TYPE=Release > "$out.configure.log" 2>&1

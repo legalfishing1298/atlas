@@ -56,7 +56,7 @@ public sealed class MobileCommands(HostGateway host, ArtStore art, GameLibrary l
             // mGBA and melonDS are compiled into the app; the device says which formats it can play.
             case "emulator_status":
                 var mgba = device.CanPlay("gba");
-                return new { available = mgba, name = "mGBA", adapters = new object[] { new { name = "mGBA", available = mgba, path = mgba ? "Built in" : null }, new { name = "melonDS", available = device.CanPlay("nds"), path = (string?)null } } };
+                return new { available = mgba, name = "mGBA", adapters = new object[] { new { name = "mGBA", available = mgba, path = mgba ? "Built in" : null }, new { name = "melonDS", available = device.CanPlay("nds"), path = (string?)null }, new { name = "Azahar", available = device.CanPlay("3ds"), path = (string?)null }, new { name = "Dolphin", available = device.CanPlay("iso"), path = (string?)null } } };
             case "play_new": return await PlayNewAsync(Text("gameId"));
             // Desktop maps managed saves to game files for Play; nothing plays on iPhone yet.
             case "games": return new Dictionary<string, object>();
