@@ -2,7 +2,7 @@ import { invoke, isTauri } from '@tauri-apps/api/core';
 
 /** Google Drive sync (docs/SYNC.md). Desktop only: the shell signs in and carries files; the host decides. */
 export type SyncStatus = {
-  connected: boolean; signedIn: boolean; clientChosen: boolean; deviceName: string; readOnly: boolean; mainDevice: boolean;
+  connected: boolean; signedIn: boolean; clientChosen: boolean; builtInClient?: boolean; deviceName: string; readOnly: boolean; mainDevice: boolean;
   mainDeviceName: string | null; localChanges: boolean; lastSyncedAt: string | null; problem?: string;
 };
 export type SyncVersion = { id: string; writerName: string; createdAt: string };

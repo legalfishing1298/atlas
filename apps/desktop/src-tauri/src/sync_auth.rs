@@ -55,6 +55,19 @@ async fn credential<T: Send + 'static>(
     .map_err(|e| e.to_string())?
 }
 
+/// The client compiled into this build, if the owner provided one (see build.rs).
+pub(crate) fn built_in_client() -> Option<Client> {
+    option_env!("ATLAS_GOOGLE_CLIENT").and_then(|text| parse_client(text.as_bytes()).ok())
+}
+
+/// The built-in client, else the one the user chose.
+async fn current_client() -> Result<Client, String> {
+    match built_in_client() {
+        Some(client) => Ok(client),
+        None => stored_client().await?.ok_or_else(|| "Choose your OAuth client file first.".into()),
+    }
+}
+
 pub(crate) async fn stored_client() -> Result<Option<Client>, String> {
     Ok(credential(CLIENT_ENTRY, |e| e.get_password())
         .await?
@@ -129,7 +142,7 @@ pub(crate) async fn receive_code(listener: TcpListener, state: &str) -> Result<S
 
 /// Opens the browser, waits for the user to sign in, and stores the refresh token.
 pub(crate) async fn sign_in(open: impl FnOnce(&str) -> Result<(), String>) -> Result<(), String> {
-    let client = stored_client().await?.ok_or("Choose your OAuth client file first.")?;
+    let client = current_client().await?;
     // Fail before the browser opens if there is nowhere safe to keep the result.
     signed_in().await?;
     let listener = TcpListener::bind("127.0.0.1:0").await.map_err(|e| e.to_string())?;
@@ -167,7 +180,7 @@ pub(crate) async fn sign_in(open: impl FnOnce(&str) -> Result<(), String>) -> Re
 
 /// A short-lived access token, kept only in memory.
 pub(crate) async fn access_token() -> Result<String, String> {
-    let client = stored_client().await?.ok_or("Choose your OAuth client file first.")?;
+    let client = current_client().await?;
     let refresh = credential(TOKEN_ENTRY, |e| e.get_password())
         .await?
         .ok_or("Sign in to Google in Settings → Sync.")?;

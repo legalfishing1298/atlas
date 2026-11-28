@@ -63,7 +63,7 @@ Drive keeps the 5 newest snapshots plus anything kept from a conflict; older one
 
 ## Sign-in and tokens
 
-- The user creates their own OAuth client ("Desktop app") and gives Atlas the downloaded JSON through a system file dialog. No client is shipped or committed.
+- The owner creates one OAuth client ("Desktop app"). Saved as `apps/desktop/src-tauri/google-client.json` (gitignored) before building, it is compiled in and sign-in is one button, for friends using that build too. Without it, Atlas asks for the downloaded JSON through a system file dialog. No client is committed. Google does not treat a desktop client's secret as confidential.
 - System browser, loopback redirect on `127.0.0.1`, PKCE S256, `state` check.
 - One scope: `https://www.googleapis.com/auth/drive.file` (only files Atlas created). Non-sensitive per Google. Files copied into the folder by hand are invisible to Atlas.
 - Client details and refresh token live in the operating system's credential store (Keychain, Windows Credential Manager, Linux Secret Service). If none is available, sign-in fails; there is no plain-text fallback. Access tokens stay in memory.
@@ -79,9 +79,10 @@ Files appear in a visible **Atlas** folder in the user's Drive.
 3. Open **Google Auth Platform**: enter an app name and contact email, audience **External**.
 4. Under **Audience**, publish the app (**In production**). Left in "Testing", Google ends the sign-in every 7 days.
 5. Under **Clients**, create a client of type **Desktop app** and download its JSON.
-6. In Atlas: Settings → Sync → **Choose client file…**, then **Sign in with Google**.
+6. Save the JSON as `apps/desktop/src-tauri/google-client.json`, build Atlas, then Settings → Sync → **Sign in with Google**.
+   (In a build without it: **Choose client file…** first.)
 
-Use the same client file on every device; another project cannot see these files. Keep the JSON out of the repository.
+Use the same client on every device; another project cannot see these files. Keep the JSON out of the repository.
 
 ## Not covered
 

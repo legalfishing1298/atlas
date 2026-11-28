@@ -4,15 +4,17 @@ import { chooseSyncClient, connectSync, disconnectSync } from '../syncApi';
 import { autoSync, changeSync, loadSync, runSync, setAutoSync, useSync } from '../syncStore';
 
 type Confirm = { title: string; action: string; text: string; run: () => void };
+/** A starting name, so signing in is one button; the user can change it. */
+const suggestedName = () => (/Mac/.test(navigator.userAgent) ? 'My Mac' : /Windows/.test(navigator.userAgent) ? 'My PC' : 'My Linux device');
 const when = (at: string | null) => (at ? new Date(at).toLocaleString() : 'never');
 
 export function SyncSettings() {
   const { status, conflict, error, running } = useSync();
-  const [name, setName] = useState('');
+  const [name, setName] = useState<string>();
   const [confirm, setConfirm] = useState<Confirm>();
   useEffect(() => { void loadSync(); }, []);
   const connected = !!(status?.connected && status.signedIn);
-  const deviceName = name || (status && status.deviceName !== 'This device' ? status.deviceName : '');
+  const deviceName = name ?? (status && status.deviceName !== 'This device' ? status.deviceName : suggestedName());
 
   return <>
     <p className="muted">Keeps your collection (saves, Bank, Released and notes) in an Atlas folder in your own Google Drive.
@@ -32,8 +34,8 @@ export function SyncSettings() {
       <li><span><strong>Sign in</strong><small>Opens your browser. Atlas can only see files it created.</small></span>
         <button className="primary" disabled={running || !deviceName.trim()} onClick={() => void changeSync(() => connectSync(deviceName.trim())).then(() => runSync())}>
           {running ? 'Waiting for Google…' : 'Sign in with Google'}</button></li>
-      <li><span><strong>Client file</strong><small>Use the same file on every device.</small></span>
-        <button disabled={running} onClick={() => void changeSync(chooseSyncClient)}>Choose another…</button></li>
+      {!status.builtInClient && <li><span><strong>Client file</strong><small>Use the same file on every device.</small></span>
+        <button disabled={running} onClick={() => void changeSync(chooseSyncClient)}>Choose another…</button></li>}
       {status.connected && <li><span><strong>Stop syncing this device</strong><small>Makes it writable again without signing in.</small></span>
         <button disabled={running} onClick={() => void changeSync(disconnectSync)}>Disconnect</button></li>}
     </ul>}

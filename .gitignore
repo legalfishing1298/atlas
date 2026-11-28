@@ -16,3 +16,6 @@ test-results/
 *.tsbuildinfo
 # Unused third-party game artwork; rights not verified for redistribution.
 apps/desktop/public/game-icons/
+# The owner's Google OAuth client, built into the app when present.
+apps/desktop/src-tauri/google-client.json
+client_secret*.json

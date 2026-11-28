@@ -6,7 +6,9 @@ Branch `feature/google-drive-sync`. Design in `SYNC.md`: the whole collection is
 
 Verified: `npm run verify` (interface 28/28, platform 2/2, host 51/51, process 1/1, Rust 29/29). All sync tests use generated fixtures and a local stand-in for Drive.
 
-**Not verified:** real Google sign-in and Drive; the macOS Keychain; the Sync screen in the native window or a browser; Windows, Linux and Steam Deck builds; compiling inside the iPhone project.
+Follow-up the same day (owner asked for a plain sign-in button): a `google-client.json` placed in `src-tauri/` (gitignored) is compiled in, leaving only **Sign in with Google**; the sidebar indicator now reports real sync state. Interface 30/30 after this. The Sync tab without a client was seen in the native macOS debug app.
+
+**Not verified:** the built-in-client build (no client exists yet); real Google sign-in and Drive; the macOS Keychain; the signed-in screens on screen; Windows, Linux and Steam Deck builds; compiling inside the iPhone project.
 
 **Owner validation needed:** follow "Setting up" in `SYNC.md` with a disposable save: sign in, sync, connect a second device or data folder, take over as main device, force a conflict.
 

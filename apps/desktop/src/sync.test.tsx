@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { Sidebar } from './shell/Sidebar';
 import { SyncAgent } from './SyncAgent';
 import { SyncSettings } from './screens/SyncSettings';
 import { chooseSyncClient, connectSync, syncNow, syncOverview, type SyncStatus } from './syncApi';
@@ -31,11 +32,28 @@ it('offers only the client file before one is chosen, and sign-in after', async 
   fireEvent.click(await screen.findByRole('button', { name: 'Choose client file…' }));
   expect(screen.queryByRole('button', { name: 'Sync now' })).toBeNull();
   const signIn = await screen.findByRole('button', { name: 'Sign in with Google' });
+  fireEvent.change(screen.getByLabelText('This device’s name'), { target: { value: '' } });
   expect(signIn).toHaveProperty('disabled', true);
   fireEvent.change(screen.getByLabelText('This device’s name'), { target: { value: 'Deck' } });
   fireEvent.click(signIn);
   await screen.findByRole('button', { name: 'Sync now' });
   expect(connectSync).toHaveBeenCalledWith('Deck');
+});
+
+it('is a single button when the client is built in', async () => {
+  vi.mocked(syncOverview).mockResolvedValue({ ...status, connected: false, signedIn: false, builtInClient: true, deviceName: 'This device' });
+  vi.mocked(connectSync).mockResolvedValue(status);
+  render(<SyncSettings />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Sign in with Google' }));
+  expect(connectSync).toHaveBeenCalledWith(expect.stringMatching(/^My /));
+  expect(screen.queryByRole('button', { name: /Choose/ })).toBeNull();
+});
+
+it('shows in the sidebar only what sync reported', async () => {
+  render(<><Sidebar current="home" go={vi.fn()} /><SyncSettings /></>);
+  await screen.findByText('Drive sync on');
+  resetSync();
+  await screen.findByText('This device only');
 });
 
 it('resolves a conflict only after the user chooses and confirms', async () => {

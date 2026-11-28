@@ -119,10 +119,12 @@ async fn prune(drive: &Drive) -> Result<(), String> {
 
 async fn overview(backend: &Backend) -> Result<Value, String> {
     let mut status = backend.ask("sync_status", json!({})).await?;
+    let built_in = sync_auth::built_in_client().is_some();
+    status["builtInClient"] = json!(built_in);
     // A missing credential store is reported rather than hiding the rest.
     match (sync_auth::stored_client().await, sync_auth::signed_in().await) {
         (Ok(client), Ok(signed_in)) => {
-            status["clientChosen"] = json!(client.is_some());
+            status["clientChosen"] = json!(built_in || client.is_some());
             status["signedIn"] = json!(signed_in);
         }
         (Err(error), _) | (_, Err(error)) => {
