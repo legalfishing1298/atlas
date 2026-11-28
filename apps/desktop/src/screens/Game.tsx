@@ -95,7 +95,7 @@ export function Game({ save, state, setState, file, rom, emulator, busy, play, c
           <div><dt>Playthrough</dt><dd>{save.name}</dd></div>
           {save.trainer?.trim() && <div><dt>Trainer</dt><dd>{save.trainer.trim()}</dd></div>}
           <div><dt>State</dt><dd title={played?.toLocaleString()}>{status(save, file, emulator)}</dd></div>
-          <div><dt>In your Bank</dt><dd>{stored.length ? <span className="mini-party">{stored.slice(0, 6).map(e => <span key={e.id} title={e.speciesName}><Sprite look={e} /></span>)}{stored.length > 6 && <small>+{stored.length - 6}</small>}</span> : 'No Pokémon from this save'}</dd></div>
+          <div><dt>In your Bank</dt><dd>{stored.length ? <span className="mini-party">{stored.slice(0, 6).map(e => <span key={e.id} title={e.speciesName}><Sprite box look={e} /></span>)}{stored.length > 6 && <small>+{stored.length - 6}</small>}</span> : 'No Pokémon from this save'}</dd></div>
         </dl>
       </div>
       <div className="panel">

@@ -1,5 +1,15 @@
 # Progress
 
+## PokéSprite icons, ribbons, marks and origin (2026-11-28)
+
+Branch `feature/wireframe-ui` (PR 5). Bundled PokéSprite `c5aaa61` under `art/pokesprite` with the owner's authorization, through `scripts/pokesprite-import.mjs` (explicit `map.json`). Box grids, Home, LivingDex and game pages use PokéSprite box icons for base forms and fall back to the sprite folder's exact file, then the name. The profile shows origin game, origin mark and current location as separate rows; earned ribbons and marks with names, descriptions and mark titles; the affixed title ("Leafy the Peckish"); ball and held-item icons. The Pokémon inspector and the Transfer summary show the same in compact form.
+
+Backend (read-only, no upstream edits): `Describe` adds `originMark` (PKHeX `OriginMarkUtil`), `ballId`, `heldItemId`, `affixedRibbon` and `earned`. Fixed two existing faults found by the new fixture test: Gen 3 held items were named from the wrong list (Leftovers showed as Chilan Berry), and PKHeX's computed Gen 3 Memory ribbon counts were counted as earned ribbons.
+
+Verified: host 29/29 (new: origin, ball, item and ribbons from a generated Emerald record), Rust 24/24 (new: mapping and every mapped file exists), interface 22/22 (new: only held ribbons, tiers, title and origin mark shown), `npm run verify`. Browser check at 1280×800 with stand-in data.
+
+Needs the owner's validation: real Pokémon with ribbons, marks and origin symbols from actual saves (Gen 3 contest ribbons, a Gen 6+ or HOME-era record if any), the native window, dark mode of the origin symbol, and whether box icons read well at Steam Deck size. Missing coverage is listed in `ASSET_SOURCES.md` (Gen 9, alternate forms, three origin marks, 13 newer ribbons and marks).
+
 ## Production interface from the wireframe (2026-11-28)
 
 Branch `feature/wireframe-ui`, cut from `feature/first-run-setup` (PR 4, not yet merged) so the setup wizard is kept. Replaces the rejected cartridge look with the "Trainer's PC" system in `DESIGN.md`.

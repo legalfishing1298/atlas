@@ -350,3 +350,21 @@ label{display:grid;gap:6px}
 .pick-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;animation:pop var(--t-base) var(--ease)}.pick-bar strong{color:var(--text)}
 footer .quiet{min-height:30px;padding:4px 10px;font-size:12px}footer .quiet.on{background:var(--accent-soft);color:var(--accent)}
 footer .quiet{white-space:nowrap;flex:none}
+
+/* PokéSprite icons: sharp pixels at whole-number scales. */
+.ps-icon{image-rendering:pixelated;flex:none;display:inline-grid;place-items:center;vertical-align:middle}
+.ps-icon.missing{color:var(--muted)}
+.sprite.box-icon{object-fit:contain;image-rendering:pixelated;transform:scale(1.12)}
+.ribbon .ps-icon{width:36px;height:36px;object-fit:contain}.ribbons.small .ps-icon{width:26px;height:26px}
+.ribbon .ribbon-art.faded{filter:grayscale(1);opacity:.5}
+.ribbon{opacity:1}.ribbon:not(.earned){background:var(--fill)}
+.ribbon.earned .ps-icon{animation:shine 6s ease-in-out infinite}
+.ribbon-strip{display:inline-flex;flex-wrap:wrap;gap:2px;align-items:center;justify-content:flex-end}.ribbon-strip .ps-icon{width:22px;height:22px;object-fit:contain}
+.origin-mark{display:inline-flex;align-items:center;gap:6px}.origin-mark .ps-icon{width:20px;height:20px;object-fit:contain}
+:root[data-theme=dark] .origin-mark img{filter:invert(1) hue-rotate(180deg)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .origin-mark img{filter:invert(1) hue-rotate(180deg)}}
+.with-icon{display:inline-flex!important;align-items:center;gap:6px;justify-content:flex-end}.facts .with-icon{justify-content:flex-start}
+.with-icon .ps-icon{width:24px;height:24px;object-fit:contain}
+.title-line{font-size:13px;font-weight:600;color:var(--muted);font-style:italic}
+.ribbon-note p{margin-top:4px;font-size:13px}
+.ps-icon.smooth{image-rendering:auto}

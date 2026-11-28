@@ -204,6 +204,16 @@ public sealed class AtlasHost : IDisposable
         return facts;
     }
 
+    private static PKHeX.Core.PKM? Native(ISaveEngineSession session, int box, int slot) =>
+        Optional(() => { var export = session.ExportSlot(box, slot); return EntityBytes.Parse(export.Data, export.Format); });
+
+    /// <summary>
+    /// Only ribbons the record actually stores. PKHeX also exposes computed ones on old formats (Gen 3's Contest and Battle
+    /// Memory counts, which the games award only on transfer to Gen 6); showing those as earned would invent history.
+    /// </summary>
+    private static IReadOnlyList<RibbonEntry> Stored(PKHeX.Core.PKM? native, IReadOnlyList<RibbonEntry> ribbons) =>
+        native is null ? ribbons : ribbons.Where(r => native.GetType().GetProperty(r.Id)?.CanWrite ?? true).ToList();
+
     private static string Named(IReadOnlyList<string> names, int id) => id > 0 && id < names.Count ? names[id] : "";
 
     private static T? Optional<T>(Func<T> read) where T : class
@@ -218,7 +228,10 @@ public sealed class AtlasHost : IDisposable
         var d = session.ReadEntity(box, slot);
         var strings = PKHeX.Core.GameInfo.GetStrings("en");
         var met = Optional(() => session.GetMetInfo(box, slot));
-        var awards = Optional(() => session.GetRibbons(box, slot)) ?? [];
+        // The native record itself, parsed by PKHeX, for facts PKForge's summary does not carry. Read only.
+        var native = Native(session, box, slot);
+        var awards = Stored(native, Optional(() => session.GetRibbons(box, slot)) ?? []);
+        var affixed = Optional(() => session.GetAffixedRibbon(box, slot));
         static string At(IReadOnlyList<string> names, int id) => id >= 0 && id < names.Count ? names[id] : "";
         return new
         {
@@ -226,7 +239,8 @@ public sealed class AtlasHost : IDisposable
             d.Gender, d.OriginalTrainer, ivs = d.IVs, evs = d.EVs,
             nature = d.Nature >= 0 && d.Nature < strings.Natures.Count ? strings.Natures[d.Nature] : "",
             ability = d.AbilityName ?? Named(strings.Ability, d.Ability),
-            item = Named(strings.Item, d.HeldItem),
+            // Named by the national item index: Gen 3 records number items differently, and PKHeX converts them.
+            item = Named(strings.Item, native?.SpriteItem ?? d.HeldItem),
             moves = new[] { d.Move1, d.Move2, d.Move3, d.Move4 }.Select((id, i) => d.MoveNames?[i] ?? Named(strings.Move, id))
                 .Where(name => name.Length > 0).ToList(),
             types = (d.Types ?? []).Select(t => At(strings.Types, t)).Where(t => t.Length > 0).Distinct().ToList(),
@@ -238,6 +252,15 @@ public sealed class AtlasHost : IDisposable
             fatefulEncounter = met?.Fateful ?? false,
             ribbons = awards.Count(r => !r.IsMark && r.Value > 0),
             marks = awards.Count(r => r.IsMark && r.Value > 0),
+            // Which ones, for icons in compact summaries: PKHeX property name and, for counted ribbons, the count.
+            earned = awards.Where(r => r.Value > 0).Select(r => new { id = r.Id, isMark = r.IsMark, count = r.MaxValue > 1 ? r.Value : (int?)null }).ToList(),
+            // PKHeX's own origin mark (the symbol the games show), from the record's version and flags, never from where it is now.
+            originMark = native is null ? "" : PKHeX.Core.OriginMarkUtil.GetOriginMark(native) is var mark and not PKHeX.Core.OriginMark.None ? mark.ToString() : "",
+            ballId = d.Ball,
+            // National item index, the same numbering in every format (Gen 3 items are converted by PKHeX).
+            heldItemId = native?.SpriteItem ?? 0,
+            // The ribbon or mark shown as a title (Gen 8+), as a PKHeX ribbon property name.
+            affixedRibbon = affixed is { Supported: true, SelectedIndex: >= 0 } a ? $"Ribbon{(PKHeX.Core.RibbonIndex)a.SelectedIndex}" : null,
         };
     }
 
@@ -300,7 +323,7 @@ public sealed class AtlasHost : IDisposable
                     ? new ProfileMove(m, d.MoveNames?[i] ?? Named(strings.Move, m), At(strings.Types, move.Type), move.Category.ToString(), move.Power, move.Accuracy, move.PP, move.Effect)
                     : new ProfileMove(m, d.MoveNames?[i] ?? Named(strings.Move, m), "", "", 0, 0, 0, "")).ToList();
             var obtainable = Optional(() => session.GetObtainableRibbonMaxima(box, slot)) ?? new Dictionary<string, int>();
-            var ribbons = (Optional(() => session.GetRibbons(box, slot)) ?? [])
+            var ribbons = Stored(Native(session, box, slot), Optional(() => session.GetRibbons(box, slot)) ?? [])
                 .Select(r => new ProfileRibbon(r.Id, r.Name, r.IsMark, r.Value > 0, r.MaxValue > 1 ? r.Value : null, obtainable.ContainsKey(r.Id))).ToList();
             var saves = Saves();
             var games = new Dictionary<string, string?>();

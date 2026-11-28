@@ -1,13 +1,13 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { addGame, addScannedGames, downloadEmulator, emulatorDownloadPlan, finishSetup, reviewScannedSave, scanFolder, setupStatus, chooseRom, confirmImport, confirmUpdate, emulatorStatus, exportSave, gameFiles, gameLibrary, loadSprite, playGame, playNew, prepareUpdate, request } from './api';
+import { addGame, addScannedGames, downloadEmulator, emulatorDownloadPlan, finishSetup, reviewScannedSave, scanFolder, setupStatus, chooseRom, confirmImport, confirmUpdate, emulatorStatus, exportSave, gameFiles, gameLibrary, loadSprite, playGame, playNew, pokemonProfile, prepareUpdate, request } from './api';
 import { App } from './App';
 
 vi.mock('./api', () => ({
   request: vi.fn(), prepareImport: vi.fn(), confirmImport: vi.fn(), cancelImport: vi.fn(),
   spritePackStatus: vi.fn(), chooseSpritePack: vi.fn(), loadSprite: vi.fn(), exportSave: vi.fn(), prepareUpdate: vi.fn(), confirmUpdate: vi.fn(),
   emulatorStatus: vi.fn(), gameFiles: vi.fn(), chooseRom: vi.fn(), playGame: vi.fn(), finishSession: vi.fn(), discardSession: vi.fn(),
-  setFullscreen: vi.fn(), isFullscreen: vi.fn(), loadGameIcon: vi.fn(),
+  setFullscreen: vi.fn(), isFullscreen: vi.fn(), loadGameIcon: vi.fn(), pokespriteIcon: vi.fn(() => Promise.resolve(null)),
   addGame: vi.fn(), gameLibrary: vi.fn(), pokemonNotes: vi.fn(() => new Promise(() => {})), setPokemonNotes: vi.fn(), pokemonProfile: vi.fn(), playNew: vi.fn(), locateEmulator: vi.fn(),
   setupStatus: vi.fn(), finishSetup: vi.fn(), openDownloadPage: vi.fn(), scanFolder: vi.fn(), addScannedGames: vi.fn(), reviewScannedSave: vi.fn(), emulatorDownloadPlan: vi.fn(), downloadEmulator: vi.fn(),
   onGamesAdded: vi.fn(() => Promise.resolve(() => {})), onDropHover: vi.fn(() => Promise.resolve(() => {})),
@@ -335,4 +335,33 @@ it('counts the LivingDex only from Pokémon actually in the Bank', async () => {
   expect(screen.getByRole('button', { name: '#0133 Eevee, in your Bank' })).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: '#0001, missing' }));
   expect(screen.getByText('· Not in your Bank yet.', { exact: false })).toBeInTheDocument();
+});
+
+it('shows only the ribbons, marks, title and origin mark the record holds', async () => {
+  state = { saves, bank: { boxCount: 1, entries: [{ ...stored, atlasId: 'a1' }] }, operations: [], needsAttention: false };
+  vi.mocked(pokemonProfile).mockResolvedValue({ ...mon, atlasId: 'a1', where: 'Atlas Bank, box 1', originalTrainer: 'TEST', ivs: [0, 0, 0, 0, 0, 0], evs: [0, 0, 0, 0, 0, 0],
+    nature: 'Hardy', ability: 'Run Away', item: '', moves: [], stats: [], abilityEffect: '', moveDetails: [], journey: [],
+    originGame: 'Sword', originMark: 'Gen8Galar', affixedRibbon: 'RibbonMarkLunchtime', notes: { favorite: false, protected: false, notes: '', tags: [], teams: [] },
+    ribbonList: [{ id: 'RibbonCountG3Cool', name: 'Cool (G3)', isMark: false, earned: true, count: 2, obtainable: true },
+      { id: 'RibbonMarkLunchtime', name: 'Lunchtime Mark', isMark: true, earned: true, count: null, obtainable: true },
+      { id: 'RibbonChampionGalar', name: 'Galar Champion', isMark: false, earned: false, count: null, obtainable: false }] } as never);
+  render(<App />);
+  await screen.findByRole('button', { name: 'View Game' });
+  fireEvent.click(screen.getByRole('button', { name: 'Pokémon' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Eevee, Bank slot 1' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'View Profile' }));
+  // Origin game, origin mark and current location are three separate facts.
+  expect(await screen.findByText('Galar Mark')).toBeInTheDocument();
+  expect(screen.getByText('Sword')).toBeInTheDocument();
+  expect(screen.getByText('Atlas Bank, box 1')).toBeInTheDocument();
+  expect(screen.getByText('Eevee the Peckish')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('tab', { name: 'Ribbons' }));
+  expect(screen.getByRole('button', { name: 'Cool Ribbon, earned' })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Cool Ribbon Super, earned' })).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /Cool Ribbon Hyper/ })).not.toBeInTheDocument();
+  // Not earned and no longer obtainable: not offered as a goal.
+  expect(screen.queryByRole('button', { name: /Galar Champion/ })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Lunchtime Mark, earned' }));
+  expect(screen.getByText('A mark for a peckish Pokémon.')).toBeInTheDocument();
+  expect(screen.getByText(/Shown as its title/)).toBeInTheDocument();
 });

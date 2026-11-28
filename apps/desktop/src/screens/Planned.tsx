@@ -42,7 +42,7 @@ export function LivingDex({ state }: { state: State }) {
       const entry = held.get(n)?.[0];
       return <button key={n} className={entry ? 'dex-entry owned' : 'dex-entry'} aria-pressed={chosen === n}
         aria-label={entry ? `${dexNumber(n)} ${entry.speciesName}, in your Bank` : `${dexNumber(n)}, missing`} onClick={() => setChosen(n)}>
-        <Sprite look={{ species: n, form: 0, shiny: false, gender: 0, speciesName: '' }} />
+        <Sprite box look={{ species: n, form: 0, shiny: false, gender: 0, speciesName: '' }} />
         <small>{dexNumber(n)}</small>{entry && <span>{entry.speciesName}</span>}
       </button>;
     })}</div>

@@ -105,3 +105,10 @@ Evaluate PokeSprite and PokeAPI sprites for exact 2D variant coverage and redist
 - CLI: positional NDS ROM (then optional GBA ROM), `-f/--fullscreen`, `-b/--boot auto|always|never`, archive options when built with archive support.
 - BIOS/firmware: built-in FreeBIOS and generated firmware unless `Emu.ExternalBIOSEnable`; `Emu.DirectBoot` defaults to true.
 - Save writing: the core requests a flush; a SaveManager thread writes about 2 s after the last request (100 ms poll), overwriting the file in place; it flushes again when destroyed (emulator closing).
+
+## PokéSprite and PKHeX display facts (2026-11-28)
+
+- PokéSprite `c5aaa61` adopted for bundled icons (see `ASSET_SOURCES.md`). Its `data/pokemon.json`, `data/misc.json` and `data/item-map.json` supply the identifiers; Atlas maps them once in `scripts/pokesprite-import.mjs`. Contest ribbons are mapped by rule, because names alone matched Gen 3/4 Master ribbons to the Gen 6 art.
+- Origin symbol: PKHeX `OriginMarkUtil.GetOriginMark(PKM)` (PKHeX.Core/PKM/Enums/OriginMark.cs) on the record parsed with PKForge's `EntityBytes.Parse(session.ExportSlot(...))`. Title: PKForge `ISaveEngineSession.GetAffixedRibbon`. Ball: PKForge's entity summary. Item index: PKHeX `PKM.SpriteItem`, the national index; Gen 3 `HeldItem` is the Gen 3 index.
+- PKHeX `RibbonInfo.GetRibbonInfo` also returns read-only computed properties on PK3 (`RibbonCountMemoryContest`, `RibbonCountMemoryBattle`), which predict the Gen 6 Memory ribbons. Atlas keeps only writable (stored) ribbon properties.
+- No upstream files were changed.

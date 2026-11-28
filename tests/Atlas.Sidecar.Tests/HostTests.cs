@@ -44,7 +44,7 @@ public sealed class HostTests : IDisposable
         return new SAV4Pt(data) { Language = (int)LanguageID.English, OT = "TEST" };
     }
 
-    private static byte[] Fixture(GameVersion version, bool withEevee)
+    private static byte[] Fixture(GameVersion version, bool withEevee, Action<PKM>? tweak = null)
     {
         SaveFile save = version == GameVersion.E ? BlankEmerald() : BlankPlatinum();
         if (withEevee)
@@ -54,6 +54,7 @@ public sealed class HostTests : IDisposable
             pk.PID = 123456; pk.TID16 = 111; pk.SID16 = 222;
             pk.OriginalTrainerName = "TEST"; pk.Nickname = "EEVEE"; pk.Language = (int)LanguageID.English;
             pk.Version = version; pk.CurrentLevel = 20; pk.Move1 = (ushort)Move.Tackle; pk.Move1_PP = 35; pk.Ball = 4;
+            tweak?.Invoke(pk);
             pk.RefreshChecksum();
             save.SetBoxSlotAtIndex(pk, 0, 0, EntityImportSettings.None);
         }
@@ -180,6 +181,25 @@ public sealed class HostTests : IDisposable
         Assert.Contains("Emerald", eevee.GetProperty("originGame").GetString());
         Assert.Equal(0, eevee.GetProperty("ribbons").GetInt32());
         Assert.Equal(0, eevee.GetProperty("marks").GetInt32());
+    }
+
+    [Fact] public void OriginBallItemAndTitleComeFromTheNativeRecordOnly()
+    {
+        using var host = Open();
+        // Generated Emerald record: Great Ball, Leftovers (Gen 3 item 200), Cool Ribbons up to Master.
+        var emerald = Import(host, "Hoenn", Fixture(GameVersion.E, true, pk => { pk.Ball = 3; pk.HeldItem = 200; ((PK3)pk).RibbonCountG3Cool = 4; }));
+        var eevee = J(host.ReadSave(emerald)).GetProperty("boxes")[0].GetProperty("pokemon")[0];
+        // Gen 3 games show no origin symbol; Atlas must not derive one from the game it is in now.
+        Assert.Equal("", eevee.GetProperty("originMark").GetString());
+        Assert.Equal(3, eevee.GetProperty("ballId").GetInt32());
+        Assert.Equal(234, eevee.GetProperty("heldItemId").GetInt32());
+        Assert.Equal("Leftovers", eevee.GetProperty("item").GetString());
+        Assert.Equal(JsonValueKind.Null, eevee.GetProperty("affixedRibbon").ValueKind);
+        // Cool counts as one stored ribbon field; PKHeX's computed Contest Memory count for Gen 3 is not a ribbon it holds.
+        Assert.Equal(1, eevee.GetProperty("ribbons").GetInt32());
+        var earned = eevee.GetProperty("earned").EnumerateArray().Single();
+        Assert.Equal("RibbonCountG3Cool", earned.GetProperty("id").GetString());
+        Assert.Equal(4, earned.GetProperty("count").GetInt32());
     }
 
     [Fact] public async Task StaleDuplicateAndOccupiedRequestsAreRejected()

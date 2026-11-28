@@ -102,7 +102,7 @@ export function Home({ state, files, newGames, emulator, play, openGame, openNew
       <div className="section-head"><h2 id="arrivals-title">Resting in your Bank</h2><button className="link" onClick={openPokemon}>All {state.bank.entries.length} <ChevronRight size={15} /></button></div>
       <div className="meadow">{arrivals.map(e => <button key={e.id} className="friend" onClick={openPokemon}
         aria-label={`${e.nickname?.trim() || e.speciesName}, level ${e.level}`} title={`${e.nickname?.trim() || e.speciesName} · Lv. ${e.level} · from ${e.sourceName}`}>
-        <Sprite look={e} />{e.shiny && <Shiny />}</button>)}</div>
+        <Sprite box look={e} />{e.shiny && <Shiny />}</button>)}</div>
     </section>}
 
     <div className="quick">

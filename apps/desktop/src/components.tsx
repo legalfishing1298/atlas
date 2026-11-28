@@ -1,29 +1,37 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import { loadSprite } from './api';
+import { loadSprite, pokespriteIcon } from './api';
 import { PokeBall } from './art';
 import { TYPE_COLORS } from './games';
 
 /** Bumped when the sprite folder changes, so every sprite reloads. */
 export const SpriteVersion = createContext(0);
-const cache = new Map<string, Promise<{ source: string; exact: boolean } | null>>();
+const cache = new Map<string, Promise<{ source: string; exact: boolean; icon?: boolean } | null>>();
 type Look = { species: number; form: number; shiny: boolean; gender: number; speciesName: string };
 
-/** A sprite from the user's own folder. Without one, the name: Atlas never substitutes art. */
-export function Sprite({ look }: { look: Look }) {
+/**
+ * A Pokémon's picture. `box` uses the PokéSprite box icon for the base form; other forms and missing icons use the
+ * sprite folder's exact file. Without an exact picture, the name: Atlas never shows another form or variant instead.
+ */
+export function Sprite({ look, box }: { look: Look; box?: boolean }) {
   const version = useContext(SpriteVersion);
-  const [art, setArt] = useState<string>();
+  const [art, setArt] = useState<{ source: string; icon?: boolean }>();
   const { species, form, shiny, gender } = look;
   useEffect(() => {
     let live = true;
     setArt(undefined);
-    const key = [version, species, form, shiny, gender].join(':');
-    if (!cache.has(key)) cache.set(key, Promise.resolve(loadSprite({ species, form, shiny, gender })).catch(() => null));
+    const icon = box && form === 0;
+    const key = [version, species, form, shiny, gender, icon].join(':');
+    const folder = () => Promise.resolve(loadSprite({ species, form, shiny, gender })).catch(() => null);
+    if (!cache.has(key)) cache.set(key, icon
+      ? Promise.resolve(pokespriteIcon('pokemon', `${species}:${shiny ? 1 : 0}:${gender === 1 ? 1 : 0}`)).catch(() => null)
+        .then(source => (source ? { source, exact: true, icon: true } : folder()))
+      : folder());
     // An inexact match (another form's art) is not shown as this Pokémon.
-    void cache.get(key)!.then(found => { if (live && found?.exact) setArt(found.source); });
+    void cache.get(key)!.then(found => { if (live && found?.exact) setArt(found); });
     return () => { live = false; };
-  }, [version, species, form, shiny, gender]);
-  return art ? <img className="sprite" src={art} alt="" draggable={false} /> : <span className="sprite-name">{look.speciesName}</span>;
+  }, [version, species, form, shiny, gender, box]);
+  return art ? <img className={art.icon ? 'sprite box-icon' : 'sprite'} src={art.source} alt="" draggable={false} /> : <span className="sprite-name">{look.speciesName}</span>;
 }
 
 /** The three-point sparkle shiny Pokémon wear. */

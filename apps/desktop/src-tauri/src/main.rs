@@ -9,6 +9,7 @@ use std::{
     time::Duration,
 };
 mod launcher;
+mod pokesprite;
 mod game_library;
 mod setup;
 mod emulator_install;
@@ -494,6 +495,12 @@ fn read_sprite(directory: &Path, species: u16, form: u8, shiny: bool, gender: u8
     }
     Ok(Some(VisualAsset { source: format!("data:image/png;base64,{}", base64::engine::general_purpose::STANDARD.encode(bytes)), exact }))
 }
+/// A mapped PokéSprite icon (box sprite, ribbon, mark, origin symbol, ball or item), or null when PokéSprite has none.
+#[tauri::command]
+async fn pokesprite_icon(kind: String, key: String) -> Result<Option<String>, String> {
+    let Some(art) = BUNDLED_ART.get().cloned() else { return Ok(None); };
+    tauri::async_runtime::spawn_blocking(move || pokesprite::read(&art, &kind, &key)).await.map_err(|e| e.to_string())
+}
 #[tauri::command]
 async fn pokemon_sprite(
     backend: tauri::State<'_, Backend>, species: u16, form: u8, shiny: bool, gender: u8,
@@ -580,6 +587,7 @@ fn main() {
             configure_sprite_pack,
             sprite_pack_status,
             pokemon_sprite,
+            pokesprite_icon,
             game_icon,
             launcher::emulator_status,
             launcher::locate_emulator,

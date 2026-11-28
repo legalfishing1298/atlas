@@ -4,6 +4,7 @@ import { ArrowLeftRight } from 'lucide-react';
 import { Cover, PokeBall } from '../art';
 import { Dialog, Loading, Pager, Shiny, Sprite, Types } from '../components';
 import { genderMark } from '../games';
+import { BallIcon, ItemIcon, OriginMark, RibbonStrip } from '../pokesprite';
 import { displayName } from './Collection';
 import { useSlotDrag } from '../drag';
 
@@ -29,13 +30,14 @@ function Summary({ facts, where, check, openProfile }: { facts?: Pokemon; where:
         <dt>In</dt><dd>{where}</dd>
         {facts.nature && <><dt>Nature</dt><dd>{facts.nature}</dd></>}
         {facts.ability && <><dt>Ability</dt><dd>{facts.ability}</dd></>}
-        <dt>Held item</dt><dd>{facts.item || 'None'}</dd>
-        {facts.ball && <><dt>Poké Ball</dt><dd>{facts.ball}</dd></>}
+        <dt>Held item</dt><dd className="with-icon"><ItemIcon id={facts.heldItemId} name={facts.item} />{facts.item || 'None'}</dd>
+        {facts.ball && <><dt>Poké Ball</dt><dd className="with-icon"><BallIcon id={facts.ballId} name={facts.ball} />{facts.ball}</dd></>}
         <dt>Original Trainer</dt><dd>{facts.originalTrainer || 'Unknown'}</dd>
-        {facts.originGame && <><dt>Origin</dt><dd>{facts.originGame}</dd></>}
+        {facts.originGame && <><dt>Origin game</dt><dd>{facts.originGame}</dd></>}
+        {facts.originMark && <><dt>Origin mark</dt><dd><OriginMark mark={facts.originMark} /></dd></>}
         {met && <><dt>Met</dt><dd>{met}</dd></>}
         {facts.moves?.length > 0 && <><dt>Moves</dt><dd>{facts.moves.join(', ')}</dd></>}
-        {awards && <><dt>Awards</dt><dd>{awards}</dd></>}
+        {awards && <><dt>Awards</dt><dd><RibbonStrip earned={facts.earned} limit={6} /> {awards}</dd></>}
         {facts.fatefulEncounter && <><dt>Encounter</dt><dd>Fateful encounter</dd></>}
         {facts.protected && <><dt>Atlas</dt><dd>Protected from moves</dd></>}
       </dl>
@@ -286,7 +288,7 @@ export function Transfer({ state, setState, initialSave, initialBank, openProfil
                 else if (fromBank) stageWithdraw(fromBank, slot);
                 else if (leaving) unstage(leaving);
               }}>
-              {(arriving || p) && <><Sprite look={arriving?.look ?? p!} />{(arriving?.look ?? p!).shiny && <Shiny />}</>}
+              {(arriving || p) && <><Sprite box look={arriving?.look ?? p!} />{(arriving?.look ?? p!).shiny && <Shiny />}</>}
             </button>;
           })}
         </div>
@@ -334,7 +336,7 @@ export function Transfer({ state, setState, initialSave, initialBank, openProfil
                 else if (e) { setPicked(undefined); setFromBank(e.id); setFromSave(undefined); setNotice(''); }
                 else if (fromSave !== undefined) stageDeposit(fromSave, slot);
               }}>
-              {(arriving || e) && <><Sprite look={arriving?.look ?? e!} />{(arriving?.look ?? e!).shiny && <Shiny />}</>}
+              {(arriving || e) && <><Sprite box look={arriving?.look ?? e!} />{(arriving?.look ?? e!).shiny && <Shiny />}</>}
             </button>;
           })}
         </div>
@@ -344,7 +346,7 @@ export function Transfer({ state, setState, initialSave, initialBank, openProfil
 
     {summary && <Summary facts={summary.facts} where={summary.where} check={check?.key === checkKey ? check : undefined} openProfile={openProfile} />}
 
-    {drag.ghost && dragLook && <div className="drag-ghost" aria-hidden="true" style={{ left: drag.ghost.x, top: drag.ghost.y }}><Sprite look={dragLook} /></div>}
+    {drag.ghost && dragLook && <div className="drag-ghost" aria-hidden="true" style={{ left: drag.ghost.x, top: drag.ghost.y }}><Sprite box look={dragLook} /></div>}
 
     {staged.length > 0 && <div className="apply-bar" role="region" aria-label="Staged moves">
       <span>{plural(staged.length)} staged. Click a highlighted slot to undo it.</span>

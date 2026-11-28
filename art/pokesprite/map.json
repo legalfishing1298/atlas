@@ -1,0 +1,4421 @@
+{
+ "source": "https://github.com/msikma/pokesprite",
+ "revision": "c5aaa610ff2acdf7fd8e2dccd181bca8be9fcb3e",
+ "coverage": {
+  "species": 905,
+  "ribbons": 151,
+  "unmappedRibbons": [
+   "RibbonHisui",
+   "RibbonTwinklingStar",
+   "RibbonChampionPaldea",
+   "RibbonMarkJumbo",
+   "RibbonMarkMini",
+   "RibbonMarkItemfinder",
+   "RibbonMarkPartner",
+   "RibbonMarkGourmand",
+   "RibbonOnceInALifetime",
+   "RibbonMarkAlpha",
+   "RibbonMarkMightiest",
+   "RibbonMarkTitan",
+   "RibbonPartner"
+  ],
+  "missingOrigins": [
+   "GameBoyAdvance",
+   "Gen9Paldea",
+   "Gen9ZA"
+  ]
+ },
+ "species": {
+  "1": {
+   "slug": "bulbasaur"
+  },
+  "2": {
+   "slug": "ivysaur"
+  },
+  "3": {
+   "slug": "venusaur"
+  },
+  "4": {
+   "slug": "charmander"
+  },
+  "5": {
+   "slug": "charmeleon"
+  },
+  "6": {
+   "slug": "charizard"
+  },
+  "7": {
+   "slug": "squirtle"
+  },
+  "8": {
+   "slug": "wartortle"
+  },
+  "9": {
+   "slug": "blastoise"
+  },
+  "10": {
+   "slug": "caterpie"
+  },
+  "11": {
+   "slug": "metapod"
+  },
+  "12": {
+   "slug": "butterfree"
+  },
+  "13": {
+   "slug": "weedle"
+  },
+  "14": {
+   "slug": "kakuna"
+  },
+  "15": {
+   "slug": "beedrill"
+  },
+  "16": {
+   "slug": "pidgey"
+  },
+  "17": {
+   "slug": "pidgeotto"
+  },
+  "18": {
+   "slug": "pidgeot"
+  },
+  "19": {
+   "slug": "rattata"
+  },
+  "20": {
+   "slug": "raticate"
+  },
+  "21": {
+   "slug": "spearow"
+  },
+  "22": {
+   "slug": "fearow"
+  },
+  "23": {
+   "slug": "ekans"
+  },
+  "24": {
+   "slug": "arbok"
+  },
+  "25": {
+   "slug": "pikachu",
+   "female": true
+  },
+  "26": {
+   "slug": "raichu"
+  },
+  "27": {
+   "slug": "sandshrew"
+  },
+  "28": {
+   "slug": "sandslash"
+  },
+  "29": {
+   "slug": "nidoran-f"
+  },
+  "30": {
+   "slug": "nidorina"
+  },
+  "31": {
+   "slug": "nidoqueen"
+  },
+  "32": {
+   "slug": "nidoran-m"
+  },
+  "33": {
+   "slug": "nidorino"
+  },
+  "34": {
+   "slug": "nidoking"
+  },
+  "35": {
+   "slug": "clefairy"
+  },
+  "36": {
+   "slug": "clefable"
+  },
+  "37": {
+   "slug": "vulpix"
+  },
+  "38": {
+   "slug": "ninetales"
+  },
+  "39": {
+   "slug": "jigglypuff"
+  },
+  "40": {
+   "slug": "wigglytuff"
+  },
+  "41": {
+   "slug": "zubat"
+  },
+  "42": {
+   "slug": "golbat"
+  },
+  "43": {
+   "slug": "oddish"
+  },
+  "44": {
+   "slug": "gloom"
+  },
+  "45": {
+   "slug": "vileplume"
+  },
+  "46": {
+   "slug": "paras"
+  },
+  "47": {
+   "slug": "parasect"
+  },
+  "48": {
+   "slug": "venonat"
+  },
+  "49": {
+   "slug": "venomoth"
+  },
+  "50": {
+   "slug": "diglett"
+  },
+  "51": {
+   "slug": "dugtrio"
+  },
+  "52": {
+   "slug": "meowth"
+  },
+  "53": {
+   "slug": "persian"
+  },
+  "54": {
+   "slug": "psyduck"
+  },
+  "55": {
+   "slug": "golduck"
+  },
+  "56": {
+   "slug": "mankey"
+  },
+  "57": {
+   "slug": "primeape"
+  },
+  "58": {
+   "slug": "growlithe"
+  },
+  "59": {
+   "slug": "arcanine"
+  },
+  "60": {
+   "slug": "poliwag"
+  },
+  "61": {
+   "slug": "poliwhirl"
+  },
+  "62": {
+   "slug": "poliwrath"
+  },
+  "63": {
+   "slug": "abra"
+  },
+  "64": {
+   "slug": "kadabra"
+  },
+  "65": {
+   "slug": "alakazam"
+  },
+  "66": {
+   "slug": "machop"
+  },
+  "67": {
+   "slug": "machoke"
+  },
+  "68": {
+   "slug": "machamp"
+  },
+  "69": {
+   "slug": "bellsprout"
+  },
+  "70": {
+   "slug": "weepinbell"
+  },
+  "71": {
+   "slug": "victreebel"
+  },
+  "72": {
+   "slug": "tentacool"
+  },
+  "73": {
+   "slug": "tentacruel"
+  },
+  "74": {
+   "slug": "geodude"
+  },
+  "75": {
+   "slug": "graveler"
+  },
+  "76": {
+   "slug": "golem"
+  },
+  "77": {
+   "slug": "ponyta"
+  },
+  "78": {
+   "slug": "rapidash"
+  },
+  "79": {
+   "slug": "slowpoke"
+  },
+  "80": {
+   "slug": "slowbro"
+  },
+  "81": {
+   "slug": "magnemite"
+  },
+  "82": {
+   "slug": "magneton"
+  },
+  "83": {
+   "slug": "farfetchd"
+  },
+  "84": {
+   "slug": "doduo"
+  },
+  "85": {
+   "slug": "dodrio"
+  },
+  "86": {
+   "slug": "seel"
+  },
+  "87": {
+   "slug": "dewgong"
+  },
+  "88": {
+   "slug": "grimer"
+  },
+  "89": {
+   "slug": "muk"
+  },
+  "90": {
+   "slug": "shellder"
+  },
+  "91": {
+   "slug": "cloyster"
+  },
+  "92": {
+   "slug": "gastly"
+  },
+  "93": {
+   "slug": "haunter"
+  },
+  "94": {
+   "slug": "gengar"
+  },
+  "95": {
+   "slug": "onix"
+  },
+  "96": {
+   "slug": "drowzee"
+  },
+  "97": {
+   "slug": "hypno"
+  },
+  "98": {
+   "slug": "krabby"
+  },
+  "99": {
+   "slug": "kingler"
+  },
+  "100": {
+   "slug": "voltorb"
+  },
+  "101": {
+   "slug": "electrode"
+  },
+  "102": {
+   "slug": "exeggcute"
+  },
+  "103": {
+   "slug": "exeggutor"
+  },
+  "104": {
+   "slug": "cubone"
+  },
+  "105": {
+   "slug": "marowak"
+  },
+  "106": {
+   "slug": "hitmonlee"
+  },
+  "107": {
+   "slug": "hitmonchan"
+  },
+  "108": {
+   "slug": "lickitung"
+  },
+  "109": {
+   "slug": "koffing"
+  },
+  "110": {
+   "slug": "weezing"
+  },
+  "111": {
+   "slug": "rhyhorn"
+  },
+  "112": {
+   "slug": "rhydon"
+  },
+  "113": {
+   "slug": "chansey"
+  },
+  "114": {
+   "slug": "tangela"
+  },
+  "115": {
+   "slug": "kangaskhan"
+  },
+  "116": {
+   "slug": "horsea"
+  },
+  "117": {
+   "slug": "seadra"
+  },
+  "118": {
+   "slug": "goldeen"
+  },
+  "119": {
+   "slug": "seaking"
+  },
+  "120": {
+   "slug": "staryu"
+  },
+  "121": {
+   "slug": "starmie"
+  },
+  "122": {
+   "slug": "mr-mime"
+  },
+  "123": {
+   "slug": "scyther"
+  },
+  "124": {
+   "slug": "jynx"
+  },
+  "125": {
+   "slug": "electabuzz"
+  },
+  "126": {
+   "slug": "magmar"
+  },
+  "127": {
+   "slug": "pinsir"
+  },
+  "128": {
+   "slug": "tauros"
+  },
+  "129": {
+   "slug": "magikarp"
+  },
+  "130": {
+   "slug": "gyarados"
+  },
+  "131": {
+   "slug": "lapras"
+  },
+  "132": {
+   "slug": "ditto"
+  },
+  "133": {
+   "slug": "eevee"
+  },
+  "134": {
+   "slug": "vaporeon"
+  },
+  "135": {
+   "slug": "jolteon"
+  },
+  "136": {
+   "slug": "flareon"
+  },
+  "137": {
+   "slug": "porygon"
+  },
+  "138": {
+   "slug": "omanyte"
+  },
+  "139": {
+   "slug": "omastar"
+  },
+  "140": {
+   "slug": "kabuto"
+  },
+  "141": {
+   "slug": "kabutops"
+  },
+  "142": {
+   "slug": "aerodactyl"
+  },
+  "143": {
+   "slug": "snorlax"
+  },
+  "144": {
+   "slug": "articuno"
+  },
+  "145": {
+   "slug": "zapdos"
+  },
+  "146": {
+   "slug": "moltres"
+  },
+  "147": {
+   "slug": "dratini"
+  },
+  "148": {
+   "slug": "dragonair"
+  },
+  "149": {
+   "slug": "dragonite"
+  },
+  "150": {
+   "slug": "mewtwo"
+  },
+  "151": {
+   "slug": "mew"
+  },
+  "152": {
+   "slug": "chikorita"
+  },
+  "153": {
+   "slug": "bayleef"
+  },
+  "154": {
+   "slug": "meganium"
+  },
+  "155": {
+   "slug": "cyndaquil"
+  },
+  "156": {
+   "slug": "quilava"
+  },
+  "157": {
+   "slug": "typhlosion"
+  },
+  "158": {
+   "slug": "totodile"
+  },
+  "159": {
+   "slug": "croconaw"
+  },
+  "160": {
+   "slug": "feraligatr"
+  },
+  "161": {
+   "slug": "sentret"
+  },
+  "162": {
+   "slug": "furret"
+  },
+  "163": {
+   "slug": "hoothoot"
+  },
+  "164": {
+   "slug": "noctowl"
+  },
+  "165": {
+   "slug": "ledyba"
+  },
+  "166": {
+   "slug": "ledian"
+  },
+  "167": {
+   "slug": "spinarak"
+  },
+  "168": {
+   "slug": "ariados"
+  },
+  "169": {
+   "slug": "crobat"
+  },
+  "170": {
+   "slug": "chinchou"
+  },
+  "171": {
+   "slug": "lanturn"
+  },
+  "172": {
+   "slug": "pichu"
+  },
+  "173": {
+   "slug": "cleffa"
+  },
+  "174": {
+   "slug": "igglybuff"
+  },
+  "175": {
+   "slug": "togepi"
+  },
+  "176": {
+   "slug": "togetic"
+  },
+  "177": {
+   "slug": "natu"
+  },
+  "178": {
+   "slug": "xatu"
+  },
+  "179": {
+   "slug": "mareep"
+  },
+  "180": {
+   "slug": "flaaffy"
+  },
+  "181": {
+   "slug": "ampharos"
+  },
+  "182": {
+   "slug": "bellossom"
+  },
+  "183": {
+   "slug": "marill"
+  },
+  "184": {
+   "slug": "azumarill"
+  },
+  "185": {
+   "slug": "sudowoodo"
+  },
+  "186": {
+   "slug": "politoed"
+  },
+  "187": {
+   "slug": "hoppip"
+  },
+  "188": {
+   "slug": "skiploom"
+  },
+  "189": {
+   "slug": "jumpluff"
+  },
+  "190": {
+   "slug": "aipom"
+  },
+  "191": {
+   "slug": "sunkern"
+  },
+  "192": {
+   "slug": "sunflora"
+  },
+  "193": {
+   "slug": "yanma"
+  },
+  "194": {
+   "slug": "wooper"
+  },
+  "195": {
+   "slug": "quagsire"
+  },
+  "196": {
+   "slug": "espeon"
+  },
+  "197": {
+   "slug": "umbreon"
+  },
+  "198": {
+   "slug": "murkrow"
+  },
+  "199": {
+   "slug": "slowking"
+  },
+  "200": {
+   "slug": "misdreavus"
+  },
+  "201": {
+   "slug": "unown"
+  },
+  "202": {
+   "slug": "wobbuffet",
+   "female": true
+  },
+  "203": {
+   "slug": "girafarig"
+  },
+  "204": {
+   "slug": "pineco"
+  },
+  "205": {
+   "slug": "forretress"
+  },
+  "206": {
+   "slug": "dunsparce"
+  },
+  "207": {
+   "slug": "gligar"
+  },
+  "208": {
+   "slug": "steelix"
+  },
+  "209": {
+   "slug": "snubbull"
+  },
+  "210": {
+   "slug": "granbull"
+  },
+  "211": {
+   "slug": "qwilfish"
+  },
+  "212": {
+   "slug": "scizor"
+  },
+  "213": {
+   "slug": "shuckle"
+  },
+  "214": {
+   "slug": "heracross"
+  },
+  "215": {
+   "slug": "sneasel"
+  },
+  "216": {
+   "slug": "teddiursa"
+  },
+  "217": {
+   "slug": "ursaring"
+  },
+  "218": {
+   "slug": "slugma"
+  },
+  "219": {
+   "slug": "magcargo"
+  },
+  "220": {
+   "slug": "swinub"
+  },
+  "221": {
+   "slug": "piloswine"
+  },
+  "222": {
+   "slug": "corsola"
+  },
+  "223": {
+   "slug": "remoraid"
+  },
+  "224": {
+   "slug": "octillery"
+  },
+  "225": {
+   "slug": "delibird"
+  },
+  "226": {
+   "slug": "mantine"
+  },
+  "227": {
+   "slug": "skarmory"
+  },
+  "228": {
+   "slug": "houndour"
+  },
+  "229": {
+   "slug": "houndoom"
+  },
+  "230": {
+   "slug": "kingdra"
+  },
+  "231": {
+   "slug": "phanpy"
+  },
+  "232": {
+   "slug": "donphan"
+  },
+  "233": {
+   "slug": "porygon2"
+  },
+  "234": {
+   "slug": "stantler"
+  },
+  "235": {
+   "slug": "smeargle"
+  },
+  "236": {
+   "slug": "tyrogue"
+  },
+  "237": {
+   "slug": "hitmontop"
+  },
+  "238": {
+   "slug": "smoochum"
+  },
+  "239": {
+   "slug": "elekid"
+  },
+  "240": {
+   "slug": "magby"
+  },
+  "241": {
+   "slug": "miltank"
+  },
+  "242": {
+   "slug": "blissey"
+  },
+  "243": {
+   "slug": "raikou"
+  },
+  "244": {
+   "slug": "entei"
+  },
+  "245": {
+   "slug": "suicune"
+  },
+  "246": {
+   "slug": "larvitar"
+  },
+  "247": {
+   "slug": "pupitar"
+  },
+  "248": {
+   "slug": "tyranitar"
+  },
+  "249": {
+   "slug": "lugia"
+  },
+  "250": {
+   "slug": "ho-oh"
+  },
+  "251": {
+   "slug": "celebi"
+  },
+  "252": {
+   "slug": "treecko"
+  },
+  "253": {
+   "slug": "grovyle"
+  },
+  "254": {
+   "slug": "sceptile"
+  },
+  "255": {
+   "slug": "torchic"
+  },
+  "256": {
+   "slug": "combusken"
+  },
+  "257": {
+   "slug": "blaziken"
+  },
+  "258": {
+   "slug": "mudkip"
+  },
+  "259": {
+   "slug": "marshtomp"
+  },
+  "260": {
+   "slug": "swampert"
+  },
+  "261": {
+   "slug": "poochyena"
+  },
+  "262": {
+   "slug": "mightyena"
+  },
+  "263": {
+   "slug": "zigzagoon"
+  },
+  "264": {
+   "slug": "linoone"
+  },
+  "265": {
+   "slug": "wurmple"
+  },
+  "266": {
+   "slug": "silcoon"
+  },
+  "267": {
+   "slug": "beautifly"
+  },
+  "268": {
+   "slug": "cascoon"
+  },
+  "269": {
+   "slug": "dustox"
+  },
+  "270": {
+   "slug": "lotad"
+  },
+  "271": {
+   "slug": "lombre"
+  },
+  "272": {
+   "slug": "ludicolo"
+  },
+  "273": {
+   "slug": "seedot"
+  },
+  "274": {
+   "slug": "nuzleaf"
+  },
+  "275": {
+   "slug": "shiftry"
+  },
+  "276": {
+   "slug": "taillow"
+  },
+  "277": {
+   "slug": "swellow"
+  },
+  "278": {
+   "slug": "wingull"
+  },
+  "279": {
+   "slug": "pelipper"
+  },
+  "280": {
+   "slug": "ralts"
+  },
+  "281": {
+   "slug": "kirlia"
+  },
+  "282": {
+   "slug": "gardevoir"
+  },
+  "283": {
+   "slug": "surskit"
+  },
+  "284": {
+   "slug": "masquerain"
+  },
+  "285": {
+   "slug": "shroomish"
+  },
+  "286": {
+   "slug": "breloom"
+  },
+  "287": {
+   "slug": "slakoth"
+  },
+  "288": {
+   "slug": "vigoroth"
+  },
+  "289": {
+   "slug": "slaking"
+  },
+  "290": {
+   "slug": "nincada"
+  },
+  "291": {
+   "slug": "ninjask"
+  },
+  "292": {
+   "slug": "shedinja"
+  },
+  "293": {
+   "slug": "whismur"
+  },
+  "294": {
+   "slug": "loudred"
+  },
+  "295": {
+   "slug": "exploud"
+  },
+  "296": {
+   "slug": "makuhita"
+  },
+  "297": {
+   "slug": "hariyama"
+  },
+  "298": {
+   "slug": "azurill"
+  },
+  "299": {
+   "slug": "nosepass"
+  },
+  "300": {
+   "slug": "skitty"
+  },
+  "301": {
+   "slug": "delcatty"
+  },
+  "302": {
+   "slug": "sableye"
+  },
+  "303": {
+   "slug": "mawile"
+  },
+  "304": {
+   "slug": "aron"
+  },
+  "305": {
+   "slug": "lairon"
+  },
+  "306": {
+   "slug": "aggron"
+  },
+  "307": {
+   "slug": "meditite"
+  },
+  "308": {
+   "slug": "medicham"
+  },
+  "309": {
+   "slug": "electrike"
+  },
+  "310": {
+   "slug": "manectric"
+  },
+  "311": {
+   "slug": "plusle"
+  },
+  "312": {
+   "slug": "minun"
+  },
+  "313": {
+   "slug": "volbeat"
+  },
+  "314": {
+   "slug": "illumise"
+  },
+  "315": {
+   "slug": "roselia"
+  },
+  "316": {
+   "slug": "gulpin"
+  },
+  "317": {
+   "slug": "swalot"
+  },
+  "318": {
+   "slug": "carvanha"
+  },
+  "319": {
+   "slug": "sharpedo"
+  },
+  "320": {
+   "slug": "wailmer"
+  },
+  "321": {
+   "slug": "wailord"
+  },
+  "322": {
+   "slug": "numel"
+  },
+  "323": {
+   "slug": "camerupt"
+  },
+  "324": {
+   "slug": "torkoal"
+  },
+  "325": {
+   "slug": "spoink"
+  },
+  "326": {
+   "slug": "grumpig"
+  },
+  "327": {
+   "slug": "spinda"
+  },
+  "328": {
+   "slug": "trapinch"
+  },
+  "329": {
+   "slug": "vibrava"
+  },
+  "330": {
+   "slug": "flygon"
+  },
+  "331": {
+   "slug": "cacnea"
+  },
+  "332": {
+   "slug": "cacturne"
+  },
+  "333": {
+   "slug": "swablu"
+  },
+  "334": {
+   "slug": "altaria"
+  },
+  "335": {
+   "slug": "zangoose"
+  },
+  "336": {
+   "slug": "seviper"
+  },
+  "337": {
+   "slug": "lunatone"
+  },
+  "338": {
+   "slug": "solrock"
+  },
+  "339": {
+   "slug": "barboach"
+  },
+  "340": {
+   "slug": "whiscash"
+  },
+  "341": {
+   "slug": "corphish"
+  },
+  "342": {
+   "slug": "crawdaunt"
+  },
+  "343": {
+   "slug": "baltoy"
+  },
+  "344": {
+   "slug": "claydol"
+  },
+  "345": {
+   "slug": "lileep"
+  },
+  "346": {
+   "slug": "cradily"
+  },
+  "347": {
+   "slug": "anorith"
+  },
+  "348": {
+   "slug": "armaldo"
+  },
+  "349": {
+   "slug": "feebas"
+  },
+  "350": {
+   "slug": "milotic"
+  },
+  "351": {
+   "slug": "castform"
+  },
+  "352": {
+   "slug": "kecleon"
+  },
+  "353": {
+   "slug": "shuppet"
+  },
+  "354": {
+   "slug": "banette"
+  },
+  "355": {
+   "slug": "duskull"
+  },
+  "356": {
+   "slug": "dusclops"
+  },
+  "357": {
+   "slug": "tropius"
+  },
+  "358": {
+   "slug": "chimecho"
+  },
+  "359": {
+   "slug": "absol"
+  },
+  "360": {
+   "slug": "wynaut"
+  },
+  "361": {
+   "slug": "snorunt"
+  },
+  "362": {
+   "slug": "glalie"
+  },
+  "363": {
+   "slug": "spheal"
+  },
+  "364": {
+   "slug": "sealeo"
+  },
+  "365": {
+   "slug": "walrein"
+  },
+  "366": {
+   "slug": "clamperl"
+  },
+  "367": {
+   "slug": "huntail"
+  },
+  "368": {
+   "slug": "gorebyss"
+  },
+  "369": {
+   "slug": "relicanth"
+  },
+  "370": {
+   "slug": "luvdisc"
+  },
+  "371": {
+   "slug": "bagon"
+  },
+  "372": {
+   "slug": "shelgon"
+  },
+  "373": {
+   "slug": "salamence"
+  },
+  "374": {
+   "slug": "beldum"
+  },
+  "375": {
+   "slug": "metang"
+  },
+  "376": {
+   "slug": "metagross"
+  },
+  "377": {
+   "slug": "regirock"
+  },
+  "378": {
+   "slug": "regice"
+  },
+  "379": {
+   "slug": "registeel"
+  },
+  "380": {
+   "slug": "latias"
+  },
+  "381": {
+   "slug": "latios"
+  },
+  "382": {
+   "slug": "kyogre"
+  },
+  "383": {
+   "slug": "groudon"
+  },
+  "384": {
+   "slug": "rayquaza"
+  },
+  "385": {
+   "slug": "jirachi"
+  },
+  "386": {
+   "slug": "deoxys"
+  },
+  "387": {
+   "slug": "turtwig"
+  },
+  "388": {
+   "slug": "grotle"
+  },
+  "389": {
+   "slug": "torterra"
+  },
+  "390": {
+   "slug": "chimchar"
+  },
+  "391": {
+   "slug": "monferno"
+  },
+  "392": {
+   "slug": "infernape"
+  },
+  "393": {
+   "slug": "piplup"
+  },
+  "394": {
+   "slug": "prinplup"
+  },
+  "395": {
+   "slug": "empoleon"
+  },
+  "396": {
+   "slug": "starly"
+  },
+  "397": {
+   "slug": "staravia"
+  },
+  "398": {
+   "slug": "staraptor"
+  },
+  "399": {
+   "slug": "bidoof"
+  },
+  "400": {
+   "slug": "bibarel"
+  },
+  "401": {
+   "slug": "kricketot"
+  },
+  "402": {
+   "slug": "kricketune"
+  },
+  "403": {
+   "slug": "shinx"
+  },
+  "404": {
+   "slug": "luxio"
+  },
+  "405": {
+   "slug": "luxray"
+  },
+  "406": {
+   "slug": "budew"
+  },
+  "407": {
+   "slug": "roserade"
+  },
+  "408": {
+   "slug": "cranidos"
+  },
+  "409": {
+   "slug": "rampardos"
+  },
+  "410": {
+   "slug": "shieldon"
+  },
+  "411": {
+   "slug": "bastiodon"
+  },
+  "412": {
+   "slug": "burmy"
+  },
+  "413": {
+   "slug": "wormadam"
+  },
+  "414": {
+   "slug": "mothim"
+  },
+  "415": {
+   "slug": "combee"
+  },
+  "416": {
+   "slug": "vespiquen"
+  },
+  "417": {
+   "slug": "pachirisu"
+  },
+  "418": {
+   "slug": "buizel"
+  },
+  "419": {
+   "slug": "floatzel"
+  },
+  "420": {
+   "slug": "cherubi"
+  },
+  "421": {
+   "slug": "cherrim"
+  },
+  "422": {
+   "slug": "shellos"
+  },
+  "423": {
+   "slug": "gastrodon"
+  },
+  "424": {
+   "slug": "ambipom"
+  },
+  "425": {
+   "slug": "drifloon"
+  },
+  "426": {
+   "slug": "drifblim"
+  },
+  "427": {
+   "slug": "buneary"
+  },
+  "428": {
+   "slug": "lopunny"
+  },
+  "429": {
+   "slug": "mismagius"
+  },
+  "430": {
+   "slug": "honchkrow"
+  },
+  "431": {
+   "slug": "glameow"
+  },
+  "432": {
+   "slug": "purugly"
+  },
+  "433": {
+   "slug": "chingling"
+  },
+  "434": {
+   "slug": "stunky"
+  },
+  "435": {
+   "slug": "skuntank"
+  },
+  "436": {
+   "slug": "bronzor"
+  },
+  "437": {
+   "slug": "bronzong"
+  },
+  "438": {
+   "slug": "bonsly"
+  },
+  "439": {
+   "slug": "mime-jr"
+  },
+  "440": {
+   "slug": "happiny"
+  },
+  "441": {
+   "slug": "chatot"
+  },
+  "442": {
+   "slug": "spiritomb"
+  },
+  "443": {
+   "slug": "gible"
+  },
+  "444": {
+   "slug": "gabite"
+  },
+  "445": {
+   "slug": "garchomp"
+  },
+  "446": {
+   "slug": "munchlax"
+  },
+  "447": {
+   "slug": "riolu"
+  },
+  "448": {
+   "slug": "lucario"
+  },
+  "449": {
+   "slug": "hippopotas",
+   "female": true
+  },
+  "450": {
+   "slug": "hippowdon",
+   "female": true
+  },
+  "451": {
+   "slug": "skorupi"
+  },
+  "452": {
+   "slug": "drapion"
+  },
+  "453": {
+   "slug": "croagunk"
+  },
+  "454": {
+   "slug": "toxicroak"
+  },
+  "455": {
+   "slug": "carnivine"
+  },
+  "456": {
+   "slug": "finneon"
+  },
+  "457": {
+   "slug": "lumineon"
+  },
+  "458": {
+   "slug": "mantyke"
+  },
+  "459": {
+   "slug": "snover"
+  },
+  "460": {
+   "slug": "abomasnow"
+  },
+  "461": {
+   "slug": "weavile"
+  },
+  "462": {
+   "slug": "magnezone"
+  },
+  "463": {
+   "slug": "lickilicky"
+  },
+  "464": {
+   "slug": "rhyperior"
+  },
+  "465": {
+   "slug": "tangrowth"
+  },
+  "466": {
+   "slug": "electivire"
+  },
+  "467": {
+   "slug": "magmortar"
+  },
+  "468": {
+   "slug": "togekiss"
+  },
+  "469": {
+   "slug": "yanmega"
+  },
+  "470": {
+   "slug": "leafeon"
+  },
+  "471": {
+   "slug": "glaceon"
+  },
+  "472": {
+   "slug": "gliscor"
+  },
+  "473": {
+   "slug": "mamoswine"
+  },
+  "474": {
+   "slug": "porygon-z"
+  },
+  "475": {
+   "slug": "gallade"
+  },
+  "476": {
+   "slug": "probopass"
+  },
+  "477": {
+   "slug": "dusknoir"
+  },
+  "478": {
+   "slug": "froslass"
+  },
+  "479": {
+   "slug": "rotom"
+  },
+  "480": {
+   "slug": "uxie"
+  },
+  "481": {
+   "slug": "mesprit"
+  },
+  "482": {
+   "slug": "azelf"
+  },
+  "483": {
+   "slug": "dialga"
+  },
+  "484": {
+   "slug": "palkia"
+  },
+  "485": {
+   "slug": "heatran"
+  },
+  "486": {
+   "slug": "regigigas"
+  },
+  "487": {
+   "slug": "giratina"
+  },
+  "488": {
+   "slug": "cresselia"
+  },
+  "489": {
+   "slug": "phione"
+  },
+  "490": {
+   "slug": "manaphy"
+  },
+  "491": {
+   "slug": "darkrai"
+  },
+  "492": {
+   "slug": "shaymin"
+  },
+  "493": {
+   "slug": "arceus"
+  },
+  "494": {
+   "slug": "victini"
+  },
+  "495": {
+   "slug": "snivy"
+  },
+  "496": {
+   "slug": "servine"
+  },
+  "497": {
+   "slug": "serperior"
+  },
+  "498": {
+   "slug": "tepig"
+  },
+  "499": {
+   "slug": "pignite"
+  },
+  "500": {
+   "slug": "emboar"
+  },
+  "501": {
+   "slug": "oshawott"
+  },
+  "502": {
+   "slug": "dewott"
+  },
+  "503": {
+   "slug": "samurott"
+  },
+  "504": {
+   "slug": "patrat"
+  },
+  "505": {
+   "slug": "watchog"
+  },
+  "506": {
+   "slug": "lillipup"
+  },
+  "507": {
+   "slug": "herdier"
+  },
+  "508": {
+   "slug": "stoutland"
+  },
+  "509": {
+   "slug": "purrloin"
+  },
+  "510": {
+   "slug": "liepard"
+  },
+  "511": {
+   "slug": "pansage"
+  },
+  "512": {
+   "slug": "simisage"
+  },
+  "513": {
+   "slug": "pansear"
+  },
+  "514": {
+   "slug": "simisear"
+  },
+  "515": {
+   "slug": "panpour"
+  },
+  "516": {
+   "slug": "simipour"
+  },
+  "517": {
+   "slug": "munna"
+  },
+  "518": {
+   "slug": "musharna"
+  },
+  "519": {
+   "slug": "pidove"
+  },
+  "520": {
+   "slug": "tranquill"
+  },
+  "521": {
+   "slug": "unfezant",
+   "female": true
+  },
+  "522": {
+   "slug": "blitzle"
+  },
+  "523": {
+   "slug": "zebstrika"
+  },
+  "524": {
+   "slug": "roggenrola"
+  },
+  "525": {
+   "slug": "boldore"
+  },
+  "526": {
+   "slug": "gigalith"
+  },
+  "527": {
+   "slug": "woobat"
+  },
+  "528": {
+   "slug": "swoobat"
+  },
+  "529": {
+   "slug": "drilbur"
+  },
+  "530": {
+   "slug": "excadrill"
+  },
+  "531": {
+   "slug": "audino"
+  },
+  "532": {
+   "slug": "timburr"
+  },
+  "533": {
+   "slug": "gurdurr"
+  },
+  "534": {
+   "slug": "conkeldurr"
+  },
+  "535": {
+   "slug": "tympole"
+  },
+  "536": {
+   "slug": "palpitoad"
+  },
+  "537": {
+   "slug": "seismitoad"
+  },
+  "538": {
+   "slug": "throh"
+  },
+  "539": {
+   "slug": "sawk"
+  },
+  "540": {
+   "slug": "sewaddle"
+  },
+  "541": {
+   "slug": "swadloon"
+  },
+  "542": {
+   "slug": "leavanny"
+  },
+  "543": {
+   "slug": "venipede"
+  },
+  "544": {
+   "slug": "whirlipede"
+  },
+  "545": {
+   "slug": "scolipede"
+  },
+  "546": {
+   "slug": "cottonee"
+  },
+  "547": {
+   "slug": "whimsicott"
+  },
+  "548": {
+   "slug": "petilil"
+  },
+  "549": {
+   "slug": "lilligant"
+  },
+  "550": {
+   "slug": "basculin"
+  },
+  "551": {
+   "slug": "sandile"
+  },
+  "552": {
+   "slug": "krokorok"
+  },
+  "553": {
+   "slug": "krookodile"
+  },
+  "554": {
+   "slug": "darumaka"
+  },
+  "555": {
+   "slug": "darmanitan"
+  },
+  "556": {
+   "slug": "maractus"
+  },
+  "557": {
+   "slug": "dwebble"
+  },
+  "558": {
+   "slug": "crustle"
+  },
+  "559": {
+   "slug": "scraggy"
+  },
+  "560": {
+   "slug": "scrafty"
+  },
+  "561": {
+   "slug": "sigilyph"
+  },
+  "562": {
+   "slug": "yamask"
+  },
+  "563": {
+   "slug": "cofagrigus"
+  },
+  "564": {
+   "slug": "tirtouga"
+  },
+  "565": {
+   "slug": "carracosta"
+  },
+  "566": {
+   "slug": "archen"
+  },
+  "567": {
+   "slug": "archeops"
+  },
+  "568": {
+   "slug": "trubbish"
+  },
+  "569": {
+   "slug": "garbodor"
+  },
+  "570": {
+   "slug": "zorua"
+  },
+  "571": {
+   "slug": "zoroark"
+  },
+  "572": {
+   "slug": "minccino"
+  },
+  "573": {
+   "slug": "cinccino"
+  },
+  "574": {
+   "slug": "gothita"
+  },
+  "575": {
+   "slug": "gothorita"
+  },
+  "576": {
+   "slug": "gothitelle"
+  },
+  "577": {
+   "slug": "solosis"
+  },
+  "578": {
+   "slug": "duosion"
+  },
+  "579": {
+   "slug": "reuniclus"
+  },
+  "580": {
+   "slug": "ducklett"
+  },
+  "581": {
+   "slug": "swanna"
+  },
+  "582": {
+   "slug": "vanillite"
+  },
+  "583": {
+   "slug": "vanillish"
+  },
+  "584": {
+   "slug": "vanilluxe"
+  },
+  "585": {
+   "slug": "deerling"
+  },
+  "586": {
+   "slug": "sawsbuck"
+  },
+  "587": {
+   "slug": "emolga"
+  },
+  "588": {
+   "slug": "karrablast"
+  },
+  "589": {
+   "slug": "escavalier"
+  },
+  "590": {
+   "slug": "foongus"
+  },
+  "591": {
+   "slug": "amoonguss"
+  },
+  "592": {
+   "slug": "frillish",
+   "female": true
+  },
+  "593": {
+   "slug": "jellicent",
+   "female": true
+  },
+  "594": {
+   "slug": "alomomola"
+  },
+  "595": {
+   "slug": "joltik"
+  },
+  "596": {
+   "slug": "galvantula"
+  },
+  "597": {
+   "slug": "ferroseed"
+  },
+  "598": {
+   "slug": "ferrothorn"
+  },
+  "599": {
+   "slug": "klink"
+  },
+  "600": {
+   "slug": "klang"
+  },
+  "601": {
+   "slug": "klinklang"
+  },
+  "602": {
+   "slug": "tynamo"
+  },
+  "603": {
+   "slug": "eelektrik"
+  },
+  "604": {
+   "slug": "eelektross"
+  },
+  "605": {
+   "slug": "elgyem"
+  },
+  "606": {
+   "slug": "beheeyem"
+  },
+  "607": {
+   "slug": "litwick"
+  },
+  "608": {
+   "slug": "lampent"
+  },
+  "609": {
+   "slug": "chandelure"
+  },
+  "610": {
+   "slug": "axew"
+  },
+  "611": {
+   "slug": "fraxure"
+  },
+  "612": {
+   "slug": "haxorus"
+  },
+  "613": {
+   "slug": "cubchoo"
+  },
+  "614": {
+   "slug": "beartic"
+  },
+  "615": {
+   "slug": "cryogonal"
+  },
+  "616": {
+   "slug": "shelmet"
+  },
+  "617": {
+   "slug": "accelgor"
+  },
+  "618": {
+   "slug": "stunfisk"
+  },
+  "619": {
+   "slug": "mienfoo"
+  },
+  "620": {
+   "slug": "mienshao"
+  },
+  "621": {
+   "slug": "druddigon"
+  },
+  "622": {
+   "slug": "golett"
+  },
+  "623": {
+   "slug": "golurk"
+  },
+  "624": {
+   "slug": "pawniard"
+  },
+  "625": {
+   "slug": "bisharp"
+  },
+  "626": {
+   "slug": "bouffalant"
+  },
+  "627": {
+   "slug": "rufflet"
+  },
+  "628": {
+   "slug": "braviary"
+  },
+  "629": {
+   "slug": "vullaby"
+  },
+  "630": {
+   "slug": "mandibuzz"
+  },
+  "631": {
+   "slug": "heatmor"
+  },
+  "632": {
+   "slug": "durant"
+  },
+  "633": {
+   "slug": "deino"
+  },
+  "634": {
+   "slug": "zweilous"
+  },
+  "635": {
+   "slug": "hydreigon"
+  },
+  "636": {
+   "slug": "larvesta"
+  },
+  "637": {
+   "slug": "volcarona"
+  },
+  "638": {
+   "slug": "cobalion"
+  },
+  "639": {
+   "slug": "terrakion"
+  },
+  "640": {
+   "slug": "virizion"
+  },
+  "641": {
+   "slug": "tornadus"
+  },
+  "642": {
+   "slug": "thundurus"
+  },
+  "643": {
+   "slug": "reshiram"
+  },
+  "644": {
+   "slug": "zekrom"
+  },
+  "645": {
+   "slug": "landorus"
+  },
+  "646": {
+   "slug": "kyurem"
+  },
+  "647": {
+   "slug": "keldeo"
+  },
+  "648": {
+   "slug": "meloetta"
+  },
+  "649": {
+   "slug": "genesect"
+  },
+  "650": {
+   "slug": "chespin"
+  },
+  "651": {
+   "slug": "quilladin"
+  },
+  "652": {
+   "slug": "chesnaught"
+  },
+  "653": {
+   "slug": "fennekin"
+  },
+  "654": {
+   "slug": "braixen"
+  },
+  "655": {
+   "slug": "delphox"
+  },
+  "656": {
+   "slug": "froakie"
+  },
+  "657": {
+   "slug": "frogadier"
+  },
+  "658": {
+   "slug": "greninja"
+  },
+  "659": {
+   "slug": "bunnelby"
+  },
+  "660": {
+   "slug": "diggersby"
+  },
+  "661": {
+   "slug": "fletchling"
+  },
+  "662": {
+   "slug": "fletchinder"
+  },
+  "663": {
+   "slug": "talonflame"
+  },
+  "664": {
+   "slug": "scatterbug"
+  },
+  "665": {
+   "slug": "spewpa"
+  },
+  "666": {
+   "slug": "vivillon"
+  },
+  "667": {
+   "slug": "litleo"
+  },
+  "668": {
+   "slug": "pyroar",
+   "female": true
+  },
+  "669": {
+   "slug": "flabebe"
+  },
+  "670": {
+   "slug": "floette"
+  },
+  "671": {
+   "slug": "florges"
+  },
+  "672": {
+   "slug": "skiddo"
+  },
+  "673": {
+   "slug": "gogoat"
+  },
+  "674": {
+   "slug": "pancham"
+  },
+  "675": {
+   "slug": "pangoro"
+  },
+  "676": {
+   "slug": "furfrou"
+  },
+  "677": {
+   "slug": "espurr"
+  },
+  "678": {
+   "slug": "meowstic",
+   "female": true
+  },
+  "679": {
+   "slug": "honedge"
+  },
+  "680": {
+   "slug": "doublade"
+  },
+  "681": {
+   "slug": "aegislash"
+  },
+  "682": {
+   "slug": "spritzee"
+  },
+  "683": {
+   "slug": "aromatisse"
+  },
+  "684": {
+   "slug": "swirlix"
+  },
+  "685": {
+   "slug": "slurpuff"
+  },
+  "686": {
+   "slug": "inkay"
+  },
+  "687": {
+   "slug": "malamar"
+  },
+  "688": {
+   "slug": "binacle"
+  },
+  "689": {
+   "slug": "barbaracle"
+  },
+  "690": {
+   "slug": "skrelp"
+  },
+  "691": {
+   "slug": "dragalge"
+  },
+  "692": {
+   "slug": "clauncher"
+  },
+  "693": {
+   "slug": "clawitzer"
+  },
+  "694": {
+   "slug": "helioptile"
+  },
+  "695": {
+   "slug": "heliolisk"
+  },
+  "696": {
+   "slug": "tyrunt"
+  },
+  "697": {
+   "slug": "tyrantrum"
+  },
+  "698": {
+   "slug": "amaura"
+  },
+  "699": {
+   "slug": "aurorus"
+  },
+  "700": {
+   "slug": "sylveon"
+  },
+  "701": {
+   "slug": "hawlucha"
+  },
+  "702": {
+   "slug": "dedenne"
+  },
+  "703": {
+   "slug": "carbink"
+  },
+  "704": {
+   "slug": "goomy"
+  },
+  "705": {
+   "slug": "sliggoo"
+  },
+  "706": {
+   "slug": "goodra"
+  },
+  "707": {
+   "slug": "klefki"
+  },
+  "708": {
+   "slug": "phantump"
+  },
+  "709": {
+   "slug": "trevenant"
+  },
+  "710": {
+   "slug": "pumpkaboo"
+  },
+  "711": {
+   "slug": "gourgeist"
+  },
+  "712": {
+   "slug": "bergmite"
+  },
+  "713": {
+   "slug": "avalugg"
+  },
+  "714": {
+   "slug": "noibat"
+  },
+  "715": {
+   "slug": "noivern"
+  },
+  "716": {
+   "slug": "xerneas"
+  },
+  "717": {
+   "slug": "yveltal"
+  },
+  "718": {
+   "slug": "zygarde"
+  },
+  "719": {
+   "slug": "diancie"
+  },
+  "720": {
+   "slug": "hoopa"
+  },
+  "721": {
+   "slug": "volcanion"
+  },
+  "722": {
+   "slug": "rowlet"
+  },
+  "723": {
+   "slug": "dartrix"
+  },
+  "724": {
+   "slug": "decidueye"
+  },
+  "725": {
+   "slug": "litten"
+  },
+  "726": {
+   "slug": "torracat"
+  },
+  "727": {
+   "slug": "incineroar"
+  },
+  "728": {
+   "slug": "popplio"
+  },
+  "729": {
+   "slug": "brionne"
+  },
+  "730": {
+   "slug": "primarina"
+  },
+  "731": {
+   "slug": "pikipek"
+  },
+  "732": {
+   "slug": "trumbeak"
+  },
+  "733": {
+   "slug": "toucannon"
+  },
+  "734": {
+   "slug": "yungoos"
+  },
+  "735": {
+   "slug": "gumshoos"
+  },
+  "736": {
+   "slug": "grubbin"
+  },
+  "737": {
+   "slug": "charjabug"
+  },
+  "738": {
+   "slug": "vikavolt"
+  },
+  "739": {
+   "slug": "crabrawler"
+  },
+  "740": {
+   "slug": "crabominable"
+  },
+  "741": {
+   "slug": "oricorio"
+  },
+  "742": {
+   "slug": "cutiefly"
+  },
+  "743": {
+   "slug": "ribombee"
+  },
+  "744": {
+   "slug": "rockruff"
+  },
+  "745": {
+   "slug": "lycanroc"
+  },
+  "746": {
+   "slug": "wishiwashi"
+  },
+  "747": {
+   "slug": "mareanie"
+  },
+  "748": {
+   "slug": "toxapex"
+  },
+  "749": {
+   "slug": "mudbray"
+  },
+  "750": {
+   "slug": "mudsdale"
+  },
+  "751": {
+   "slug": "dewpider"
+  },
+  "752": {
+   "slug": "araquanid"
+  },
+  "753": {
+   "slug": "fomantis"
+  },
+  "754": {
+   "slug": "lurantis"
+  },
+  "755": {
+   "slug": "morelull"
+  },
+  "756": {
+   "slug": "shiinotic"
+  },
+  "757": {
+   "slug": "salandit"
+  },
+  "758": {
+   "slug": "salazzle"
+  },
+  "759": {
+   "slug": "stufful"
+  },
+  "760": {
+   "slug": "bewear"
+  },
+  "761": {
+   "slug": "bounsweet"
+  },
+  "762": {
+   "slug": "steenee"
+  },
+  "763": {
+   "slug": "tsareena"
+  },
+  "764": {
+   "slug": "comfey"
+  },
+  "765": {
+   "slug": "oranguru"
+  },
+  "766": {
+   "slug": "passimian"
+  },
+  "767": {
+   "slug": "wimpod"
+  },
+  "768": {
+   "slug": "golisopod"
+  },
+  "769": {
+   "slug": "sandygast"
+  },
+  "770": {
+   "slug": "palossand"
+  },
+  "771": {
+   "slug": "pyukumuku"
+  },
+  "772": {
+   "slug": "type-null"
+  },
+  "773": {
+   "slug": "silvally"
+  },
+  "774": {
+   "slug": "minior"
+  },
+  "775": {
+   "slug": "komala"
+  },
+  "776": {
+   "slug": "turtonator"
+  },
+  "777": {
+   "slug": "togedemaru"
+  },
+  "778": {
+   "slug": "mimikyu"
+  },
+  "779": {
+   "slug": "bruxish"
+  },
+  "780": {
+   "slug": "drampa"
+  },
+  "781": {
+   "slug": "dhelmise"
+  },
+  "782": {
+   "slug": "jangmo-o"
+  },
+  "783": {
+   "slug": "hakamo-o"
+  },
+  "784": {
+   "slug": "kommo-o"
+  },
+  "785": {
+   "slug": "tapu-koko"
+  },
+  "786": {
+   "slug": "tapu-lele"
+  },
+  "787": {
+   "slug": "tapu-bulu"
+  },
+  "788": {
+   "slug": "tapu-fini"
+  },
+  "789": {
+   "slug": "cosmog"
+  },
+  "790": {
+   "slug": "cosmoem"
+  },
+  "791": {
+   "slug": "solgaleo"
+  },
+  "792": {
+   "slug": "lunala"
+  },
+  "793": {
+   "slug": "nihilego"
+  },
+  "794": {
+   "slug": "buzzwole"
+  },
+  "795": {
+   "slug": "pheromosa"
+  },
+  "796": {
+   "slug": "xurkitree"
+  },
+  "797": {
+   "slug": "celesteela"
+  },
+  "798": {
+   "slug": "kartana"
+  },
+  "799": {
+   "slug": "guzzlord"
+  },
+  "800": {
+   "slug": "necrozma"
+  },
+  "801": {
+   "slug": "magearna"
+  },
+  "802": {
+   "slug": "marshadow"
+  },
+  "803": {
+   "slug": "poipole"
+  },
+  "804": {
+   "slug": "naganadel"
+  },
+  "805": {
+   "slug": "stakataka"
+  },
+  "806": {
+   "slug": "blacephalon"
+  },
+  "807": {
+   "slug": "zeraora"
+  },
+  "808": {
+   "slug": "meltan"
+  },
+  "809": {
+   "slug": "melmetal"
+  },
+  "810": {
+   "slug": "grookey"
+  },
+  "811": {
+   "slug": "thwackey"
+  },
+  "812": {
+   "slug": "rillaboom"
+  },
+  "813": {
+   "slug": "scorbunny"
+  },
+  "814": {
+   "slug": "raboot"
+  },
+  "815": {
+   "slug": "cinderace"
+  },
+  "816": {
+   "slug": "sobble"
+  },
+  "817": {
+   "slug": "drizzile"
+  },
+  "818": {
+   "slug": "inteleon"
+  },
+  "819": {
+   "slug": "skwovet"
+  },
+  "820": {
+   "slug": "greedent"
+  },
+  "821": {
+   "slug": "rookidee"
+  },
+  "822": {
+   "slug": "corvisquire"
+  },
+  "823": {
+   "slug": "corviknight"
+  },
+  "824": {
+   "slug": "blipbug"
+  },
+  "825": {
+   "slug": "dottler"
+  },
+  "826": {
+   "slug": "orbeetle"
+  },
+  "827": {
+   "slug": "nickit"
+  },
+  "828": {
+   "slug": "thievul"
+  },
+  "829": {
+   "slug": "gossifleur"
+  },
+  "830": {
+   "slug": "eldegoss"
+  },
+  "831": {
+   "slug": "wooloo"
+  },
+  "832": {
+   "slug": "dubwool"
+  },
+  "833": {
+   "slug": "chewtle"
+  },
+  "834": {
+   "slug": "drednaw"
+  },
+  "835": {
+   "slug": "yamper"
+  },
+  "836": {
+   "slug": "boltund"
+  },
+  "837": {
+   "slug": "rolycoly"
+  },
+  "838": {
+   "slug": "carkol"
+  },
+  "839": {
+   "slug": "coalossal"
+  },
+  "840": {
+   "slug": "applin"
+  },
+  "841": {
+   "slug": "flapple"
+  },
+  "842": {
+   "slug": "appletun"
+  },
+  "843": {
+   "slug": "silicobra"
+  },
+  "844": {
+   "slug": "sandaconda"
+  },
+  "845": {
+   "slug": "cramorant"
+  },
+  "846": {
+   "slug": "arrokuda"
+  },
+  "847": {
+   "slug": "barraskewda"
+  },
+  "848": {
+   "slug": "toxel"
+  },
+  "849": {
+   "slug": "toxtricity"
+  },
+  "850": {
+   "slug": "sizzlipede"
+  },
+  "851": {
+   "slug": "centiskorch"
+  },
+  "852": {
+   "slug": "clobbopus"
+  },
+  "853": {
+   "slug": "grapploct"
+  },
+  "854": {
+   "slug": "sinistea"
+  },
+  "855": {
+   "slug": "polteageist"
+  },
+  "856": {
+   "slug": "hatenna"
+  },
+  "857": {
+   "slug": "hattrem"
+  },
+  "858": {
+   "slug": "hatterene"
+  },
+  "859": {
+   "slug": "impidimp"
+  },
+  "860": {
+   "slug": "morgrem"
+  },
+  "861": {
+   "slug": "grimmsnarl"
+  },
+  "862": {
+   "slug": "obstagoon"
+  },
+  "863": {
+   "slug": "perrserker"
+  },
+  "864": {
+   "slug": "cursola"
+  },
+  "865": {
+   "slug": "sirfetchd"
+  },
+  "866": {
+   "slug": "mr-rime"
+  },
+  "867": {
+   "slug": "runerigus"
+  },
+  "868": {
+   "slug": "milcery"
+  },
+  "869": {
+   "slug": "alcremie"
+  },
+  "870": {
+   "slug": "falinks"
+  },
+  "871": {
+   "slug": "pincurchin"
+  },
+  "872": {
+   "slug": "snom"
+  },
+  "873": {
+   "slug": "frosmoth"
+  },
+  "874": {
+   "slug": "stonjourner"
+  },
+  "875": {
+   "slug": "eiscue"
+  },
+  "876": {
+   "slug": "indeedee",
+   "female": true
+  },
+  "877": {
+   "slug": "morpeko"
+  },
+  "878": {
+   "slug": "cufant"
+  },
+  "879": {
+   "slug": "copperajah"
+  },
+  "880": {
+   "slug": "dracozolt"
+  },
+  "881": {
+   "slug": "arctozolt"
+  },
+  "882": {
+   "slug": "dracovish"
+  },
+  "883": {
+   "slug": "arctovish"
+  },
+  "884": {
+   "slug": "duraludon"
+  },
+  "885": {
+   "slug": "dreepy"
+  },
+  "886": {
+   "slug": "drakloak"
+  },
+  "887": {
+   "slug": "dragapult"
+  },
+  "888": {
+   "slug": "zacian"
+  },
+  "889": {
+   "slug": "zamazenta"
+  },
+  "890": {
+   "slug": "eternatus"
+  },
+  "891": {
+   "slug": "kubfu"
+  },
+  "892": {
+   "slug": "urshifu"
+  },
+  "893": {
+   "slug": "zarude"
+  },
+  "894": {
+   "slug": "regieleki"
+  },
+  "895": {
+   "slug": "regidrago"
+  },
+  "896": {
+   "slug": "glastrier"
+  },
+  "897": {
+   "slug": "spectrier"
+  },
+  "898": {
+   "slug": "calyrex"
+  },
+  "899": {
+   "slug": "wyrdeer"
+  },
+  "900": {
+   "slug": "kleavor"
+  },
+  "901": {
+   "slug": "ursaluna"
+  },
+  "902": {
+   "slug": "basculegion",
+   "female": true
+  },
+  "903": {
+   "slug": "sneasler"
+  },
+  "904": {
+   "slug": "overqwil"
+  },
+  "905": {
+   "slug": "enamorus"
+  }
+ },
+ "ribbons": {
+  "RibbonChampionKalos": {
+   "file": "ribbon/kalos-champion-ribbon.png",
+   "name": "Kalos Champion Ribbon",
+   "description": "A Ribbon awarded for beating the Kalos Champion and entering the Kalos Hall of Fame."
+  },
+  "RibbonChampionG3": {
+   "file": "ribbon/champion-ribbon.png",
+   "name": "Champion Ribbon",
+   "description": "A Ribbon awarded for clearing the Pokémon League and entering the Hall of Fame somewhere long ago."
+  },
+  "RibbonChampionSinnoh": {
+   "file": "ribbon/sinnoh-champion-ribbon.png",
+   "name": "Sinnoh Champion Ribbon",
+   "description": "A Ribbon awarded for beating the Sinnoh Champion and entering the Sinnoh Hall of Fame."
+  },
+  "RibbonBestFriends": {
+   "file": "ribbon/best-friends-ribbon.png",
+   "name": "Best Friends Ribbon",
+   "description": "A Ribbon that can be given to a Pokémon with which you share a close and meaningful bond."
+  },
+  "RibbonTraining": {
+   "file": "ribbon/training-ribbon.png",
+   "name": "Training Ribbon",
+   "description": "A Ribbon that can be given to a Pokémon that has overcome rigorous trials and training."
+  },
+  "RibbonBattlerSkillful": {
+   "file": "ribbon/skillful-battler-ribbon.png",
+   "name": "Skillful Battler Ribbon",
+   "description": "A Ribbon that can be given to a Pokémon that has achieved victory in difficult battles."
+  },
+  "RibbonBattlerExpert": {
+   "file": "ribbon/expert-battler-ribbon.png",
+   "name": "Expert Battler Ribbon",
+   "description": "A Ribbon that can be given to a brave Pokémon that has honed its battle skills to an art."
+  },
+  "RibbonEffort": {
+   "file": "ribbon/effort-ribbon.png",
+   "name": "Effort Ribbon",
+   "description": "A Ribbon awarded for being an exceptionally hard worker."
+  },
+  "RibbonAlert": {
+   "file": "ribbon/alert-ribbon.png",
+   "name": "Alert Ribbon",
+   "description": "A Ribbon for recalling an invigorating event that created life energy."
+  },
+  "RibbonShock": {
+   "file": "ribbon/shock-ribbon.png",
+   "name": "Shock Ribbon",
+   "description": "A Ribbon for recalling a thrilling event that made life more exciting."
+  },
+  "RibbonDowncast": {
+   "file": "ribbon/downcast-ribbon.png",
+   "name": "Downcast Ribbon",
+   "description": "A Ribbon for recalling feelings of sadness that added spice to life."
+  },
+  "RibbonCareless": {
+   "file": "ribbon/careless-ribbon.png",
+   "name": "Careless Ribbon",
+   "description": "A Ribbon for recalling a careless error that helped steer life decisions."
+  },
+  "RibbonRelax": {
+   "file": "ribbon/relax-ribbon.png",
+   "name": "Relax Ribbon",
+   "description": "A Ribbon for recalling a refreshing event that added sparkle to life."
+  },
+  "RibbonSnooze": {
+   "file": "ribbon/snooze-ribbon.png",
+   "name": "Snooze Ribbon",
+   "description": "A Ribbon for recalling a deep slumber that made life soothing."
+  },
+  "RibbonSmile": {
+   "file": "ribbon/smile-ribbon.png",
+   "name": "Smile Ribbon",
+   "description": "A Ribbon for recalling that smiles enrich the quality of life."
+  },
+  "RibbonGorgeous": {
+   "file": "ribbon/gorgeous-ribbon.png",
+   "name": "Gorgeous Ribbon",
+   "description": "An extraordinarily gorgeous and extravagant Ribbon."
+  },
+  "RibbonRoyal": {
+   "file": "ribbon/royal-ribbon.png",
+   "name": "Royal Ribbon",
+   "description": "An incredibly regal Ribbon with an air of nobility."
+  },
+  "RibbonGorgeousRoyal": {
+   "file": "ribbon/gorgeous-royal-ribbon.png",
+   "name": "Gorgeous Royal Ribbon",
+   "description": "A gorgeous and regal Ribbon that is the peak of fabulous."
+  },
+  "RibbonArtist": {
+   "file": "ribbon/artist-ribbon.png",
+   "name": "Artist Ribbon",
+   "description": "A Ribbon awarded for being chosen as a super sketch model in the Hoenn region."
+  },
+  "RibbonFootprint": {
+   "file": "ribbon/footprint-ribbon.png",
+   "name": "Footprint Ribbon",
+   "description": "A Ribbon awarded to a Pokémon deemed to have a top-quality footprint."
+  },
+  "RibbonRecord": {
+   "file": "ribbon/record-ribbon.png",
+   "name": "Record Ribbon",
+   "description": "A Ribbon awarded for setting an incredible record."
+  },
+  "RibbonLegend": {
+   "file": "ribbon/legend-ribbon.png",
+   "name": "Legend Ribbon",
+   "description": "A Ribbon awarded for setting a legendary record."
+  },
+  "RibbonCountry": {
+   "file": "ribbon/country-ribbon.png",
+   "name": "Country Ribbon",
+   "description": "A Ribbon awarded to a Pokémon League Champion."
+  },
+  "RibbonNational": {
+   "file": "ribbon/national-ribbon.png",
+   "name": "National Ribbon",
+   "description": "A Ribbon awarded for overcoming all difficult challenges."
+  },
+  "RibbonEarth": {
+   "file": "ribbon/earth-ribbon.png",
+   "name": "Earth Ribbon",
+   "description": "A Ribbon awarded for winning one hundred battles in a row."
+  },
+  "RibbonWorld": {
+   "file": "ribbon/world-ribbon.png",
+   "name": "World Ribbon",
+   "description": "A Ribbon awarded to a Pokémon League Champion."
+  },
+  "RibbonClassic": {
+   "file": "ribbon/classic-ribbon.png",
+   "name": "Classic Ribbon",
+   "description": "A Ribbon that proclaims love for Pokémon."
+  },
+  "RibbonPremier": {
+   "file": "ribbon/premier-ribbon.png",
+   "name": "Premier Ribbon",
+   "description": "A Ribbon awarded for a special holiday."
+  },
+  "RibbonEvent": {
+   "file": "ribbon/event-ribbon.png",
+   "name": "Event Ribbon",
+   "description": "A Ribbon awarded for participating in a special Pokémon event."
+  },
+  "RibbonBirthday": {
+   "file": "ribbon/birthday-ribbon.png",
+   "name": "Birthday Ribbon",
+   "description": "A Ribbon that commemorates a birthday."
+  },
+  "RibbonSpecial": {
+   "file": "ribbon/special-ribbon.png",
+   "name": "Special Ribbon",
+   "description": "A special Ribbon for a special day."
+  },
+  "RibbonSouvenir": {
+   "file": "ribbon/souvenir-ribbon.png",
+   "name": "Souvenir Ribbon",
+   "description": "A Ribbon for cherishing a special memory."
+  },
+  "RibbonWishing": {
+   "file": "ribbon/wishing-ribbon.png",
+   "name": "Wishing Ribbon",
+   "description": "A Ribbon said to make your wish come true."
+  },
+  "RibbonChampionBattle": {
+   "file": "ribbon/battle-champion-ribbon.png",
+   "name": "Battle Champion Ribbon",
+   "description": "A Ribbon awarded to a Battle Competition Champion."
+  },
+  "RibbonChampionRegional": {
+   "file": "ribbon/regional-champion-ribbon.png",
+   "name": "Regional Champion Ribbon",
+   "description": "A Ribbon awarded to a Regional Champion in the Pokémon World Championships."
+  },
+  "RibbonChampionNational": {
+   "file": "ribbon/national-champion-ribbon.png",
+   "name": "National Champion Ribbon",
+   "description": "A Ribbon awarded to a National Champion in the Pokémon World Championships."
+  },
+  "RibbonChampionWorld": {
+   "file": "ribbon/world-champion-ribbon.png",
+   "name": "World Champion Ribbon",
+   "description": "A Ribbon awarded to a World Champion in the Pokémon World Championships."
+  },
+  "RibbonCountMemoryContest": {
+   "file": "ribbon/contest-memory-ribbon.png",
+   "name": "Contest Memory Ribbon",
+   "description": "A commemorative Ribbon representing all of the Ribbons you collected for contests somewhere long ago."
+  },
+  "RibbonCountMemoryBattle": {
+   "file": "ribbon/battle-memory-ribbon.png",
+   "name": "Battle Memory Ribbon",
+   "description": "A commemorative Ribbon representing all of the Ribbons you collected for battling somewhere long ago."
+  },
+  "RibbonChampionG6Hoenn": {
+   "file": "ribbon/hoenn-champion-ribbon.png",
+   "name": "Hoenn Champion Ribbon",
+   "description": "A Ribbon awarded for beating the Hoenn Champion and entering the Hoenn Hall of Fame."
+  },
+  "RibbonContestStar": {
+   "file": "ribbon/contest-star-ribbon.png",
+   "name": "Contest Star Ribbon",
+   "description": "A Ribbon awarded to a Pokémon that has performed superbly in every kind of contest."
+  },
+  "RibbonMasterCoolness": {
+   "file": "ribbon/coolness-master-ribbon.png",
+   "name": "Coolness Master Ribbon",
+   "description": "A Ribbon awarded to a Pokémon that has perfectly embodied Coolness in Pokémon Contests."
+  },
+  "RibbonMasterBeauty": {
+   "file": "ribbon/beauty-master-ribbon.png",
+   "name": "Beauty Master Ribbon",
+   "description": "A Ribbon awarded to a Pokémon that has perfectly embodied Beauty in Pokémon Contests."
+  },
+  "RibbonMasterCuteness": {
+   "file": "ribbon/cuteness-master-ribbon.png",
+   "name": "Cuteness Master Ribbon",
+   "description": "A Ribbon awarded to a Pokémon that has perfectly embodied Cuteness in Pokémon Contests."
+  },
+  "RibbonMasterCleverness": {
+   "file": "ribbon/cleverness-master-ribbon.png",
+   "name": "Cleverness Master Ribbon",
+   "description": "A Ribbon awarded to a Pokémon that has perfectly embodied Cleverness in Pokémon Contests."
+  },
+  "RibbonMasterToughness": {
+   "file": "ribbon/toughness-master-ribbon.png",
+   "name": "Toughness Master Ribbon",
+   "description": "A Ribbon awarded to a Pokémon that has perfectly embodied Toughness in Pokémon Contests."
+  },
+  "RibbonG3Cool": {
+   "file": "ribbon/cool-ribbon-hoenn.png",
+   "name": "Cool Ribbon",
+   "description": "Hoenn Cool Contest Normal Rank winner!"
+  },
+  "RibbonG3CoolSuper": {
+   "file": "ribbon/cool-ribbon-super-hoenn.png",
+   "name": "Cool Ribbon Super",
+   "description": "Hoenn Cool Contest Super Rank winner!"
+  },
+  "RibbonG3CoolHyper": {
+   "file": "ribbon/cool-ribbon-hyper-hoenn.png",
+   "name": "Cool Ribbon Hyper",
+   "description": "Hoenn Cool Contest Hyper Rank winner!"
+  },
+  "RibbonG3CoolMaster": {
+   "file": "ribbon/cool-ribbon-master-hoenn.png",
+   "name": "Cool Ribbon Master",
+   "description": "Hoenn Cool Contest Master Rank winner!"
+  },
+  "RibbonG3Beauty": {
+   "file": "ribbon/beauty-ribbon-hoenn.png",
+   "name": "Beauty Ribbon",
+   "description": "Hoenn Beauty Contest Normal Rank winner!"
+  },
+  "RibbonG3BeautySuper": {
+   "file": "ribbon/beauty-ribbon-super-hoenn.png",
+   "name": "Beauty Ribbon Super",
+   "description": "Hoenn Beauty Contest Super Rank winner!"
+  },
+  "RibbonG3BeautyHyper": {
+   "file": "ribbon/beauty-ribbon-hyper-hoenn.png",
+   "name": "Beauty Ribbon Hyper",
+   "description": "Hoenn Beauty Contest Hyper Rank winner!"
+  },
+  "RibbonG3BeautyMaster": {
+   "file": "ribbon/beauty-ribbon-master-hoenn.png",
+   "name": "Beauty Ribbon Master",
+   "description": "Hoenn Beauty Contest Master Rank winner!"
+  },
+  "RibbonG3Cute": {
+   "file": "ribbon/cute-ribbon-hoenn.png",
+   "name": "Cute Ribbon",
+   "description": "Hoenn Cute Contest Normal Rank winner!"
+  },
+  "RibbonG3CuteSuper": {
+   "file": "ribbon/cute-ribbon-super-hoenn.png",
+   "name": "Cute Ribbon Super",
+   "description": "Hoenn Cute Contest Super Rank winner!"
+  },
+  "RibbonG3CuteHyper": {
+   "file": "ribbon/cute-ribbon-hyper-hoenn.png",
+   "name": "Cute Ribbon Hyper",
+   "description": "Hoenn Cute Contest Hyper Rank winner!"
+  },
+  "RibbonG3CuteMaster": {
+   "file": "ribbon/cute-ribbon-master-hoenn.png",
+   "name": "Cute Ribbon Master",
+   "description": "Hoenn Cute Contest Master Rank winner!"
+  },
+  "RibbonG3Smart": {
+   "file": "ribbon/smart-ribbon-hoenn.png",
+   "name": "Smart Ribbon",
+   "description": "Hoenn Smart Contest Normal Rank winner!"
+  },
+  "RibbonG3SmartSuper": {
+   "file": "ribbon/smart-ribbon-super-hoenn.png",
+   "name": "Smart Ribbon Super",
+   "description": "Hoenn Smart Contest Super Rank winner!"
+  },
+  "RibbonG3SmartHyper": {
+   "file": "ribbon/smart-ribbon-hyper-hoenn.png",
+   "name": "Smart Ribbon Hyper",
+   "description": "Hoenn Smart Contest Hyper Rank winner!"
+  },
+  "RibbonG3SmartMaster": {
+   "file": "ribbon/smart-ribbon-master-hoenn.png",
+   "name": "Smart Ribbon Master",
+   "description": "Hoenn Smart Contest Master Rank winner!"
+  },
+  "RibbonG3Tough": {
+   "file": "ribbon/tough-ribbon-hoenn.png",
+   "name": "Tough Ribbon",
+   "description": "Hoenn Tough Contest Normal Rank winner!"
+  },
+  "RibbonG3ToughSuper": {
+   "file": "ribbon/tough-ribbon-super-hoenn.png",
+   "name": "Tough Ribbon Super",
+   "description": "Hoenn Tough Contest Super Rank winner!"
+  },
+  "RibbonG3ToughHyper": {
+   "file": "ribbon/tough-ribbon-hyper-hoenn.png",
+   "name": "Tough Ribbon Hyper",
+   "description": "Hoenn Tough Contest Hyper Rank winner!"
+  },
+  "RibbonG3ToughMaster": {
+   "file": "ribbon/tough-ribbon-master-hoenn.png",
+   "name": "Tough Ribbon Master",
+   "description": "Hoenn Tough Contest Master Rank winner!"
+  },
+  "RibbonG4Cool": {
+   "file": "ribbon/cool-ribbon-sinnoh.png",
+   "name": "Cool Ribbon",
+   "description": "Super Contest Cool Category Normal Rank winner!"
+  },
+  "RibbonG4CoolGreat": {
+   "file": "ribbon/cool-ribbon-great-sinnoh.png",
+   "name": "Cool Ribbon Great",
+   "description": "Super Contest Cool Category Great Rank winner!"
+  },
+  "RibbonG4CoolUltra": {
+   "file": "ribbon/cool-ribbon-ultra-sinnoh.png",
+   "name": "Cool Ribbon Ultra",
+   "description": "Super Contest Cool Category Ultra Rank winner!"
+  },
+  "RibbonG4CoolMaster": {
+   "file": "ribbon/cool-ribbon-master-sinnoh.png",
+   "name": "Cool Ribbon Master",
+   "description": "Super Contest Cool Category Master Rank winner!"
+  },
+  "RibbonG4Beauty": {
+   "file": "ribbon/beauty-ribbon-sinnoh.png",
+   "name": "Beauty Ribbon",
+   "description": "Super Contest Beauty Category Normal Rank winner!"
+  },
+  "RibbonG4BeautyGreat": {
+   "file": "ribbon/beauty-ribbon-great-sinnoh.png",
+   "name": "Beauty Ribbon Great",
+   "description": "Super Contest Beauty Category Great Rank winner!"
+  },
+  "RibbonG4BeautyUltra": {
+   "file": "ribbon/beauty-ribbon-ultra-sinnoh.png",
+   "name": "Beauty Ribbon Ultra",
+   "description": "Super Contest Beauty Category Ultra Rank winner!"
+  },
+  "RibbonG4BeautyMaster": {
+   "file": "ribbon/beauty-ribbon-master-sinnoh.png",
+   "name": "Beauty Ribbon Master",
+   "description": "Super Contest Beauty Category Master Rank winner!"
+  },
+  "RibbonG4Cute": {
+   "file": "ribbon/cute-ribbon-sinnoh.png",
+   "name": "Cute Ribbon",
+   "description": "Super Contest Cute Category Normal Rank winner!"
+  },
+  "RibbonG4CuteGreat": {
+   "file": "ribbon/cute-ribbon-great-sinnoh.png",
+   "name": "Cute Ribbon Great",
+   "description": "Super Contest Cute Category Great Rank winner!"
+  },
+  "RibbonG4CuteUltra": {
+   "file": "ribbon/cute-ribbon-ultra-sinnoh.png",
+   "name": "Cute Ribbon Ultra",
+   "description": "Super Contest Cute Category Ultra Rank winner!"
+  },
+  "RibbonG4CuteMaster": {
+   "file": "ribbon/cute-ribbon-master-sinnoh.png",
+   "name": "Cute Ribbon Master",
+   "description": "Super Contest Cute Category Master Rank winner!"
+  },
+  "RibbonG4Smart": {
+   "file": "ribbon/smart-ribbon-sinnoh.png",
+   "name": "Smart Ribbon",
+   "description": "Super Contest Smart Category Normal Rank winner!"
+  },
+  "RibbonG4SmartGreat": {
+   "file": "ribbon/smart-ribbon-great-sinnoh.png",
+   "name": "Smart Ribbon Great",
+   "description": "Super Contest Smart Category Great Rank winner!"
+  },
+  "RibbonG4SmartUltra": {
+   "file": "ribbon/smart-ribbon-ultra-sinnoh.png",
+   "name": "Smart Ribbon Ultra",
+   "description": "Super Contest Smart Category Ultra Rank winner!"
+  },
+  "RibbonG4SmartMaster": {
+   "file": "ribbon/smart-ribbon-master-sinnoh.png",
+   "name": "Smart Ribbon Master",
+   "description": "Super Contest Smart Category Master Rank winner!"
+  },
+  "RibbonG4Tough": {
+   "file": "ribbon/tough-ribbon-sinnoh.png",
+   "name": "Tough Ribbon",
+   "description": "Super Contest Tough Category Normal Rank winner!"
+  },
+  "RibbonG4ToughGreat": {
+   "file": "ribbon/tough-ribbon-great-sinnoh.png",
+   "name": "Tough Ribbon Great",
+   "description": "Super Contest Tough Category Great Rank winner!"
+  },
+  "RibbonG4ToughUltra": {
+   "file": "ribbon/tough-ribbon-ultra-sinnoh.png",
+   "name": "Tough Ribbon Ultra",
+   "description": "Super Contest Tough Category Ultra Rank winner!"
+  },
+  "RibbonG4ToughMaster": {
+   "file": "ribbon/tough-ribbon-master-sinnoh.png",
+   "name": "Tough Ribbon Master",
+   "description": "Super Contest Tough Category Master Rank winner!"
+  },
+  "RibbonWinning": {
+   "file": "ribbon/winning-ribbon.png",
+   "name": "Winning Ribbon",
+   "description": "Ribbon awarded for clearing Hoenn's Battle Tower's Lv. 50 challenge."
+  },
+  "RibbonVictory": {
+   "file": "ribbon/victory-ribbon.png",
+   "name": "Victory Ribbon",
+   "description": "Ribbon awarded for clearing Hoenn's Battle Tower's Lv. 100 challenge."
+  },
+  "RibbonAbility": {
+   "file": "ribbon/ability-ribbon.png",
+   "name": "Ability Ribbon",
+   "description": "A Ribbon awarded for defeating the Tower Tycoon at the Battle Tower."
+  },
+  "RibbonAbilityGreat": {
+   "file": "ribbon/great-ability-ribbon.png",
+   "name": "Great Ability Ribbon",
+   "description": "A Ribbon awarded for defeating the Tower Tycoon at the Battle Tower."
+  },
+  "RibbonAbilityDouble": {
+   "file": "ribbon/double-ability-ribbon.png",
+   "name": "Double Ability Ribbon",
+   "description": "A Ribbon awarded for completing the Battle Tower Double challenge."
+  },
+  "RibbonAbilityMulti": {
+   "file": "ribbon/multi-ability-ribbon.png",
+   "name": "Multi Ability Ribbon",
+   "description": "A Ribbon awarded for completing the Battle Tower Multi challenge."
+  },
+  "RibbonAbilityPair": {
+   "file": "ribbon/pair-ability-ribbon.png",
+   "name": "Pair Ability Ribbon",
+   "description": "A Ribbon awarded for completing the Battle Tower Link Multi challenge."
+  },
+  "RibbonAbilityWorld": {
+   "file": "ribbon/world-ability-ribbon.png",
+   "name": "World Ability Ribbon",
+   "description": "A Ribbon awarded for completing the Wi-Fi Battle Tower challenge."
+  },
+  "RibbonCountG3Cool": {
+   "name": "Cool Ribbons",
+   "tiers": {
+    "1": {
+     "file": "ribbon/cool-ribbon-hoenn.png",
+     "name": "Cool Ribbon",
+     "description": "Hoenn Cool Contest Normal Rank winner!"
+    },
+    "2": {
+     "file": "ribbon/cool-ribbon-super-hoenn.png",
+     "name": "Cool Ribbon Super",
+     "description": "Hoenn Cool Contest Super Rank winner!"
+    },
+    "3": {
+     "file": "ribbon/cool-ribbon-hyper-hoenn.png",
+     "name": "Cool Ribbon Hyper",
+     "description": "Hoenn Cool Contest Hyper Rank winner!"
+    },
+    "4": {
+     "file": "ribbon/cool-ribbon-master-hoenn.png",
+     "name": "Cool Ribbon Master",
+     "description": "Hoenn Cool Contest Master Rank winner!"
+    }
+   }
+  },
+  "RibbonCountG3Beauty": {
+   "name": "Beauty Ribbons",
+   "tiers": {
+    "1": {
+     "file": "ribbon/beauty-ribbon-hoenn.png",
+     "name": "Beauty Ribbon",
+     "description": "Hoenn Beauty Contest Normal Rank winner!"
+    },
+    "2": {
+     "file": "ribbon/beauty-ribbon-super-hoenn.png",
+     "name": "Beauty Ribbon Super",
+     "description": "Hoenn Beauty Contest Super Rank winner!"
+    },
+    "3": {
+     "file": "ribbon/beauty-ribbon-hyper-hoenn.png",
+     "name": "Beauty Ribbon Hyper",
+     "description": "Hoenn Beauty Contest Hyper Rank winner!"
+    },
+    "4": {
+     "file": "ribbon/beauty-ribbon-master-hoenn.png",
+     "name": "Beauty Ribbon Master",
+     "description": "Hoenn Beauty Contest Master Rank winner!"
+    }
+   }
+  },
+  "RibbonCountG3Cute": {
+   "name": "Cute Ribbons",
+   "tiers": {
+    "1": {
+     "file": "ribbon/cute-ribbon-hoenn.png",
+     "name": "Cute Ribbon",
+     "description": "Hoenn Cute Contest Normal Rank winner!"
+    },
+    "2": {
+     "file": "ribbon/cute-ribbon-super-hoenn.png",
+     "name": "Cute Ribbon Super",
+     "description": "Hoenn Cute Contest Super Rank winner!"
+    },
+    "3": {
+     "file": "ribbon/cute-ribbon-hyper-hoenn.png",
+     "name": "Cute Ribbon Hyper",
+     "description": "Hoenn Cute Contest Hyper Rank winner!"
+    },
+    "4": {
+     "file": "ribbon/cute-ribbon-master-hoenn.png",
+     "name": "Cute Ribbon Master",
+     "description": "Hoenn Cute Contest Master Rank winner!"
+    }
+   }
+  },
+  "RibbonCountG3Smart": {
+   "name": "Smart Ribbons",
+   "tiers": {
+    "1": {
+     "file": "ribbon/smart-ribbon-hoenn.png",
+     "name": "Smart Ribbon",
+     "description": "Hoenn Smart Contest Normal Rank winner!"
+    },
+    "2": {
+     "file": "ribbon/smart-ribbon-super-hoenn.png",
+     "name": "Smart Ribbon Super",
+     "description": "Hoenn Smart Contest Super Rank winner!"
+    },
+    "3": {
+     "file": "ribbon/smart-ribbon-hyper-hoenn.png",
+     "name": "Smart Ribbon Hyper",
+     "description": "Hoenn Smart Contest Hyper Rank winner!"
+    },
+    "4": {
+     "file": "ribbon/smart-ribbon-master-hoenn.png",
+     "name": "Smart Ribbon Master",
+     "description": "Hoenn Smart Contest Master Rank winner!"
+    }
+   }
+  },
+  "RibbonCountG3Tough": {
+   "name": "Tough Ribbons",
+   "tiers": {
+    "1": {
+     "file": "ribbon/tough-ribbon-hoenn.png",
+     "name": "Tough Ribbon",
+     "description": "Hoenn Tough Contest Normal Rank winner!"
+    },
+    "2": {
+     "file": "ribbon/tough-ribbon-super-hoenn.png",
+     "name": "Tough Ribbon Super",
+     "description": "Hoenn Tough Contest Super Rank winner!"
+    },
+    "3": {
+     "file": "ribbon/tough-ribbon-hyper-hoenn.png",
+     "name": "Tough Ribbon Hyper",
+     "description": "Hoenn Tough Contest Hyper Rank winner!"
+    },
+    "4": {
+     "file": "ribbon/tough-ribbon-master-hoenn.png",
+     "name": "Tough Ribbon Master",
+     "description": "Hoenn Tough Contest Master Rank winner!"
+    }
+   }
+  },
+  "RibbonChampionAlola": {
+   "file": "ribbon/alola-champion-ribbon.png",
+   "name": "Alola Champion Ribbon",
+   "description": "A Ribbon awarded for becoming the Alola Champion and entering the Alola Hall of Fame."
+  },
+  "RibbonBattleRoyale": {
+   "file": "ribbon/battle-royal-master-ribbon.png",
+   "name": "Battle Royal Master Ribbon",
+   "description": "A Ribbon that can be given to a Pokémon that has achieved victory in the Battle Royal."
+  },
+  "RibbonBattleTreeGreat": {
+   "file": "ribbon/battle-tree-great-ribbon.png",
+   "name": "Battle Tree Great Ribbon",
+   "description": "A Ribbon awarded for winning against a Battle Legend in the Battle Tree."
+  },
+  "RibbonBattleTreeMaster": {
+   "file": "ribbon/battle-tree-master-ribbon.png",
+   "name": "Battle Tree Master Ribbon",
+   "description": "A Ribbon awarded for winning against a Battle Legend in super battles in the Battle Tree."
+  },
+  "RibbonChampionGalar": {
+   "file": "ribbon/galar-champion-ribbon.png",
+   "name": "Galar Champion Ribbon",
+   "description": "A Ribbon awarded for becoming the Galar Champion and entering the Galar Hall of Fame."
+  },
+  "RibbonTowerMaster": {
+   "file": "ribbon/tower-master-ribbon.png",
+   "name": "Tower Master Ribbon",
+   "description": "A Ribbon awarded for winning against a champion in the Battle Tower."
+  },
+  "RibbonMasterRank": {
+   "file": "ribbon/master-rank-ribbon.png",
+   "name": "Master Rank Ribbon",
+   "description": "A Ribbon awarded for winning against a Trainer in the Master Ball Tier of Ranked Battles."
+  },
+  "RibbonMarkLunchtime": {
+   "file": "mark/lunchtime-mark.png",
+   "name": "Lunchtime Mark",
+   "description": "A mark for a peckish Pokémon.",
+   "title": "the Peckish"
+  },
+  "RibbonMarkSleepyTime": {
+   "file": "mark/sleepy-time-mark.png",
+   "name": "Sleepy-Time Mark",
+   "description": "A mark for a sleepy Pokémon.",
+   "title": "the Sleepy"
+  },
+  "RibbonMarkDusk": {
+   "file": "mark/dusk-mark.png",
+   "name": "Dusk Mark",
+   "description": "A mark for a dozy Pokémon.",
+   "title": "the Dozy"
+  },
+  "RibbonMarkDawn": {
+   "file": "mark/dawn-mark.png",
+   "name": "Dawn Mark",
+   "description": "A mark for an early-riser Pokémon.",
+   "title": "the Early Riser"
+  },
+  "RibbonMarkCloudy": {
+   "file": "mark/cloudy-mark.png",
+   "name": "Cloudy Mark",
+   "description": "A mark for a cloud-watching Pokémon.",
+   "title": "the Cloud Watcher"
+  },
+  "RibbonMarkRainy": {
+   "file": "mark/rainy-mark.png",
+   "name": "Rainy Mark",
+   "description": "A mark for a sodden Pokémon.",
+   "title": "the Sodden"
+  },
+  "RibbonMarkStormy": {
+   "file": "mark/stormy-mark.png",
+   "name": "Stormy Mark",
+   "description": "A mark for a thunderstruck Pokémon.",
+   "title": "the Thunderstruck"
+  },
+  "RibbonMarkSnowy": {
+   "file": "mark/snowy-mark.png",
+   "name": "Snowy Mark",
+   "description": "A mark for a snow-frolicking Pokémon.",
+   "title": "the Snow Frolicker"
+  },
+  "RibbonMarkBlizzard": {
+   "file": "mark/blizzard-mark.png",
+   "name": "Blizzard Mark",
+   "description": "A mark for a shivering Pokémon.",
+   "title": "the Shivering"
+  },
+  "RibbonMarkDry": {
+   "file": "mark/dry-mark.png",
+   "name": "Dry Mark",
+   "description": "A mark for a parched Pokémon.",
+   "title": "the Parched"
+  },
+  "RibbonMarkSandstorm": {
+   "file": "mark/sandstorm-mark.png",
+   "name": "Sandstorm Mark",
+   "description": "A mark for a sandswept Pokémon.",
+   "title": "the Sandswept"
+  },
+  "RibbonMarkMisty": {
+   "file": "mark/misty-mark.png",
+   "name": "Misty Mark",
+   "description": "A mark for a mist-drifter Pokémon.",
+   "title": "the Mist Drifter"
+  },
+  "RibbonMarkDestiny": {
+   "file": "mark/destiny-mark.png",
+   "name": "Destiny Mark",
+   "description": "A mark of a chosen Pokémon.",
+   "title": "the Chosen One"
+  },
+  "RibbonMarkFishing": {
+   "file": "mark/fishing-mark.png",
+   "name": "Fishing Mark",
+   "description": "A mark for a catch-of-the-day Pokémon.",
+   "title": "the Catch of the Day"
+  },
+  "RibbonMarkCurry": {
+   "file": "mark/curry-mark.png",
+   "name": "Curry Mark",
+   "description": "A mark for a curry-connoisseur Pokémon.",
+   "title": "the Curry Connoisseur"
+  },
+  "RibbonMarkUncommon": {
+   "file": "mark/rare-mark.png",
+   "name": "Uncommon Mark",
+   "description": "A mark for a sociable Pokémon.",
+   "title": "the Sociable"
+  },
+  "RibbonMarkRare": {
+   "file": "mark/uncommon-mark.png",
+   "name": "Rare Mark",
+   "description": "A mark for a reclusive Pokémon.",
+   "title": "the Recluse"
+  },
+  "RibbonMarkRowdy": {
+   "file": "mark/rowdy-mark.png",
+   "name": "Rowdy Mark",
+   "description": "A mark for a rowdy Pokémon.",
+   "title": "the Rowdy"
+  },
+  "RibbonMarkAbsentMinded": {
+   "file": "mark/absent-minded-mark.png",
+   "name": "Absent-Minded Mark",
+   "description": "A mark for a spacey Pokémon.",
+   "title": "the Spacey"
+  },
+  "RibbonMarkJittery": {
+   "file": "mark/jittery-mark.png",
+   "name": "Jittery Mark",
+   "description": "A mark for an anxious Pokémon.",
+   "title": "the Anxious"
+  },
+  "RibbonMarkExcited": {
+   "file": "mark/excited-mark.png",
+   "name": "Excited Mark",
+   "description": "A mark for a giddy Pokémon.",
+   "title": "the Giddy"
+  },
+  "RibbonMarkCharismatic": {
+   "file": "mark/charismatic-mark.png",
+   "name": "Charismatic Mark",
+   "description": "A mark for a radiant Pokémon.",
+   "title": "the Radiant"
+  },
+  "RibbonMarkCalmness": {
+   "file": "mark/calmness-mark.png",
+   "name": "Calmness Mark",
+   "description": "A mark for a serene Pokémon.",
+   "title": "the Serene"
+  },
+  "RibbonMarkIntense": {
+   "file": "mark/intense-mark.png",
+   "name": "Intense Mark",
+   "description": "A mark for a feisty Pokémon.",
+   "title": "the Feisty"
+  },
+  "RibbonMarkZonedOut": {
+   "file": "mark/zoned-out-mark.png",
+   "name": "Zoned-Out Mark",
+   "description": "A mark for a daydreaming Pokémon.",
+   "title": "the Daydreamer"
+  },
+  "RibbonMarkJoyful": {
+   "file": "mark/joyful-mark.png",
+   "name": "Joyful Mark",
+   "description": "A mark for a joyful Pokémon.",
+   "title": "the Joyful"
+  },
+  "RibbonMarkAngry": {
+   "file": "mark/angry-mark.png",
+   "name": "Angry Mark",
+   "description": "A mark for a furious Pokémon.",
+   "title": "the Furious"
+  },
+  "RibbonMarkSmiley": {
+   "file": "mark/smiley-mark.png",
+   "name": "Smiley Mark",
+   "description": "A mark for a beaming Pokémon.",
+   "title": "the Beaming"
+  },
+  "RibbonMarkTeary": {
+   "file": "mark/teary-mark.png",
+   "name": "Teary Mark",
+   "description": "A mark for a teary-eyed Pokémon.",
+   "title": "the Teary-Eyed"
+  },
+  "RibbonMarkUpbeat": {
+   "file": "mark/upbeat-mark.png",
+   "name": "Upbeat Mark",
+   "description": "A mark for a chipper Pokémon.",
+   "title": "the Chipper"
+  },
+  "RibbonMarkPeeved": {
+   "file": "mark/peeved-mark.png",
+   "name": "Peeved Mark",
+   "description": "A mark for a grumpy Pokémon.",
+   "title": "the Grumpy"
+  },
+  "RibbonMarkIntellectual": {
+   "file": "mark/intellectual-mark.png",
+   "name": "Intellectual Mark",
+   "description": "A mark for a scholarly Pokémon.",
+   "title": "the Scholar"
+  },
+  "RibbonMarkFerocious": {
+   "file": "mark/ferocious-mark.png",
+   "name": "Ferocious Mark",
+   "description": "A mark for a rampaging Pokémon.",
+   "title": "the Rampaging"
+  },
+  "RibbonMarkCrafty": {
+   "file": "mark/crafty-mark.png",
+   "name": "Crafty Mark",
+   "description": "A mark for an opportunistic Pokémon.",
+   "title": "the Opportunist"
+  },
+  "RibbonMarkScowling": {
+   "file": "mark/scowling-mark.png",
+   "name": "Scowling Mark",
+   "description": "A mark for a stern Pokémon.",
+   "title": "the Stern"
+  },
+  "RibbonMarkKindly": {
+   "file": "mark/kindly-mark.png",
+   "name": "Kindly Mark",
+   "description": "A mark for a kindhearted Pokémon.",
+   "title": "the Kindhearted"
+  },
+  "RibbonMarkFlustered": {
+   "file": "mark/flustered-mark.png",
+   "name": "Flustered Mark",
+   "description": "A mark for an easily flustered Pokémon.",
+   "title": "the Easily Flustered"
+  },
+  "RibbonMarkPumpedUp": {
+   "file": "mark/pumped-up-mark.png",
+   "name": "Pumped-Up Mark",
+   "description": "A mark for a driven Pokémon.",
+   "title": "the Driven"
+  },
+  "RibbonMarkZeroEnergy": {
+   "file": "mark/zero-energy-mark.png",
+   "name": "Zero Energy Mark",
+   "description": "A mark for an apathetic Pokémon.",
+   "title": "the Apathetic"
+  },
+  "RibbonMarkPrideful": {
+   "file": "mark/prideful-mark.png",
+   "name": "Prideful Mark",
+   "description": "A mark for an arrogant Pokémon.",
+   "title": "the Arrogant"
+  },
+  "RibbonMarkUnsure": {
+   "file": "mark/unsure-mark.png",
+   "name": "Unsure Mark",
+   "description": "A mark for an unsure Pokémon.",
+   "title": "the Reluctant"
+  },
+  "RibbonMarkHumble": {
+   "file": "mark/humble-mark.png",
+   "name": "Humble Mark",
+   "description": "A mark for a humble Pokémon.",
+   "title": "the Humble"
+  },
+  "RibbonMarkThorny": {
+   "file": "mark/thorny-mark.png",
+   "name": "Thorny Mark",
+   "description": "A mark for a pompous Pokémon.",
+   "title": "the Pompous"
+  },
+  "RibbonMarkVigor": {
+   "file": "mark/vigor-mark.png",
+   "name": "Vigor Mark",
+   "description": "A mark for a lively Pokémon.",
+   "title": "the Lively"
+  },
+  "RibbonMarkSlump": {
+   "file": "mark/slump-mark.png",
+   "name": "Slump Mark",
+   "description": "A mark for a worn-out Pokémon.",
+   "title": "the Worn-Out"
+  }
+ },
+ "origins": {
+  "GameBoy": {
+   "file": "origin/game-boy.png",
+   "name": "Game Boy Mark"
+  },
+  "Gen6Pentagon": {
+   "file": "origin/pentagon.png",
+   "name": "Pentagon Mark"
+  },
+  "Gen7Clover": {
+   "file": "origin/clover.png",
+   "name": "Clover Mark"
+  },
+  "GO": {
+   "file": "origin/go.png",
+   "name": "GO Mark"
+  },
+  "LetsGo": {
+   "file": "origin/lets-go.png",
+   "name": "Let's Go Mark"
+  },
+  "Gen8Galar": {
+   "file": "origin/galar.png",
+   "name": "Galar Mark"
+  },
+  "Gen8Trio": {
+   "file": "origin/sinnoh-gen8.png",
+   "name": "Sinnoh Mark"
+  },
+  "Gen8Arc": {
+   "file": "origin/hisui.png",
+   "name": "Hisui Mark"
+  }
+ },
+ "balls": {
+  "1": "ball/master.png",
+  "2": "ball/ultra.png",
+  "3": "ball/great.png",
+  "4": "ball/poke.png",
+  "5": "ball/safari.png",
+  "6": "ball/net.png",
+  "7": "ball/dive.png",
+  "8": "ball/nest.png",
+  "9": "ball/repeat.png",
+  "10": "ball/timer.png",
+  "11": "ball/luxury.png",
+  "12": "ball/premier.png",
+  "13": "ball/dusk.png",
+  "14": "ball/heal.png",
+  "15": "ball/quick.png",
+  "16": "ball/cherish.png",
+  "17": "ball/fast.png",
+  "18": "ball/level.png",
+  "19": "ball/lure.png",
+  "20": "ball/heavy.png",
+  "21": "ball/love.png",
+  "22": "ball/friend.png",
+  "23": "ball/moon.png",
+  "24": "ball/sport.png",
+  "25": "ball/dream.png",
+  "26": "ball/beast.png",
+  "27": "ball/strange.png",
+  "28": "ball/hisuian-poke.png",
+  "29": "ball/hisuian-great.png",
+  "30": "ball/hisuian-ultra.png",
+  "31": "ball/feather.png",
+  "32": "ball/wing.png",
+  "33": "ball/jet.png",
+  "34": "ball/hisuian-heavy.png",
+  "35": "ball/leaden.png",
+  "36": "ball/gigaton.png",
+  "37": "ball/origin.png"
+ },
+ "items": {
+  "17": "item/medicine/potion.png",
+  "18": "item/medicine/antidote.png",
+  "19": "item/medicine/burn-heal.png",
+  "20": "item/medicine/ice-heal.png",
+  "21": "item/medicine/awakening.png",
+  "22": "item/medicine/paralyze-heal.png",
+  "23": "item/medicine/full-restore.png",
+  "24": "item/medicine/max-potion.png",
+  "25": "item/medicine/hyper-potion.png",
+  "26": "item/medicine/super-potion.png",
+  "27": "item/medicine/full-heal.png",
+  "28": "item/medicine/revive.png",
+  "29": "item/medicine/max-revive.png",
+  "30": "item/medicine/fresh-water.png",
+  "31": "item/medicine/soda-pop.png",
+  "32": "item/medicine/lemonade.png",
+  "33": "item/medicine/moomoo-milk.png",
+  "34": "item/medicine/energy-powder.png",
+  "35": "item/medicine/energy-root.png",
+  "36": "item/medicine/heal-powder.png",
+  "37": "item/medicine/revival-herb.png",
+  "38": "item/medicine/ether.png",
+  "39": "item/medicine/max-ether.png",
+  "40": "item/medicine/elixir.png",
+  "41": "item/medicine/max-elixir.png",
+  "42": "item/medicine/lava-cookie.png",
+  "43": "item/medicine/berry-juice.png",
+  "44": "item/medicine/sacred-ash.png",
+  "45": "item/medicine/hp-up.png",
+  "46": "item/medicine/protein.png",
+  "47": "item/medicine/iron.png",
+  "48": "item/medicine/carbos.png",
+  "49": "item/medicine/calcium.png",
+  "50": "item/medicine/rare-candy.png",
+  "51": "item/medicine/pp-up.png",
+  "52": "item/medicine/zinc.png",
+  "53": "item/medicine/pp-max.png",
+  "54": "item/medicine/old-gateau.png",
+  "55": "item/battle-item/guard-spec.png",
+  "56": "item/battle-item/dire-hit.png",
+  "57": "item/battle-item/x-attack.png",
+  "58": "item/battle-item/x-defense.png",
+  "59": "item/battle-item/x-speed.png",
+  "60": "item/battle-item/x-accuracy.png",
+  "61": "item/battle-item/x-sp-atk.png",
+  "62": "item/battle-item/x-sp-def.png",
+  "63": "item/other-item/poke-doll.png",
+  "64": "item/other-item/fluffy-tail.png",
+  "65": "item/flute/blue.png",
+  "66": "item/flute/yellow.png",
+  "67": "item/flute/red.png",
+  "68": "item/flute/black.png",
+  "69": "item/flute/white.png",
+  "70": "item/valuable-item/shoal-salt.png",
+  "71": "item/valuable-item/shoal-shell.png",
+  "72": "item/shard/red.png",
+  "73": "item/shard/blue.png",
+  "74": "item/shard/yellow.png",
+  "75": "item/shard/green.png",
+  "76": "item/other-item/super-repel.png",
+  "77": "item/other-item/max-repel.png",
+  "78": "item/other-item/escape-rope.png",
+  "79": "item/other-item/repel.png",
+  "80": "item/evo-item/sun-stone.png",
+  "81": "item/evo-item/moon-stone.png",
+  "82": "item/evo-item/fire-stone.png",
+  "83": "item/evo-item/thunder-stone.png",
+  "84": "item/evo-item/water-stone.png",
+  "85": "item/evo-item/leaf-stone.png",
+  "86": "item/valuable-item/tiny-mushroom.png",
+  "87": "item/valuable-item/big-mushroom.png",
+  "88": "item/valuable-item/pearl.png",
+  "89": "item/valuable-item/big-pearl.png",
+  "90": "item/valuable-item/stardust.png",
+  "91": "item/valuable-item/star-piece.png",
+  "92": "item/valuable-item/nugget.png",
+  "93": "item/other-item/heart-scale.png",
+  "94": "item/other-item/honey.png",
+  "95": "item/mulch/growth.png",
+  "96": "item/mulch/damp.png",
+  "97": "item/mulch/stable.png",
+  "98": "item/mulch/gooey.png",
+  "99": "item/fossil/root.png",
+  "100": "item/fossil/claw.png",
+  "101": "item/fossil/helix.png",
+  "102": "item/fossil/dome.png",
+  "103": "item/fossil/old-amber.png",
+  "104": "item/fossil/armor.png",
+  "105": "item/fossil/skull.png",
+  "106": "item/valuable-item/rare-bone.png",
+  "107": "item/evo-item/shiny-stone.png",
+  "108": "item/evo-item/dusk-stone.png",
+  "109": "item/evo-item/dawn-stone.png",
+  "110": "item/evo-item/oval-stone.png",
+  "111": "item/other-item/odd-keystone.png",
+  "112": "item/hold-item/griseous-orb.png",
+  "116": "item/hold-item/douse-drive.png",
+  "117": "item/hold-item/shock-drive.png",
+  "118": "item/hold-item/burn-drive.png",
+  "119": "item/hold-item/chill-drive.png",
+  "121": "item/storage/pokemon-box.png",
+  "122": "item/storage/medicine-pocket.png",
+  "123": "item/storage/tm-case.png",
+  "124": "item/storage/candy-jar.png",
+  "125": "item/storage/power-up-pocket.png",
+  "126": "item/storage/clothing-trunk.png",
+  "127": "item/storage/catching-pocket.png",
+  "128": "item/storage/battle-pocket.png",
+  "134": "item/medicine/sweet-heart.png",
+  "135": "item/hold-item/adamant-orb.png",
+  "136": "item/hold-item/lustrous-orb.png",
+  "137": "item/mail/greet-mail.png",
+  "138": "item/mail/favored-mail.png",
+  "139": "item/mail/rsvp-mail.png",
+  "140": "item/mail/thanks-mail.png",
+  "141": "item/mail/inquiry-mail.png",
+  "142": "item/mail/like-mail.png",
+  "143": "item/mail/reply-mail.png",
+  "144": "item/mail/bridge-mail-s.png",
+  "145": "item/mail/bridge-mail-d.png",
+  "146": "item/mail/bridge-mail-t.png",
+  "147": "item/mail/bridge-mail-v.png",
+  "148": "item/mail/bridge-mail-m.png",
+  "149": "item/berry/cheri.png",
+  "150": "item/berry/chesto.png",
+  "151": "item/berry/pecha.png",
+  "152": "item/berry/rawst.png",
+  "153": "item/berry/aspear.png",
+  "154": "item/berry/leppa.png",
+  "155": "item/berry/oran.png",
+  "156": "item/berry/persim.png",
+  "157": "item/berry/lum.png",
+  "158": "item/berry/sitrus.png",
+  "159": "item/berry/figy.png",
+  "160": "item/berry/wiki.png",
+  "161": "item/berry/mago.png",
+  "162": "item/berry/aguav.png",
+  "163": "item/berry/iapapa.png",
+  "164": "item/berry/razz.png",
+  "165": "item/berry/bluk.png",
+  "166": "item/berry/nanab.png",
+  "167": "item/berry/wepear.png",
+  "168": "item/berry/pinap.png",
+  "169": "item/berry/pomeg.png",
+  "170": "item/berry/kelpsy.png",
+  "171": "item/berry/qualot.png",
+  "172": "item/berry/hondew.png",
+  "173": "item/berry/grepa.png",
+  "174": "item/berry/tamato.png",
+  "175": "item/berry/cornn.png",
+  "176": "item/berry/magost.png",
+  "177": "item/berry/rabuta.png",
+  "178": "item/berry/nomel.png",
+  "179": "item/berry/spelon.png",
+  "180": "item/berry/pamtre.png",
+  "181": "item/berry/watmel.png",
+  "182": "item/berry/durin.png",
+  "183": "item/berry/belue.png",
+  "184": "item/berry/occa.png",
+  "185": "item/berry/passho.png",
+  "186": "item/berry/wacan.png",
+  "187": "item/berry/rindo.png",
+  "188": "item/berry/yache.png",
+  "189": "item/berry/chople.png",
+  "190": "item/berry/kebia.png",
+  "191": "item/berry/shuca.png",
+  "192": "item/berry/coba.png",
+  "193": "item/berry/payapa.png",
+  "194": "item/berry/tanga.png",
+  "195": "item/berry/charti.png",
+  "196": "item/berry/kasib.png",
+  "197": "item/berry/haban.png",
+  "198": "item/berry/colbur.png",
+  "199": "item/berry/babiri.png",
+  "200": "item/berry/chilan.png",
+  "201": "item/berry/liechi.png",
+  "202": "item/berry/ganlon.png",
+  "203": "item/berry/salac.png",
+  "204": "item/berry/petaya.png",
+  "205": "item/berry/apicot.png",
+  "206": "item/berry/lansat.png",
+  "207": "item/berry/starf.png",
+  "208": "item/berry/enigma.png",
+  "209": "item/berry/micle.png",
+  "210": "item/berry/custap.png",
+  "211": "item/berry/jaboca.png",
+  "212": "item/berry/rowap.png",
+  "213": "item/hold-item/bright-powder.png",
+  "214": "item/hold-item/white-herb.png",
+  "215": "item/ev-item/macho-brace.png",
+  "217": "item/hold-item/quick-claw.png",
+  "218": "item/other-item/soothe-bell.png",
+  "219": "item/hold-item/mental-herb.png",
+  "220": "item/hold-item/choice-band.png",
+  "221": "item/evo-item/kings-rock.png",
+  "222": "item/hold-item/silver-powder.png",
+  "223": "item/hold-item/amulet-coin.png",
+  "224": "item/hold-item/cleanse-tag.png",
+  "225": "item/hold-item/soul-dew.png",
+  "226": "item/evo-item/deep-sea-tooth.png",
+  "227": "item/evo-item/deep-sea-scale.png",
+  "228": "item/hold-item/smoke-ball.png",
+  "229": "item/hold-item/everstone.png",
+  "230": "item/hold-item/focus-band.png",
+  "231": "item/hold-item/lucky-egg.png",
+  "232": "item/hold-item/scope-lens.png",
+  "233": "item/hold-item/metal-coat.png",
+  "234": "item/hold-item/leftovers.png",
+  "235": "item/evo-item/dragon-scale.png",
+  "236": "item/hold-item/light-ball.png",
+  "237": "item/hold-item/soft-sand.png",
+  "238": "item/hold-item/hard-stone.png",
+  "239": "item/hold-item/miracle-seed.png",
+  "240": "item/hold-item/black-glasses.png",
+  "241": "item/hold-item/black-belt.png",
+  "242": "item/hold-item/magnet.png",
+  "243": "item/hold-item/mystic-water.png",
+  "244": "item/hold-item/sharp-beak.png",
+  "245": "item/hold-item/poison-barb.png",
+  "246": "item/hold-item/never-melt-ice.png",
+  "247": "item/hold-item/spell-tag.png",
+  "248": "item/hold-item/twisted-spoon.png",
+  "249": "item/hold-item/charcoal.png",
+  "250": "item/hold-item/dragon-fang.png",
+  "251": "item/hold-item/silk-scarf.png",
+  "252": "item/evo-item/up-grade.png",
+  "253": "item/hold-item/shell-bell.png",
+  "254": "item/incense/sea.png",
+  "255": "item/incense/lax.png",
+  "256": "item/hold-item/lucky-punch.png",
+  "257": "item/hold-item/metal-powder.png",
+  "258": "item/hold-item/thick-club.png",
+  "259": "item/hold-item/stick.png",
+  "260": "item/scarf/red.png",
+  "261": "item/scarf/blue.png",
+  "262": "item/scarf/pink.png",
+  "263": "item/scarf/green.png",
+  "264": "item/scarf/yellow.png",
+  "265": "item/hold-item/wide-lens.png",
+  "266": "item/hold-item/muscle-band.png",
+  "267": "item/hold-item/wise-glasses.png",
+  "268": "item/hold-item/expert-belt.png",
+  "269": "item/hold-item/light-clay.png",
+  "270": "item/hold-item/life-orb.png",
+  "271": "item/hold-item/power-herb.png",
+  "272": "item/hold-item/toxic-orb.png",
+  "273": "item/hold-item/flame-orb.png",
+  "274": "item/hold-item/quick-powder.png",
+  "275": "item/hold-item/focus-sash.png",
+  "276": "item/hold-item/zoom-lens.png",
+  "277": "item/hold-item/metronome.png",
+  "278": "item/hold-item/iron-ball.png",
+  "279": "item/hold-item/lagging-tail.png",
+  "280": "item/hold-item/destiny-knot.png",
+  "281": "item/hold-item/black-sludge.png",
+  "282": "item/hold-item/icy-rock.png",
+  "283": "item/hold-item/smooth-rock.png",
+  "284": "item/hold-item/heat-rock.png",
+  "285": "item/hold-item/damp-rock.png",
+  "286": "item/hold-item/grip-claw.png",
+  "287": "item/hold-item/choice-scarf.png",
+  "288": "item/hold-item/sticky-barb.png",
+  "289": "item/ev-item/power-bracer.png",
+  "290": "item/ev-item/power-belt.png",
+  "291": "item/ev-item/power-lens.png",
+  "292": "item/ev-item/power-band.png",
+  "293": "item/ev-item/power-anklet.png",
+  "294": "item/ev-item/power-weight.png",
+  "295": "item/hold-item/shed-shell.png",
+  "296": "item/hold-item/big-root.png",
+  "297": "item/hold-item/choice-specs.png",
+  "298": "item/plate/flame.png",
+  "299": "item/plate/splash.png",
+  "300": "item/plate/zap.png",
+  "301": "item/plate/meadow.png",
+  "302": "item/plate/icicle.png",
+  "303": "item/plate/fist.png",
+  "304": "item/plate/toxic.png",
+  "305": "item/plate/earth.png",
+  "306": "item/plate/sky.png",
+  "307": "item/plate/mind.png",
+  "308": "item/plate/insect.png",
+  "309": "item/plate/stone.png",
+  "310": "item/plate/spooky.png",
+  "311": "item/plate/draco.png",
+  "312": "item/plate/dread.png",
+  "313": "item/plate/iron.png",
+  "314": "item/incense/odd.png",
+  "315": "item/incense/rock.png",
+  "316": "item/incense/full.png",
+  "317": "item/incense/wave.png",
+  "318": "item/incense/rose.png",
+  "319": "item/incense/luck.png",
+  "320": "item/incense/pure.png",
+  "321": "item/evo-item/protector.png",
+  "322": "item/evo-item/electirizer.png",
+  "323": "item/evo-item/magmarizer.png",
+  "324": "item/evo-item/dubious-disc.png",
+  "325": "item/evo-item/reaper-cloth.png",
+  "326": "item/evo-item/razor-claw.png",
+  "327": "item/evo-item/razor-fang.png",
+  "328": "item/tm/dark.png",
+  "329": "item/tm/dragon.png",
+  "330": "item/tm/psychic.png",
+  "332": "item/hm/normal.png",
+  "333": "item/tm/poison.png",
+  "334": "item/tm/ice.png",
+  "335": "item/hm/fighting.png",
+  "338": "item/tm/electric.png",
+  "345": "item/hm/water.png",
+  "349": "item/tm/grass.png",
+  "350": "item/tm/rock.png",
+  "351": "item/tm/fire.png",
+  "353": "item/tm/ground.png",
+  "357": "item/tm/fairy.png",
+  "401": "item/tm/steel.png",
+  "403": "item/tm/bug.png",
+  "421": "item/hm/flying.png",
+  "473": "item/valuable-item/slowpoke-tail.png",
+  "485": "item/apricorn/red.png",
+  "486": "item/apricorn/blue.png",
+  "487": "item/apricorn/yellow.png",
+  "488": "item/apricorn/green.png",
+  "489": "item/apricorn/pink.png",
+  "490": "item/apricorn/white.png",
+  "491": "item/apricorn/black.png",
+  "504": "item/medicine/rage-candy-bar.png",
+  "534": "item/hold-item/red-orb.png",
+  "535": "item/hold-item/blue-orb.png",
+  "537": "item/evo-item/prism-scale.png",
+  "538": "item/hold-item/eviolite.png",
+  "539": "item/hold-item/float-stone.png",
+  "540": "item/hold-item/rocky-helmet.png",
+  "541": "item/hold-item/air-balloon.png",
+  "542": "item/hold-item/red-card.png",
+  "543": "item/hold-item/ring-target.png",
+  "544": "item/hold-item/binding-band.png",
+  "545": "item/hold-item/absorb-bulb.png",
+  "546": "item/hold-item/cell-battery.png",
+  "547": "item/hold-item/eject-button.png",
+  "548": "item/gem/fire.png",
+  "549": "item/gem/water.png",
+  "550": "item/gem/electric.png",
+  "551": "item/gem/grass.png",
+  "552": "item/gem/ice.png",
+  "553": "item/gem/fighting.png",
+  "554": "item/gem/poison.png",
+  "555": "item/gem/ground.png",
+  "556": "item/gem/flying.png",
+  "557": "item/gem/psychic.png",
+  "558": "item/gem/bug.png",
+  "559": "item/gem/rock.png",
+  "560": "item/gem/ghost.png",
+  "561": "item/gem/dragon.png",
+  "562": "item/gem/dark.png",
+  "563": "item/gem/steel.png",
+  "564": "item/gem/normal.png",
+  "565": "item/medicine/health-wing.png",
+  "566": "item/medicine/muscle-wing.png",
+  "567": "item/medicine/resist-wing.png",
+  "568": "item/medicine/genius-wing.png",
+  "569": "item/medicine/clever-wing.png",
+  "570": "item/medicine/swift-wing.png",
+  "571": "item/valuable-item/pretty-wing.png",
+  "572": "item/fossil/cover.png",
+  "573": "item/fossil/plume.png",
+  "575": "item/other-item/pass-orb.png",
+  "577": "item/other-item/poke-toy.png",
+  "580": "item/valuable-item/balm-mushroom.png",
+  "581": "item/valuable-item/big-nugget.png",
+  "582": "item/valuable-item/pearl-string.png",
+  "583": "item/valuable-item/comet-shard.png",
+  "584": "item/valuable-item/relic-copper.png",
+  "585": "item/valuable-item/relic-silver.png",
+  "586": "item/valuable-item/relic-gold.png",
+  "587": "item/valuable-item/relic-vase.png",
+  "588": "item/valuable-item/relic-band.png",
+  "589": "item/valuable-item/relic-statue.png",
+  "590": "item/valuable-item/relic-crown.png",
+  "591": "item/medicine/casteliacone.png",
+  "618": "item/tm/electric.png",
+  "639": "item/hold-item/weakness-policy.png",
+  "640": "item/hold-item/assault-vest.png",
+  "644": "item/plate/pixie.png",
+  "645": "item/medicine/ability-capsule.png",
+  "646": "item/evo-item/whipped-dream.png",
+  "647": "item/evo-item/sachet.png",
+  "648": "item/hold-item/luminous-moss.png",
+  "649": "item/hold-item/snowball.png",
+  "650": "item/hold-item/safety-goggles.png",
+  "652": "item/mulch/rich.png",
+  "653": "item/mulch/surprise.png",
+  "654": "item/mulch/boost.png",
+  "655": "item/mulch/amaze.png",
+  "656": "item/mega-stone/gengarite.png",
+  "657": "item/mega-stone/gardevoirite.png",
+  "658": "item/mega-stone/ampharosite.png",
+  "659": "item/mega-stone/venusaurite.png",
+  "660": "item/mega-stone/charizardite-x.png",
+  "661": "item/mega-stone/blastoisinite.png",
+  "662": "item/mega-stone/mewtwonite-x.png",
+  "663": "item/mega-stone/mewtwonite-y.png",
+  "664": "item/mega-stone/blazikenite.png",
+  "665": "item/mega-stone/medichamite.png",
+  "666": "item/mega-stone/houndoominite.png",
+  "667": "item/mega-stone/aggronite.png",
+  "668": "item/mega-stone/banettite.png",
+  "669": "item/mega-stone/tyranitarite.png",
+  "670": "item/mega-stone/scizorite.png",
+  "671": "item/mega-stone/pinsirite.png",
+  "672": "item/mega-stone/aerodactylite.png",
+  "673": "item/mega-stone/lucarionite.png",
+  "674": "item/mega-stone/abomasite.png",
+  "675": "item/mega-stone/kangaskhanite.png",
+  "676": "item/mega-stone/gyaradosite.png",
+  "677": "item/mega-stone/absolite.png",
+  "678": "item/mega-stone/charizardite-y.png",
+  "679": "item/mega-stone/alakazite.png",
+  "680": "item/mega-stone/heracronite.png",
+  "681": "item/mega-stone/mawilite.png",
+  "682": "item/mega-stone/manectite.png",
+  "683": "item/mega-stone/garchompite.png",
+  "684": "item/mega-stone/latiasite.png",
+  "685": "item/mega-stone/latiosite.png",
+  "686": "item/berry/roseli.png",
+  "687": "item/berry/kee.png",
+  "688": "item/berry/maranga.png",
+  "693": "item/tm/ghost.png",
+  "699": "item/other-item/discount-coupon.png",
+  "704": "item/other-item/strange-souvenir.png",
+  "708": "item/medicine/lumiose-galette.png",
+  "709": "item/medicine/shalour-sable.png",
+  "710": "item/fossil/jaw.png",
+  "711": "item/fossil/sail.png",
+  "715": "item/gem/fairy.png",
+  "752": "item/mega-stone/swampertite.png",
+  "753": "item/mega-stone/sceptilite.png",
+  "754": "item/mega-stone/sablenite.png",
+  "755": "item/mega-stone/altarianite.png",
+  "756": "item/mega-stone/galladite.png",
+  "757": "item/mega-stone/audinite.png",
+  "758": "item/mega-stone/metagrossite.png",
+  "759": "item/mega-stone/sharpedonite.png",
+  "760": "item/mega-stone/slowbronite.png",
+  "761": "item/mega-stone/steelixite.png",
+  "762": "item/mega-stone/pidgeotite.png",
+  "763": "item/mega-stone/glalitite.png",
+  "764": "item/mega-stone/diancite.png",
+  "767": "item/mega-stone/cameruptite.png",
+  "768": "item/mega-stone/lopunnite.png",
+  "769": "item/mega-stone/salamencite.png",
+  "770": "item/mega-stone/beedrillite.png",
+  "776": "item/z-crystals/normalium-z--held.png",
+  "777": "item/z-crystals/firium-z--held.png",
+  "778": "item/z-crystals/primarium-z--held.png",
+  "779": "item/z-crystals/electrium-z--held.png",
+  "780": "item/z-crystals/decidium-z--held.png",
+  "781": "item/z-crystals/icium-z--held.png",
+  "782": "item/z-crystals/fightinium-z--held.png",
+  "783": "item/z-crystals/poisonium-z--held.png",
+  "784": "item/z-crystals/groundium-z--held.png",
+  "785": "item/z-crystals/flyinium-z--held.png",
+  "786": "item/z-crystals/psychium-z--held.png",
+  "787": "item/z-crystals/buginium-z--held.png",
+  "788": "item/z-crystals/rockium-z--held.png",
+  "789": "item/z-crystals/ghostium-z--held.png",
+  "790": "item/z-crystals/dragonium-z--held.png",
+  "791": "item/z-crystals/darkinium-z--held.png",
+  "792": "item/z-crystals/steelium-z--held.png",
+  "793": "item/z-crystals/fairium-z--held.png",
+  "794": "item/z-crystals/pikanium-z--held.png",
+  "795": "item/other-item/bottle-cap.png",
+  "796": "item/other-item/gold-bottle-cap.png",
+  "798": "item/z-crystals/grassium-z--held.png",
+  "799": "item/z-crystals/incinium-z--held.png",
+  "800": "item/z-crystals/waterium-z--held.png",
+  "801": "item/z-crystals/tapunium-z--held.png",
+  "802": "item/z-crystals/marshadium-z--held.png",
+  "803": "item/z-crystals/aloraichium-z--held.png",
+  "804": "item/z-crystals/snorlium-z--held.png",
+  "805": "item/z-crystals/eevium-z--held.png",
+  "806": "item/z-crystals/mewnium-z--held.png",
+  "835": "item/z-crystals/pikashunium-z--held.png",
+  "846": "item/hold-item/adrenaline-orb.png",
+  "849": "item/evo-item/ice-stone.png",
+  "852": "item/medicine/big-malasada.png",
+  "853": "item/other-item/red-nectar.png",
+  "854": "item/other-item/yellow-nectar.png",
+  "855": "item/other-item/pink-nectar.png",
+  "856": "item/other-item/purple-nectar.png",
+  "861": "item/berry/silver-razz.png",
+  "862": "item/berry/golden-razz.png",
+  "863": "item/berry/silver-nanab.png",
+  "864": "item/berry/golden-nanab.png",
+  "865": "item/berry/silver-pinap.png",
+  "866": "item/berry/golden-pinap.png",
+  "879": "item/hold-item/terrain-extender.png",
+  "880": "item/hold-item/protective-pads.png",
+  "881": "item/hold-item/electric-seed.png",
+  "882": "item/hold-item/psychic-seed.png",
+  "883": "item/hold-item/misty-seed.png",
+  "884": "item/hold-item/grassy-seed.png",
+  "885": "item/partner-gift/stretchy-spring.png",
+  "886": "item/partner-gift/chalky-stone.png",
+  "887": "item/partner-gift/marble.png",
+  "888": "item/partner-gift/lone-earring.png",
+  "889": "item/partner-gift/beach-glass.png",
+  "890": "item/partner-gift/gold-leaf.png",
+  "891": "item/partner-gift/silver-leaf.png",
+  "892": "item/partner-gift/polished-mud-ball.png",
+  "893": "item/partner-gift/tropical-shell.png",
+  "894": "item/partner-gift/leaf-letter-eevee.png",
+  "895": "item/partner-gift/leaf-letter-pikachu.png",
+  "896": "item/partner-gift/small-bouquet.png",
+  "900": "item/other-item/lure.png",
+  "901": "item/other-item/super-lure.png",
+  "902": "item/other-item/max-lure.png",
+  "903": "item/medicine/pewter-crunchies.png",
+  "904": "item/memory/fighting.png",
+  "905": "item/memory/flying.png",
+  "906": "item/memory/poison.png",
+  "907": "item/memory/ground.png",
+  "908": "item/memory/rock.png",
+  "909": "item/memory/bug.png",
+  "910": "item/memory/ghost.png",
+  "911": "item/memory/steel.png",
+  "912": "item/memory/fire.png",
+  "913": "item/memory/water.png",
+  "914": "item/memory/grass.png",
+  "915": "item/memory/electric.png",
+  "916": "item/memory/psychic.png",
+  "917": "item/memory/ice.png",
+  "918": "item/memory/dragon.png",
+  "919": "item/memory/dark.png",
+  "920": "item/memory/fairy.png",
+  "921": "item/z-crystals/solganium-z--held.png",
+  "922": "item/z-crystals/lunalium-z--held.png",
+  "923": "item/z-crystals/ultranecrozium-z--held.png",
+  "924": "item/z-crystals/mimikium-z--held.png",
+  "925": "item/z-crystals/lycanium-z--held.png",
+  "926": "item/z-crystals/kommonium-z--held.png",
+  "934": "item/petal/pink.png",
+  "935": "item/petal/orange.png",
+  "936": "item/petal/blue.png",
+  "937": "item/petal/red.png",
+  "938": "item/petal/green.png",
+  "939": "item/petal/yellow.png",
+  "940": "item/petal/purple.png",
+  "949": "item/roto/hatch.png",
+  "950": "item/roto/bargain.png",
+  "951": "item/roto/prize-money.png",
+  "953": "item/roto/friendship.png",
+  "954": "item/roto/encounter.png",
+  "955": "item/roto/stealth.png",
+  "956": "item/roto/hp-restore.png",
+  "957": "item/roto/pp-restore.png",
+  "958": "item/roto/boost.png",
+  "959": "item/roto/catch.png",
+  "960": "item/av-candy/health.png",
+  "961": "item/av-candy/mighty.png",
+  "962": "item/av-candy/tough.png",
+  "963": "item/av-candy/smart.png",
+  "964": "item/av-candy/courage.png",
+  "965": "item/av-candy/quick.png",
+  "966": "item/av-candy/health-l.png",
+  "967": "item/av-candy/mighty-l.png",
+  "968": "item/av-candy/tough-l.png",
+  "969": "item/av-candy/smart-l.png",
+  "970": "item/av-candy/courage-l.png",
+  "971": "item/av-candy/quick-l.png",
+  "972": "item/av-candy/health-xl.png",
+  "973": "item/av-candy/mighty-xl.png",
+  "974": "item/av-candy/tough-xl.png",
+  "975": "item/av-candy/smart-xl.png",
+  "976": "item/av-candy/courage-xl.png",
+  "977": "item/av-candy/quick-xl.png",
+  "978": "item/poke-candy/green.png",
+  "979": "item/poke-candy/red.png",
+  "980": "item/poke-candy/blue.png",
+  "981": "item/poke-candy/brown.png",
+  "982": "item/poke-candy/purple.png",
+  "983": "item/poke-candy/yellow.png",
+  "984": "item/poke-candy/pink.png",
+  "985": "item/poke-candy/gray.png",
+  "986": "item/poke-candy/white.png",
+  "987": "item/poke-candy/black.png",
+  "1084": "item/curry-ingredient/sausages.png",
+  "1085": "item/curry-ingredient/bobs-food-tin.png",
+  "1086": "item/curry-ingredient/bachs-food-tin.png",
+  "1087": "item/curry-ingredient/tin-of-beans.png",
+  "1088": "item/curry-ingredient/bread.png",
+  "1089": "item/curry-ingredient/pasta.png",
+  "1090": "item/curry-ingredient/mixed-mushrooms.png",
+  "1091": "item/curry-ingredient/smoke-poke-tail.png",
+  "1092": "item/curry-ingredient/large-leek.png",
+  "1093": "item/curry-ingredient/fancy-apple.png",
+  "1094": "item/curry-ingredient/brittle-bones.png",
+  "1095": "item/curry-ingredient/pack-of-potatoes.png",
+  "1096": "item/curry-ingredient/pungent-root.png",
+  "1097": "item/curry-ingredient/salad-mix.png",
+  "1098": "item/curry-ingredient/fried-food.png",
+  "1099": "item/curry-ingredient/boiled-egg.png",
+  "1103": "item/hold-item/rusted-sword.png",
+  "1104": "item/hold-item/rusted-shield.png",
+  "1105": "item/fossil/bird.png",
+  "1106": "item/fossil/fish.png",
+  "1107": "item/fossil/drake.png",
+  "1108": "item/fossil/dino.png",
+  "1109": "item/evo-item/strawberry-sweet.png",
+  "1110": "item/evo-item/love-sweet.png",
+  "1111": "item/evo-item/berry-sweet.png",
+  "1112": "item/evo-item/clover-sweet.png",
+  "1113": "item/evo-item/flower-sweet.png",
+  "1114": "item/evo-item/star-sweet.png",
+  "1115": "item/evo-item/ribbon-sweet.png",
+  "1116": "item/evo-item/sweet-apple.png",
+  "1117": "item/evo-item/tart-apple.png",
+  "1118": "item/hold-item/throat-spray.png",
+  "1119": "item/hold-item/eject-pack.png",
+  "1120": "item/hold-item/heavy-duty-boots.png",
+  "1121": "item/hold-item/blunder-policy.png",
+  "1122": "item/hold-item/room-service.png",
+  "1123": "item/hold-item/utility-umbrella.png",
+  "1124": "item/exp-candy/xs.png",
+  "1125": "item/exp-candy/s.png",
+  "1126": "item/exp-candy/m.png",
+  "1127": "item/exp-candy/l.png",
+  "1128": "item/exp-candy/xl.png",
+  "1129": "item/other-item/dynamax-candy.png",
+  "1130": "item/tr/normal.png",
+  "1132": "item/tr/fire.png",
+  "1133": "item/tr/water.png",
+  "1135": "item/tr/ice.png",
+  "1137": "item/tr/fighting.png",
+  "1138": "item/tr/electric.png",
+  "1140": "item/tr/ground.png",
+  "1141": "item/tr/psychic.png",
+  "1148": "item/tr/bug.png",
+  "1152": "item/tr/poison.png",
+  "1154": "item/tr/dragon.png",
+  "1161": "item/tr/steel.png",
+  "1162": "item/tr/dark.png",
+  "1163": "item/tr/ghost.png",
+  "1180": "item/tr/grass.png",
+  "1193": "item/tr/rock.png",
+  "1196": "item/tr/flying.png",
+  "1220": "item/tr/fairy.png",
+  "1231": "item/mint/attack.png",
+  "1232": "item/mint/attack.png",
+  "1233": "item/mint/attack.png",
+  "1234": "item/mint/attack.png",
+  "1235": "item/mint/defense.png",
+  "1236": "item/mint/defense.png",
+  "1237": "item/mint/defense.png",
+  "1238": "item/mint/defense.png",
+  "1239": "item/mint/special-attack.png",
+  "1240": "item/mint/special-attack.png",
+  "1241": "item/mint/special-attack.png",
+  "1242": "item/mint/special-attack.png",
+  "1243": "item/mint/special-defense.png",
+  "1244": "item/mint/special-defense.png",
+  "1245": "item/mint/special-defense.png",
+  "1246": "item/mint/special-defense.png",
+  "1247": "item/mint/speed.png",
+  "1248": "item/mint/speed.png",
+  "1249": "item/mint/speed.png",
+  "1250": "item/mint/speed.png",
+  "1251": "item/mint/neutral.png",
+  "1252": "item/other-item/wishing-piece.png",
+  "1253": "item/evo-item/cracked-pot.png",
+  "1254": "item/evo-item/chipped-pot.png",
+  "1256": "item/curry-ingredient/fruit-bunch.png",
+  "1257": "item/curry-ingredient/moomoo-cheese.png",
+  "1258": "item/curry-ingredient/spice-mix.png",
+  "1259": "item/curry-ingredient/fresh-cream.png",
+  "1260": "item/curry-ingredient/packaged-curry.png",
+  "1261": "item/curry-ingredient/coconut-milk.png",
+  "1262": "item/curry-ingredient/instant-noodles.png",
+  "1263": "item/curry-ingredient/precooked-burger.png",
+  "1264": "item/curry-ingredient/gigantamix.png",
+  "1579": "item/medicine/max-honey.png",
+  "1580": "item/battle-item/max-mushrooms.png",
+  "1581": "item/other-item/galarica-twig.png",
+  "1582": "item/evo-item/galarica-cuff.png",
+  "1588": "item/other-item/armorite-ore.png",
+  "1592": "item/evo-item/galarica-wreath.png",
+  "1604": "item/other-item/dynite-ore.png",
+  "1606": "item/other-item/ability-patch.png"
+ }
+}
