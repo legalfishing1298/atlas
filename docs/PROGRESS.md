@@ -1,5 +1,20 @@
 # Progress
 
+## DS validation and lockfile resolution
+
+Compatibility worktree: ten Rust tests pass after adding DS header checksum,
+ARM executable bounds, paired-save routing and mGBA argument regression coverage.
+Header identifiers are family matching, not verified hack/region/revision evidence.
+Manual test steps and installation limitations are in EMULATOR_MANUAL_TESTS.md.
+melonDS 1.1 portable TOML settings were checked against upstream release source.
+Homebrew's macOS cask is disabled for Gatekeeper failure; installation is blocked
+pending a trusted release/source-build route, not gameplay testing.
+
+The .NET lockfile difference was restore-profile churn: restoring with osx-arm64,
+PublishSingleFile=true and SelfContained=true reproduced the committed lockfile
+exactly. Locked restore and subsequent no-restore build passed. No lockfile change
+is needed; one existing unused-local-function warning remains.
+
 ## Codex adapter checkpoint
 
 The compatibility worktree now routes native launch commands through mGBA and

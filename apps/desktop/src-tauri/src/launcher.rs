@@ -143,6 +143,28 @@ fn find_melonds() -> Option<(PathBuf, Vec<String>)> {
     candidates.into_iter().find(|p| p.is_file()).map(|p| (p, Vec::new()))
 }
 
+fn validate_nds_header(header: &[u8; 0x160], file_size: u64) -> Result<(), String> {
+    let mut crc = 0xffffu16;
+    for &byte in &header[..0x15e] {
+        crc ^= byte as u16;
+        for _ in 0..8 { crc = if crc & 1 != 0 { (crc >> 1) ^ 0xa001 } else { crc >> 1 }; }
+    }
+    if crc != u16::from_le_bytes([header[0x15e], header[0x15f]]) {
+        return Err("Nintendo DS header checksum is invalid.".into());
+    }
+    for (offset, length) in [(0x20, 0x2c), (0x30, 0x3c)] {
+        let start = u32::from_le_bytes(header[offset..offset+4].try_into().unwrap()) as u64;
+        let size = u32::from_le_bytes(header[length..length+4].try_into().unwrap()) as u64;
+        if start < 0x160 || size == 0 || start + size > file_size {
+            return Err("Nintendo DS executable region is missing or truncated.".into());
+        }
+    }
+    if !header[12..16].iter().all(u8::is_ascii_alphanumeric) {
+        return Err("Nintendo DS game identifier is invalid.".into());
+    }
+    Ok(())
+}
+
 /// Refuses a game file that does not belong to the save, which a game would treat as corrupt.
 fn check_rom(path: &Path, game: &str) -> Result<&'static str, String> {
     // A save that fits either version of a pair is named for both ("FireRed / LeafGreen").
@@ -168,6 +190,7 @@ fn check_rom(path: &Path, game: &str) -> Result<&'static str, String> {
         if adapter.kind == EmulatorKind::MelonDs {
             let mut header = [0u8; 0x160];
             std::fs::File::open(path).and_then(|mut f| f.read_exact(&mut header)).map_err(|e| format!("Could not read Nintendo DS header: {e}"))?;
+            validate_nds_header(&header, metadata.len())?;
             let title = String::from_utf8_lossy(&header[0..12]).trim_matches(char::from(0)).trim().to_ascii_uppercase();
             let code = String::from_utf8_lossy(&header[12..16]).to_ascii_uppercase();
             let matches = match game {
@@ -299,6 +322,7 @@ pub async fn play(backend: tauri::State<'_, Backend>, save_id: String) -> Result
         let mut command = tokio::process::Command::new(isolated_bundle.join("Contents/MacOS/melonDS"));
         command.args(&prefix).args(adapter.args(&rom, &folder)).current_dir(&folder);
         std::fs::copy(&source, &rom).map_err(|e| format!("The game file could not be copied: {e}"))?;
+        check_rom(&rom, &game)?;
         let launched = command.status().await.map_err(|e| format!("melonDS could not be started: {e}"));
         match launched {
             Err(error) => return Err(error),
@@ -352,6 +376,15 @@ pub async fn discard_session(backend: tauri::State<'_, Backend>, save_id: String
 mod tests {
     use super::*;
 
+    fn checksum_nds(bytes: &mut [u8]) {
+        let mut crc = 0xffffu16;
+        for &byte in &bytes[..0x15e] {
+            crc ^= byte as u16;
+            for _ in 0..8 { crc = if crc & 1 != 0 { (crc >> 1) ^ 0xa001 } else { crc >> 1 }; }
+        }
+        bytes[0x15e..0x160].copy_from_slice(&crc.to_le_bytes());
+    }
+
     #[test]
     fn a_game_file_must_belong_to_the_save() {
         let root = std::env::temp_dir().join(format!("atlas-rom-test-{}", std::process::id()));
@@ -376,11 +409,33 @@ mod tests {
         let mut bytes = vec![0u8; 0x200];
         bytes[0..12].copy_from_slice(b"POKEMON PLAT");
         bytes[12..16].copy_from_slice(b"CPUE");
-        let rom = root.join("anything.nds"); std::fs::write(&rom, bytes).unwrap();
+        bytes[0x20..0x24].copy_from_slice(&0x160u32.to_le_bytes());
+        bytes[0x2c..0x30].copy_from_slice(&0x20u32.to_le_bytes());
+        bytes[0x30..0x34].copy_from_slice(&0x180u32.to_le_bytes());
+        bytes[0x3c..0x40].copy_from_slice(&0x20u32.to_le_bytes());
+        checksum_nds(&mut bytes);
+        let rom = root.join("anything.nds"); std::fs::write(&rom, &bytes).unwrap();
         assert_eq!(check_rom(&rom, "Platinum").unwrap(), "nds");
         assert!(check_rom(&rom, "Diamond").is_err());
         assert!(MELONDS.extensions.contains(&"nds"));
+        bytes[0] ^= 1;
+        std::fs::write(&rom, &bytes).unwrap();
+        assert!(check_rom(&rom, "Platinum").unwrap_err().contains("checksum"));
+        checksum_nds(&mut bytes);
+        std::fs::write(&rom, &bytes[..0x180]).unwrap();
+        assert!(check_rom(&rom, "Platinum").unwrap_err().contains("truncated"));
         std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn adapters_preserve_paired_saves_and_mgba_arguments() {
+        assert_eq!(adapter_for("FireRed / LeafGreen").unwrap().kind, EmulatorKind::Mgba);
+        assert_eq!(adapter_for("HeartGold / SoulSilver").unwrap().kind, EmulatorKind::MelonDs);
+        assert!(adapter_for("Emerald / Platinum").is_none());
+        assert_eq!(MGBA.args(Path::new("/session/game.gba"), Path::new("/session")),
+            vec!["-f", "-C", "savegamePath=/session", "/session/game.gba"]);
+        assert_eq!(MELONDS.args(Path::new("/session/game.nds"), Path::new("/session")),
+            vec!["-f", "/session/game.nds"]);
     }
 
     #[test]

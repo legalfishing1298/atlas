@@ -1,5 +1,11 @@
 # Compatibility evidence
 
+Experimental DS launcher: macOS melonDS adapter uses .nds game-code checks,
+header CRC and executable bounds, private portable configuration and existing
+PKForge save-session reconciliation. Ten Rust tests pass; manual gameplay
+verification is pending. Automatic installation and controller setup remain
+unimplemented. See EMULATOR_MANUAL_TESTS.md; do not label DS gameplay verified.
+
 PKForge parses many formats and hacks; Atlas claims only what it has tested itself.
 
 | Game | Read | Write (managed copy) | Transfer | Gameplay |
