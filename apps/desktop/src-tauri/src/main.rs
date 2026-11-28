@@ -9,7 +9,12 @@ use std::{
     time::Duration,
 };
 mod launcher;
+mod dolphin;
+mod azahar;
+mod pokesprite;
 mod game_library;
+mod setup;
+mod emulator_install;
 use tauri::Manager;
 use tokio::{io::AsyncWriteExt, process::Command, sync::Mutex};
 
@@ -24,6 +29,8 @@ struct Backend {
     next_token: AtomicU64,
     /// Held while a game runs: one at a time.
     playing: Mutex<()>,
+    /// Files the last setup scan found; the page refers to them by id only.
+    scan: Mutex<Vec<setup::Found>>,
 }
 struct PendingImport {
     /// Set when the file replaces an existing managed save: its id and the reviewed hash.
@@ -61,6 +68,10 @@ const METHODS: &[&str] = &[
     "apply_batch",
     "backups",
     "bank_detail",
+    // Recoverable release: Bank to Released, back, or emptied for good. Each is journaled; none edits a Pokémon.
+    "release_bank",
+    "restore_released",
+    "purge_released",
 ];
 fn allowed_method(method: &str) -> bool {
     METHODS.contains(&method)
@@ -171,7 +182,7 @@ fn read_stable(path: &Path) -> Result<Vec<u8>, String> {
 }
 fn reject_rom_as_save(path: &Path) -> Result<(), String> {
     if path.extension().and_then(|e| e.to_str()).is_some_and(|e|
-        ["nds", "gba", "gb", "gbc", "3ds", "cci", "cxi", "cia", "iso", "gcm", "rvz", "nsp", "xci"]
+        ["nds", "gba", "gb", "gbc", "3ds", "cci", "cxi", "cia", "iso", "gcm", "rvz", "wia", "nsp", "xci"]
             .iter().any(|rom| e.eq_ignore_ascii_case(rom))) {
         return Err("You selected a game ROM or package. Add Game currently imports native saved progress. For Nintendo DS, select the in-game .sav file first, then choose the matching .nds ROM on the game page. Starting a new playthrough from a ROM alone is not implemented yet.".into());
     }
@@ -277,6 +288,8 @@ async fn confirm_save_import(
     if let Some(rom) = &prepared.rom {
         if let [added] = save_ids(&state).into_iter().filter(|id| !before.contains(id)).collect::<Vec<_>>().as_slice() {
             launcher::link(&backend.directory, added, rom)?;
+            // The save is committed either way; a 3DS card that cannot be moved stays in the new-game folder.
+            let _ = azahar::adopt(&prepared.path, &backend.directory, added);
         }
     }
     *pending = None;
@@ -490,6 +503,12 @@ fn read_sprite(directory: &Path, species: u16, form: u8, shiny: bool, gender: u8
     }
     Ok(Some(VisualAsset { source: format!("data:image/png;base64,{}", base64::engine::general_purpose::STANDARD.encode(bytes)), exact }))
 }
+/// A mapped PokéSprite icon (box sprite, ribbon, mark, origin symbol, ball or item), or null when PokéSprite has none.
+#[tauri::command]
+async fn pokesprite_icon(kind: String, key: String) -> Result<Option<String>, String> {
+    let Some(art) = BUNDLED_ART.get().cloned() else { return Ok(None); };
+    tauri::async_runtime::spawn_blocking(move || pokesprite::read(&art, &kind, &key)).await.map_err(|e| e.to_string())
+}
 #[tauri::command]
 async fn pokemon_sprite(
     backend: tauri::State<'_, Backend>, species: u16, form: u8, shiny: bool, gender: u8,
@@ -534,6 +553,7 @@ fn main() {
             let _ = BUNDLED_ART.set(art);
             app.manage(Backend {
                 playing: Mutex::new(()),
+                scan: Mutex::new(Vec::new()),
                 directory,
                 executable,
                 gate: Mutex::new(()),
@@ -575,8 +595,10 @@ fn main() {
             configure_sprite_pack,
             sprite_pack_status,
             pokemon_sprite,
+            pokesprite_icon,
             game_icon,
             launcher::emulator_status,
+            launcher::locate_emulator,
             launcher::games,
             game_library::add_game,
             game_library::game_library,
@@ -585,6 +607,14 @@ fn main() {
             launcher::play_new,
             launcher::finish_session,
             launcher::discard_session,
+            setup::setup_status,
+            setup::finish_setup,
+            setup::open_download_page,
+            setup::scan_folder,
+            setup::add_scanned_games,
+            setup::review_scanned_save,
+            emulator_install::emulator_download_plan,
+            emulator_install::download_emulator,
         ])
         .run(tauri::generate_context!())
         .expect("Atlas desktop failed to start");
@@ -606,6 +636,11 @@ mod tests {
         assert!(read_game_icon(&root, "Emerald").is_none());
         assert!(read_game_icon(&root, "../secret").is_none());
         std::fs::remove_dir_all(root).unwrap();
+    }
+    #[test]
+    fn bundled_emerald_icon_is_found() {
+        let art = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../art");
+        assert!(read_game_icon(&art, "Emerald").unwrap().starts_with("data:image/jpeg"));
     }
     #[test]
     fn stale_source_is_rejected() {
@@ -674,6 +709,9 @@ mod tests {
         assert!(allowed_method("preview_batch"));
         assert!(allowed_method("apply_batch"));
         assert!(allowed_method("bank_detail"));
+        assert!(allowed_method("release_bank"));
+        assert!(allowed_method("restore_released"));
+        assert!(allowed_method("purge_released"));
         assert!(allowed_method("pokemon_notes"));
         assert!(allowed_method("pokemon_profile"));
         assert!(allowed_method("set_pokemon_notes"));

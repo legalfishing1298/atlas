@@ -18,6 +18,8 @@ public class CatalogTests
     {
         var games = CompatibilityCatalog.Read().Games;
         Assert.Single(games, g => g.Capabilities["launch"].Status == "verified");
+        // Generated Sword/Shield or Scarlet/Violet blanks cannot be reopened, so they claim nothing.
+        Assert.All(games.Where(g => g.Name is "Sword" or "Shield" or "Scarlet" or "Violet"), g => Assert.Equal("planned", g.Capabilities["read"].Status));
         Assert.All(games.Where(g => g.RomHack), g => Assert.Equal("planned", g.Capabilities["read"].Status));
         Assert.All(games, g => Assert.Equal("unsupported", g.Capabilities["enhancedRendering"].Status));
     }

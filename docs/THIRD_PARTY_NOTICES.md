@@ -11,6 +11,8 @@ This file is a working compliance index, not legal advice and not yet a distribu
 | PKHeX-Plugins (compiled via PKForge.AutoMod) | Referenced by PKForge.Engine; not exposed | submodule `8e80759a` | MIT. |
 | Tauri | Desktop shell | Cargo lockfile | Include exact locked crates and licenses in generated release inventory. |
 | React, Vite, Vitest and JS dependencies | UI/build/test | `package-lock.json` | Generate exact production dependency notice inventory before release. |
+| mGBA (iPhone app only) | GB/GBC/GBA core compiled into the iOS app | submodule `upstream/mgba` 0.10.5 | MPL-2.0; source files unmodified; provide source and license with any build given to others. |
+| melonDS (iPhone app only) | Nintendo DS core compiled into the iOS app | submodule `upstream/melonDS` 1.1 | GPL-3.0; source files unmodified; Atlas's front end is `apps/ios/melonds`. Builds given to others must come with source. |
 | Lucide React | Interface icons | `package-lock.json` | Preserve package license/attribution. |
 
 ## Candidate upstream projects
@@ -20,3 +22,7 @@ PKForge, PKForge-PKHeX, FullDex, OpenHome, PKVault, PkManager, OpenHomeNX, EmuDe
 ## Artwork and game data
 
 Pokémon sprites, models, game artwork, logos, sounds, ROMs, firmware, BIOS files, and keys have rights independent of software source licenses. Atlas bundles its own branding and, by owner decision for private use only, Pokémon artwork in `art/` (rights unverified; see `art/README.md`). The production direction is 2D-only; no Pokémon 3D model pack may be downloaded or bundled for Atlas. User-selected local assets remain device-local and are not evidence of redistribution rights.
+
+## PokéSprite
+
+Icons in `art/pokesprite` come from PokéSprite (<https://github.com/msikma/pokesprite>), MIT License for its code and data (see `art/pokesprite/LICENSE-code.md`). The images themselves are © Nintendo / Creatures Inc. / GAME FREAK inc. / The Pokémon Company, bundled only by owner decision for private non-commercial use; see `ASSET_SOURCES.md`.

@@ -1,5 +1,115 @@
 # Progress
 
+## Dolphin, Azahar and the iPhone app combined (2026-11-28)
+
+`main` (pull request 11) merged into `feature/ios-app` before merging pull request 10. On iPhone the GameCube and 3DS rows are hidden and their saves read "Play not on iPhone yet". Verified: `npm run verify` (interface 32/32, host 49/49, iPhone host 27/27, Rust 44/44) and catalog 3/3. The iPhone app itself was not rebuilt or run after combining.
+
+## iPhone: melonDS built in, phone layout fixes (2026-11-28)
+
+Branch `feature/ios-app` (PR 10). melonDS 1.1 (new submodule `upstream/melonDS`, GPL-3.0, unmodified) is compiled into the iPhone app with its interpreter only (iOS forbids JIT) and Atlas's own C front end (`apps/ios/melonds`). The player now drives either core through `IGameCore`: DS shows both screens (stacked upright, side by side sideways), the lower one takes touch, and the pad has X/Y. Controls have a faint dark backing so they read on bright scenes; upright, they sit in a reserved area below the picture. Also: game page panels and the Home banner stack on phone widths, iOS no longer zooms the page when a search field is focused, the iPhone never says an emulator is "not installed", and the iPhone app starts without the desktop setup wizard (nothing in it applies on iPhone).
+
+Verified: bridge 27/27 (new: DS identified and played through the same review; per-format emulator report), interface 28/28, `npm run verify`; simulator: generated header-only DS file starts with both screens and Done adds nothing; LeafGreen still plays. melonDS builds for `ios-arm64`.
+
+**Real DS game (owner-supplied Pokémon Black, Japanese DSi-enhanced, copy in the simulator, with authorization):** boots through the 3D intro and title on both screens, Start/A/D-pad drive the menus, New Game reaches Professor Juniper; **the owner confirmed lower-screen touch works**; 59–60 frames per second in the simulator (debug-build log `[Atlas player] … frames/s`).
+
+Not verified: DS speed on a real iPhone (interpreter, phone CPU), DS sound, a DS in-game save coming back through review.
+
+## iPhone app, first milestone (2026-11-28)
+
+Branch `feature/ios-app`. Owner request: Atlas on their own iPhone, installed from Xcode with a free Apple ID. Decision (recorded in `UPSTREAM.md`): a .NET for iOS app (UIKit + WKWebView), not MAUI and not Tauri iOS. The desktop interface is reused unchanged except for a native bridge in `api.ts` (desktop still uses Tauri `invoke`) and honest iPhone wording (no setup wizard or fullscreen toggle; Atlas keeps its own copy of a game, since iOS opens only copies).
+
+Files: `apps/ios/{Atlas.Mobile,Atlas.iOS,mgba}`, `tests/Atlas.Mobile.Tests`, `upstream/mgba` (new submodule, 0.10.5), `apps/desktop/src/{api.ts,api.test.ts,App.tsx,games.ts,screens/AddGame.tsx,screens/Preferences.tsx}`, `scripts/verify.mjs`, `package.json`.
+
+Runs in the iOS 27.2 simulator (iPhone 17), checked on screen with generated fixtures: the interface loads from the app bundle; Import a Save through the Files picker (review first, nothing added before Add; cancelling adds nothing); boxes read by PKForge in process; deposit, withdraw and release each after the host's review, with backups and journal entries on disk; bundled cover art and PokéSprite icons; Add Game identifies a FireRed header and the owner's LeafGreen. **Gameplay:** with the owner's authorization, their LeafGreen ROM (a copy in the simulator) ran on the built-in mGBA: intro, title, Start and A verified with the touch controls; full-height picture with see-through controls; Done with no in-game save added nothing.
+
+Verified: interface 28/28 (4 new bridge tests), iPhone bridge 26/26 over the real host (import, read, deposit, withdraw, release, export only after saving, update, refused methods, game library, new game save reviewed before it is added), `npm run verify`. mGBA's core also compiles for a device (`ios-arm64`).
+
+Not verified: anything on a real iPhone (signing, Release AOT with PKHeX reflection, speed, sound); sound in the simulator (not audible to the agent); an in-game save from a new game coming back through review on screen (unit-tested only); Export and Update from file on screen. Startup takes about 10–15 s in the Debug simulator build with a blank screen.
+
+Gaps: Play for an imported save is refused on iPhone (needs host sessions like desktop, next); DS (melonDS) not built in; no game controller support in the player; no save states; the interface is the desktop layout (works best in landscape); a game's file is copied into Atlas's data (iOS requires it).
+
+Next: owner installs on the phone (`apps/ios/README.md`); then Play for imported saves through `session_start`/`session_finish`, melonDS, controllers, and a phone layout.
+
+## Azahar adapter for Pokémon X to Ultra Moon (2026-11-28, experimental)
+
+Branch `feature/emulator-expansion`, requested by the owner.
+
+Decrypted 3DS game files (`.3ds`, `.cci`, `.cxi`) can be added to the library; encrypted files and other 3DS games are refused, and Atlas handles no keys. Atlas runs a private Azahar (a copy of the app on macOS and Windows; its own folder on Linux) whose settings keep mapped controls and point at an SD card per playthrough. The save goes onto that card as `main` and comes back through the usual session checks. A different save already on the card is kept under `previous`. A new game's card, including what the game formats itself, stays with the playthrough once the save is added. Atlas finds or locates Azahar and links to its site; it does not download it.
+
+Files: `apps/desktop/src-tauri/src/{azahar.rs,launcher.rs,game_library.rs,setup.rs,main.rs}`, `apps/desktop/src/{games.ts,games.test.ts,api.ts,App.tsx,screens/{AddGame,Library,Preferences}.tsx}`.
+
+Verified: `npm run verify`, interface 27/27, host 49/49, Rust 44/44, including a stand-in program that reads the private settings and writes to the card. Generated headers and saves only.
+
+**Not verified: Azahar itself has never been run with this.** The main open risk: for a save imported from elsewhere, Atlas puts `main` on a card the game never formatted (no format record beside it). Whether each game then loads it is unknown; Atlas's copy is not at risk, because anything the game does returns through the same checks. Also unchecked: controllers, Windows, Linux, Steam Deck, the screens by eye. The iPhone branch needs to hide the 3DS row when merged.
+
+Limits: the save must be a decrypted `main` (as Checkpoint or JKSV export it); ORAS and later extra data stays on the card and is not in Atlas's backups; large 3DS files are identified by their first 16 MiB and length.
+
+Next: owner's Azahar and Dolphin tests.
+
+## Dolphin adapter for Colosseum and XD (2026-11-28, experimental)
+
+Branch `feature/emulator-expansion`. Owner chose Dolphin as the next emulator.
+
+Colosseum and XD disc images (`.iso`, `.gcm`, `.rvz`, `.wia`) can be added to the library; `.gci` saves are found by setup's folder scan. Play and Start New Game run Dolphin on the disc where it is, with an Atlas-owned Dolphin settings folder (controls mapped there are kept) and a memory card folder per session. The save goes onto that card, and afterwards comes back through the same checks as every session. A different region, a save that is not a `.gci`, or a card with a missing, doubled or half-written save changes nothing. Atlas finds or locates Dolphin and links to its site; it does not download it. The player's own Dolphin settings and cards are not read.
+
+Files: `apps/desktop/src-tauri/src/{dolphin.rs,launcher.rs,game_library.rs,setup.rs,main.rs}`, `apps/desktop/src/{games.ts,games.test.ts,api.ts,App.tsx,App.test.tsx,screens/{AddGame,Library,Preferences,Setup}.tsx}`.
+
+Verified: `npm run verify`, interface 26/26, Rust 35/35 including a stand-in program that writes to the session card. Generated disc headers and saves only.
+
+**Not verified: Dolphin itself has never been run with this.** No disc, no gameplay, no controller, no Windows, Linux or Steam Deck, and the interface was not looked at on screen. Follow `EMULATOR_MANUAL_TESTS.md` before calling it working. Quit Dolphin (not just the game) to return to Atlas. The iPhone branch needs to hide the GameCube row when merged.
+
+Next: owner's Dolphin test, then Azahar if wanted.
+
+## Save format coverage and a Gen 1 duplication fix (2026-11-28)
+
+Branch `feature/emulator-expansion`, from `origin/main`.
+
+**Fault fixed:** in Red, Blue and Yellow, a deposit or release that emptied the current box reported success while the Pokémon stayed in the save, if the player had never changed boxes in game (PKHeX does not write that list; see `UPSTREAM.md`). That left two copies. The host now reopens the bytes it is about to write, counts boxed Pokémon and refuses the move if the count is wrong, for every format. If a Pokémon was deposited from or released from a Red/Blue/Yellow save before this fix, check that save for it.
+
+**Coverage:** new generated-fixture tests deposit, return, export and reopen Crystal, Colosseum and XD (`.gci`), Black, Black 2, X, Omega Ruby, Sun, Ultra Sun and Brilliant Diamond, plus Gen 1. The compatibility catalog marks these as verified on generated saves only. Not covered: Sword/Shield, Legends: Arceus, Scarlet/Violet, Legends: Z-A and Let's Go (generated blanks cannot be reopened), Gold/Silver, and moves between these games.
+
+Files: `services/Atlas.Sidecar/{AtlasHost,CompatibilityCatalog}.cs`, `tests/Atlas.Sidecar.Tests/{FormatTests,GameBoyTests}.cs`, `tests/Atlas.Compatibility.Tests/CatalogTests.cs`.
+
+Verified: host 49/49, catalog 3/3, `npm run verify`. With the new check removed, both Gen 1 refusal tests fail. No gameplay validation and no real save used.
+
+Next: the owner chose Dolphin (above).
+
+## Denser, more colourful Home with cover-art banner (2026-11-28)
+
+Branch `feature/home-color`. Owner request: less open space, more colour, real art in the top element. The banner now uses the featured game's own cover from `art/game-icons` (blurred background plus a sharp tilted cover), falling back to the drawn landscape when a game has none; no new artwork was added (no map art exists in the repository). The greeting and playthrough dots moved into the banner; the library sits in a tinted panel beside the Bank and colour-coded quick actions; the featured game's colour washes the top of the page. Verified: interface 24/24, `npm run verify`; browser check at 1280×800, light and dark, Emerald (photo cover) and HeartGold (pixel cover). Not checked in the native window.
+
+## Release, restore and empty (2026-11-28)
+
+Branch `feature/release-pokemon`. Owner decisions: releases are recoverable, and work from the Bank and from save boxes. Release buttons are on the Pokémon screen's inspector, the Pokémon profile and the Transfer summary; the Pokémon screen's Released filter lists released Pokémon with Restore to the Bank and Delete for good (confirmed, cannot be undone). Save releases are previewed by the host and applied as the exact reviewed request, with a backup; nothing changes before Release is pressed. Protected Pokémon cannot be released.
+
+Files: `services/Atlas.Sidecar/{AtlasHost,Identities}.cs`, `apps/desktop/src-tauri/src/main.rs` (allowlist), `apps/desktop/src/{release.tsx,api.ts,screens/Collection.tsx,screens/Profile.tsx,screens/Transfer.tsx,screens/Library.tsx}`.
+
+Verified: host 35/35 (new: Bank release recoverable until emptied, protected refused, retry idempotent, purged Pokémon refused if it reappears; save release reviewed, backed up and restorable; interrupted save release and Bank release each end with exactly one copy), interface 24/24 (new: Bank release only after confirming, restore; save release applies the reviewed request), `npm run verify`.
+
+Needs the owner's validation: releasing from a real save, then playing that save to confirm the Pokémon is gone in game and the save loads normally; restoring and moving it back. Releasing from a Gen 1–2 save (list-packed boxes) relies on PKForge's slot release order and has fixture coverage only for Gen 3.
+
+## PokéSprite icons, ribbons, marks and origin (2026-11-28)
+
+Branch `feature/wireframe-ui` (PR 5). Bundled PokéSprite `c5aaa61` under `art/pokesprite` with the owner's authorization, through `scripts/pokesprite-import.mjs` (explicit `map.json`). Box grids, Home, LivingDex and game pages use PokéSprite box icons for base forms and fall back to the sprite folder's exact file, then the name. The profile shows origin game, origin mark and current location as separate rows; earned ribbons and marks with names, descriptions and mark titles; the affixed title ("Leafy the Peckish"); ball and held-item icons. The Pokémon inspector and the Transfer summary show the same in compact form.
+
+Backend (read-only, no upstream edits): `Describe` adds `originMark` (PKHeX `OriginMarkUtil`), `ballId`, `heldItemId`, `affixedRibbon` and `earned`. Fixed two existing faults found by the new fixture test: Gen 3 held items were named from the wrong list (Leftovers showed as Chilan Berry), and PKHeX's computed Gen 3 Memory ribbon counts were counted as earned ribbons.
+
+Verified: host 29/29 (new: origin, ball, item and ribbons from a generated Emerald record), Rust 24/24 (new: mapping and every mapped file exists), interface 22/22 (new: only held ribbons, tiers, title and origin mark shown), `npm run verify`. Browser check at 1280×800 with stand-in data.
+
+Needs the owner's validation: real Pokémon with ribbons, marks and origin symbols from actual saves (Gen 3 contest ribbons, a Gen 6+ or HOME-era record if any), the native window, dark mode of the origin symbol, and whether box icons read well at Steam Deck size. Missing coverage is listed in `ASSET_SOURCES.md` (Gen 9, alternate forms, three origin marks, 13 newer ribbons and marks).
+
+## Production interface from the wireframe (2026-11-28)
+
+Branch `feature/wireframe-ui`, cut from `feature/first-run-setup` (PR 4, not yet merged) so the setup wizard is kept. Replaces the rejected cartridge look with the "Trainer's PC" system in `DESIGN.md`.
+
+Done: compact sidebar shell; Home (time-of-day greeting, game hero scene with its cover Pokémon, playthrough dots, library row, Bank sprites, quick actions); Games (console filters, search, grid/list, sort by name or recent, favourites kept on this device); game page (hero, Overview/Saves/Activity/Compatibility tabs with export, update, backups, new playthrough, other playthroughs, the `compatibility` catalog read-only); Add Game page (browse, drop, supported consoles with real emulator state); Pokémon storage (6×5 box with sliding box switch, shiny/protected filters, sort, inspector with favourite and protect toggles through `set_pokemon_notes`, View Profile); Pokémon profile (`pokemon_profile`: overview, radar stats with IV/EV table, moves, ribbons and marks, observed journey, notes); Transfer route header, inspector with types and View Profile, Poké Ball catch only after `apply_batch` succeeds; Settings tabs; LivingDex (species held in the Bank only) and Event Center (planned, nothing activatable). Shared art in `src/art.tsx`, game data in `src/games.ts`, sidebar in `src/shell/Sidebar.tsx`.
+
+Verified: interface tests 19/19 (two new: celebration only after commit; console filter and planned Events). Visual check in the in-app browser at 1280×800 with generated stand-in data injected at runtime (`.local/preview/mock.js`, ignored): Home, Games, game page, Add Game, Pokémon, profile and journey, Transfer (dark), Settings. Not checked: the native Tauri window, 800×600 and 1920×1080, controller input, a real drop, real sprites from a user folder.
+
+Follow-up (same branch): Transfer can choose several Pokémon (Cmd/Ctrl/Shift-click or Select Several for touch and controller) and stages them into the next free slots, still only staging. LivingDex is now real for the Bank: nine regional tabs, progress bar, owned species in colour, missing ones faded with their number, and a region-complete badge only when every species is held. Tests 21/21; checked in the browser at 800×600, 1280×800 and 1920×1080 with stand-in data.
+
+Not done from the directive: folders/Smart Boxes in storage, multi-select on the Pokémon screen, box wallpapers, per-game playtime (the host does not record it), historical evolution sprites in the journey (no recorded data), ribbon artwork (none with known rights; a generic award icon is used), sounds, sync animation (sync does not exist), LivingDex forms and acquisition guides.
+
 ## DS validation and lockfile resolution
 
 Compatibility worktree: ten Rust tests pass after adding DS header checksum,
@@ -116,7 +226,7 @@ Verified: Rust 13/13 (new: game-to-save linking; Platinum identified from its he
 
 Gaps: cancelling the review of a new game's first save keeps the file in `new-games/` with no way back in the interface yet; the compatibility catalog is not wired; region/hack identification relies on header codes only.
 
-Design: the user rejected the Game Boy Color cartridge look (whole concept, too sparse, preferred the earlier Apple Games style) and parked design work. `DESIGN.md` still describes it until a new direction is chosen.
+Design: the user rejected the Game Boy Color cartridge look. Superseded on 2026-11-28 by the wireframe-based production interface above.
 
 ## Transfer page Pokémon summary (2026-11-27)
 
@@ -137,6 +247,24 @@ Host method `pokemon_profile {atlasId}` (allowlisted) returns one permanent Pok�
 Verified: host 28/28 (new: profile from Bank and from a save after withdrawal, journey steps, move details, unknown id refused).
 
 Gaps: no ribbon descriptions or requirements (PKForge and PKHeX carry names only; a sourced dataset is needed, not invented text); no archived or historical attributes from PKForge's Pokémon History yet; evolutions, level milestones and ribbon events are not recorded as journey steps (Atlas only records its own moves; detecting them needs before/after comparison on save updates); radar chart and Ribbon Master progress are interface work.
+
+## melonDS on every desktop platform (2026-11-28)
+
+melonDS sessions now run isolated on macOS, Windows, Linux and Steam Deck (previously macOS only), with the same private-configuration rule per platform (see EMULATOR_MANUAL_TESTS.md). Discovery adds the Flathub app (`net.kuribo64.melonDS`) and a user-chosen location (Settings > melonDS > Locate…, stored in `device-config/emulators.json`, validated as melonDS). Upstream facts recorded in UPSTREAM.md. Branch `feature/melonds-everywhere`.
+
+Verified: Rust 15/15 (new: located melonDS found and other programs refused; Linux settings stay in the session), interface 16/16, `npm run verify`. **Blocker:** melonDS is not installed here (the Homebrew cask is disabled for failing Gatekeeper), so no session has run on any platform; the owner installs it from the official site and runs the manual steps.
+
+## First-run setup (2026-11-28)
+
+An EmuDeck-style setup opens on first run (and from Settings > Setup > Run setup…): 1) emulators: mGBA and melonDS with purpose, Ready/Not found and path, how each is isolated, a Download page button (official site, opened in the browser), Locate… (now mGBA as well as melonDS) and Flatpak/Gatekeeper notes; 2) games and saves: choose a folder, Atlas lists game files (game library header checks) and saves (by extension and size, not opened), the user ticks games to add and reviews each save through the existing import review; 3) Finish setup (`device-config/setup.json`). Nothing is downloaded, installed or added without the user. The screen uses existing plain styles only (design parked).
+
+Update (same day, user feedback with EmuDeck screenshots): setup is now a step wizard (Device → Emulators → Games and saves → Done, Back/Next) with selectable tiles; the detected device is preselected and only changes install guidance. Settings has Go to setup as its first row. Emulators can be downloaded from setup (user request): `emulator_install.rs` fetches only pinned official release files (mGBA 0.10.5, melonDS 1.1) or installs from Flathub, after the user confirms file, source and size; exact size and (melonDS) SHA-256 are checked, nothing is overwritten, and macOS keeps the quarantine mark so Gatekeeper still checks on first open. Rust 22/22 (new: pinned files only, wrong size/checksum refused, install from a locally built disk image and zip keeps quarantine and never overwrites). Not yet run against the real downloads; mGBA publishes no checksums.
+
+Files: `apps/desktop/src-tauri/src/{setup.rs,emulator_install.rs,launcher.rs,game_library.rs,main.rs}`, `apps/desktop/src/{api.ts,App.tsx,App.test.tsx,screens/Setup.tsx,screens/Preferences.tsx}`. Branch `feature/first-run-setup`, cut from `feature/melonds-everywhere` (PR #3) because Locate… exists only there; it rebases onto `main` once PR #3 lands.
+
+Verified: Rust 19/19 (new: scan lists games and saves, adds nothing, skips links, hidden folders and Atlas's data, leaves the save's bytes and date unchanged; scan ids resolve only to their kind; Steam Deck from os-release; setup report has official pages and honest isolation; mGBA located and melonDS refused as mGBA), interface 17/17 (new: first run, only the Pokémon game ticked, add and import only after confirming, finish), `npm run verify`. Both download pages answered 200 on 2026-11-28.
+
+**Not verified:** the setup screen in the native window, the folder picker, opening the browser, real SteamOS detection, controllers. Isolation is unchanged (mGBA uses the user's own settings with a redirected save folder; melonDS sessions get private settings). melonDS controller mappings are not kept between sessions.
 
 ## One file per game (2026-11-27)
 

@@ -2,6 +2,8 @@
 
 Transfers write only Atlas's managed copies, through PKForge's safe writer, after a preview tied to the save hash, with a journal and startup recovery (`API_CONTRACT.md`, `DATA_SCHEMA.md`). Update-from-file replaces only Atlas's working copy: same game and trainer; refused if a banked Pokémon appears in it (boxes or party, party read for detection only) or if a Pokémon recorded in another save appears while that save still holds it; Pokémon Atlas moved there that are absent are listed for confirmation; current copy backed up; journaled.
 
+Before any move is previewed or written, the host reopens the bytes it would write and refuses unless they hold exactly the expected number of boxed Pokémon.
+
 Export writes the working copy to a new file only and never replaces any file. In-place writes to external or original saves remain disabled until a transaction design, interruption tests and in-game validation exist.
 
 ## Product transfer and preservation rules (targets, not implemented unless stated above)
@@ -12,3 +14,8 @@ Export writes the working copy to a new file only and never replaces any file. I
 - Technically compatible routes outside Pokémon HOME may be offered, clearly separated from official legality. Never falsify encounter data or provenance.
 - ROM-hack initial targets: Crystal Clear, FireRed & LeafGreen Plus, Renegade Platinum Classic, Blaze Black 2 Redux Classic. Verify exact versions; ROM-hack provenance is permanent.
 - The backend, not only the UI, blocks generation, stat editing, shiny toggles, cloning, item creation, encounter manipulation, legalization and manual ribbons.
+
+## Releasing
+
+Release is an ownership change and follows the transfer rules: a save release is reviewed by the host, written in one scoped write after a backup, journaled and recoverable. Released Pokémon are kept in Atlas's Released store with their identity until the player restores them or deletes them for good. A deleted Pokémon's identity is kept, so the same Pokémon found again in an old save is refused instead of being taken in as new. Protected Pokémon cannot be released.
+

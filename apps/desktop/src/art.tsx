@@ -1,139 +1,115 @@
+/**
+ * Atlas's own drawings (Poké Ball, scenery, handheld, covers) plus the one place bundled game art is read.
+ * Pokémon artwork is only ever the sprite or icon files the app already has; nothing here imitates one.
+ */
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
-import { Plus } from 'lucide-react';
 import { loadGameIcon } from './api';
+import { Sprite } from './components';
+import { lookFor } from './games';
 
-/** Each game's plastic: a light and a dark tone. */
-type Look = [string, string];
-const LOOKS: Record<string, Look> = {
-  Emerald: ['#34d399', '#064e3b'], Ruby: ['#f87171', '#7f1d1d'], Sapphire: ['#60a5fa', '#1e3a8a'],
-  FireRed: ['#fb923c', '#991b1b'], LeafGreen: ['#a3e635', '#14532d'],
-  Red: ['#f87171', '#7f1d1d'], Blue: ['#60a5fa', '#1e3a8a'], Yellow: ['#fde047', '#a16207'],
-  Gold: ['#fbbf24', '#78350f'], Silver: ['#cbd5e1', '#334155'], Crystal: ['#67e8f9', '#155e75'],
-  Platinum: ['#c4b5fd', '#3b2f73'], Diamond: ['#7dd3fc', '#1e3a5f'], Pearl: ['#f9a8d4', '#6b2150'],
-  HeartGold: ['#fcd34d', '#92400e'], SoulSilver: ['#e2e8f0', '#475569'],
-  Black: ['#9ca3af', '#18181b'], White: ['#f5f5f4', '#78716c'], 'Black 2': ['#a1a1aa', '#1e1b4b'], 'White 2': ['#fafaf9', '#9f1239'],
-  X: ['#38bdf8', '#0c4a6e'], Y: ['#fb7185', '#881337'], 'Omega Ruby': ['#ef4444', '#450a0a'], 'Alpha Sapphire': ['#3b82f6', '#172554'],
-  Sun: ['#fdba74', '#9a3412'], Moon: ['#a78bfa', '#2e1065'], 'Ultra Sun': ['#f59e0b', '#7c2d12'], 'Ultra Moon': ['#e879f9', '#581c87'],
-  "Let's Go Pikachu": ['#facc15', '#854d0e'], "Let's Go Eevee": ['#d6a26b', '#6b3f1d'],
-  Sword: ['#22d3ee', '#164e63'], Shield: ['#f43f5e', '#7f1d1d'],
-  'Brilliant Diamond': ['#93c5fd', '#1e3a8a'], 'Shining Pearl': ['#fbcfe8', '#831843'], 'Legends Arceus': ['#e7d7a8', '#57452a'],
-  Scarlet: ['#f97316', '#7c2d12'], Violet: ['#c084fc', '#3b0764'],
+/** rock: working · catch: a confirmed success clicking shut · idle: still */
+export function PokeBall({ size = 24, mood = 'idle' }: { size?: number; mood?: 'idle' | 'rock' | 'catch' }) {
+  return <span className={`ball ${mood}`} style={{ width: size, height: size }} aria-hidden="true">
+    <svg viewBox="0 0 32 32" width={size} height={size}>
+      <circle cx="16" cy="16" r="14" fill="#fff" />
+      <path d="M2 16a14 14 0 0 1 28 0Z" fill="#e0354b" />
+      <path d="M2 16h28" stroke="#2a2630" strokeWidth="2.6" />
+      <circle cx="16" cy="16" r="14" fill="none" stroke="#2a2630" strokeWidth="2.2" />
+      <circle cx="16" cy="16" r="4.6" fill="#fff" stroke="#2a2630" strokeWidth="2.4" />
+      <path d="M7 11a10 10 0 0 1 6-6" stroke="#fff9" strokeWidth="2" fill="none" strokeLinecap="round" />
+    </svg>
+    {mood === 'catch' && <span className="burst"><i /><i /><i /><i /><i /><i /></span>}
+  </span>;
+}
+
+export type Daytime = 'dawn' | 'day' | 'dusk' | 'night';
+export const daytime = (hour = new Date().getHours()): Daytime =>
+  hour < 5 || hour >= 20 ? 'night' : hour < 9 ? 'dawn' : hour < 17 ? 'day' : 'dusk';
+const SKIES: Record<Daytime, [string, string]> = {
+  dawn: ['#f7b7a3', '#fde8c9'], day: ['#63b3ee', '#cdeeff'], dusk: ['#6e5aa8', '#f4a577'], night: ['#121a3d', '#34457a'],
 };
-// Names are matched like the icon files: case, spaces and punctuation are ignored.
-const key = (name: string) => name.toLowerCase().replace(/[^a-z0-9]/g, '');
-const BY_KEY = new Map(Object.entries(LOOKS).map(([name, look]) => [key(name), look]));
-// "FireRed / LeafGreen" takes the first name's look.
-export const lookFor = (game: string | null | undefined): Look => BY_KEY.get(key(game?.split('/')[0] ?? '')) ?? ['#818cf8', '#312e81'];
+
+/** An original landscape: sky for the time of day, drifting clouds, hills tinted by the game, sea and pixel grass. */
+export function Scene({ accent = '#2f9e77', deep = '#0d4a36', time = daytime() }: { accent?: string; deep?: string; time?: Daytime }) {
+  const [top, low] = SKIES[time];
+  const night = time === 'night';
+  const cloud = night ? '#8d9ad0' : '#fff';
+  return <div className="scene" aria-hidden="true" style={{ background: `linear-gradient(${top}, ${low} 70%)` }}>
+    <svg className="sky" viewBox="0 0 800 300" preserveAspectRatio="xMidYMid slice">
+      {night && <g fill="#fff">{[[60, 40], [150, 80], [260, 30], [330, 96], [470, 44], [560, 90], [700, 34], [760, 110], [410, 130]].map(([x, y], i) =>
+        <circle key={i} className="star" cx={x} cy={y} r={i % 3 ? 1.4 : 2.2} />)}</g>}
+      <circle cx="640" cy={time === 'day' ? 62 : 110} r="30" fill={night ? '#f2f0d8' : '#fff3b8'} opacity=".95" />
+      <g className="cloud slow" fill={cloud} opacity={night ? .25 : .85}><path d="M90 96c4-22 36-26 46-8 10-18 44-12 44 8 20-2 24 22 4 22H84c-20 0-16-22 6-22Z" /></g>
+      <g className="cloud" fill={cloud} opacity={night ? .18 : .7}><path d="M430 60c3-14 24-17 30-5 7-12 30-8 30 5 14-1 16 15 3 15h-67c-13 0-11-15 4-15Z" /></g>
+    </svg>
+    <svg className="land" viewBox="0 0 800 180" preserveAspectRatio="xMidYMax slice">
+      <path d="M0 120 130 42l70 62 96-84 130 108 90-52 104 56 90-70 90 66v52H0Z" fill={deep} opacity=".45" />
+      <path d="M0 132c90-44 190-40 290-8s170 28 270-14 170-30 240-6v76H0Z" fill={accent} opacity=".92" />
+      <path d="M0 150c120-26 230 6 330 12s200-34 300-30 130 22 170 18v30H0Z" fill={deep} />
+      <g fill="#fff" opacity=".28"><rect className="glint" x="360" y="140" width="34" height="3" /><rect className="glint late" x="430" y="150" width="22" height="3" /><rect className="glint" x="300" y="156" width="18" height="3" /></g>
+      <g className="grass" fill={accent}>{[24, 66, 118, 596, 648, 700, 752].map(x =>
+        <path key={x} d={`M${x} 180v-14h4v6h4v-12h4v10h4v-8h4v18Z`} />)}</g>
+    </svg>
+  </div>;
+}
+
+/** The game's cover Pokémon, drawn from the sprite files. Without them, nothing. */
+export function Mascot({ species, className = 'mascot' }: { species: number; className?: string }) {
+  if (!species) return null;
+  return <span className={className} aria-hidden="true">
+    <Sprite look={{ species, form: 0, shiny: false, gender: 0, speciesName: '' }} />
+  </span>;
+}
 
 const icons = new Map<string, Promise<string | null>>();
-
-/** The game's own art if Atlas has it, else the fallback the caller prints (never a stand-in drawing). */
-export function GameIcon({ game, fallback }: { game: string | null | undefined; fallback: ReactNode }) {
-  const [source, setSource] = useState<string | null>(null);
-  const [pixel, setPixel] = useState(false);
+/** The game's own art (the icon set in art/game-icons) as a data URI; null when Atlas has none, undefined while loading. */
+export function useGameArt(game: string | null | undefined) {
+  const [source, setSource] = useState<string | null>();
   useEffect(() => {
     let live = true;
-    setSource(null);
-    if (!game) return;
+    setSource(undefined);
+    if (!game) { setSource(null); return; }
     if (!icons.has(game)) icons.set(game, Promise.resolve(loadGameIcon(game)).catch(() => null));
     void icons.get(game)!.then(found => { if (live) setSource(found ?? null); });
     return () => { live = false; };
   }, [game]);
+  return source;
+}
+
+/** The game's own art if Atlas has it, else the fallback the caller supplies. */
+export function GameIcon({ game, fallback }: { game: string | null | undefined; fallback: ReactNode }) {
+  const source = useGameArt(game);
+  const [pixel, setPixel] = useState(false);
   return source
     ? <img className={pixel ? 'game-icon pixel' : 'game-icon'} src={source} alt="" draggable={false} onLoad={e => setPixel(e.currentTarget.naturalWidth <= 64)} />
     : <>{fallback}</>;
 }
 
-/** A game as a cartridge: a shell in the game's colour, grip ridges, and the game's art on the label. */
-export function Cartridge({ game, blank }: { game?: string | null; blank?: boolean }) {
-  const [light, dark] = lookFor(game);
-  return <span className={blank ? 'cart blank' : 'cart'} style={blank ? undefined : { '--l': light, '--d': dark } as CSSProperties} aria-hidden="true">
-    <span className="ridges" />
-    <span className="label">{blank ? <img className="mark-on-label" src="/atlas-logo.png" alt="" />
-      : <GameIcon game={game} fallback={<span className="sticker">{game}</span>} />}</span>
+export const gameVars = (game: string | null | undefined) => {
+  const look = lookFor(game);
+  return { '--game': look.accent, '--game-deep': look.deep } as CSSProperties;
+};
+
+/** A cover: the game's icon, or a composed one from its colour, its cover Pokémon and its name. */
+export function Cover({ game, small }: { game: string | null | undefined; small?: boolean }) {
+  const look = lookFor(game);
+  return <span className={small ? 'cover small' : 'cover'} style={gameVars(game)} aria-hidden="true">
+    <GameIcon game={game} fallback={<span className="composed">
+      <svg viewBox="0 0 100 40" preserveAspectRatio="none"><path d="M0 22C20 4 38 8 55 20s30 8 45-6v26H0Z" /></svg>
+      <Mascot species={look.mascot} />
+      {!small && <span className="lettering">{game}</span>}
+    </span>} />
   </span>;
 }
 
-// Matches the games the native launcher accepts.
-const MGBA = new Set(['Red', 'Blue', 'Yellow', 'Gold', 'Silver', 'Crystal', 'Ruby', 'Sapphire', 'Emerald', 'FireRed', 'LeafGreen']);
-const MELONDS = new Set(['Diamond', 'Pearl', 'Platinum', 'HeartGold', 'SoulSilver', 'Black', 'White', 'Black 2', 'White 2']);
-export type Emulators = { mgba: boolean; melonds: boolean };
-
-/** Which emulator plays this game here, or why none can. */
-export function emulatorFor(game: string | null | undefined, emulators: Emulators) {
-  const names = game?.split('/').map(n => n.trim()) ?? [];
-  if (names.length && names.every(n => MGBA.has(n))) return emulators.mgba ? 'mGBA' : 'mGBA not installed';
-  if (names.length && names.every(n => MELONDS.has(n))) return emulators.melonds ? 'melonDS (experimental)' : 'melonDS not installed';
-  return 'No emulator yet';
-}
-export const runnable = (runs: string) => runs === 'mGBA' || runs === 'melonDS (experimental)';
-
-const relative = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' });
-/** "2 hours ago", "yesterday", "3 weeks ago". */
-export function playedAgo(at: number, now = Date.now()) {
-  const minutes = Math.round((at - now) / 60000);
-  for (const [unit, size] of [['week', 10080], ['day', 1440], ['hour', 60]] as const)
-    if (Math.abs(minutes) >= size) return relative.format(Math.round(minutes / size), unit);
-  return Math.abs(minutes) < 1 ? 'just now' : relative.format(minutes, 'minute');
-}
-
-type SaveLike = { id: string; name: string; game: string | null; session?: string | null };
-type FileLike = { file: string | null; found: boolean; lastPlayed: number | null };
-
-/** One short line of state under a game: only what the player needs to know. */
-export function status(save: SaveLike, file: FileLike | undefined, emulator: Emulators) {
-  if (save.session) return 'Session still open';
-  const runs = emulatorFor(save.game, emulator);
-  if (!runnable(runs)) return runs;
-  if (!file?.found) return file?.file ? 'Game file missing' : 'Needs your game file';
-  return file.lastPlayed ? `Played ${playedAgo(file.lastPlayed)}` : 'Ready to play';
-}
-
-/** A field in the game's own plastic with its cartridge seated in the slot. Without a game, a blank cartridge. */
-export function ConsoleField({ game, label, children }: { game?: string | null; label: string; children: ReactNode }) {
-  const [light, dark] = lookFor(game);
-  return <section className={game === undefined ? 'console vacant' : 'console'} aria-label={label}
-    style={game === undefined ? undefined : { '--l': light, '--d': dark } as CSSProperties}>
-    <Cartridge key={game ?? ''} game={game} blank={game === undefined} />
-    <div className="console-text">{children}</div>
-  </section>;
-}
-
-/** A game standing on the shelf. The save name appears only to tell two of the same game apart. */
-export function GameSlot({ save, saves, file, emulator, open }: {
-  save: SaveLike; saves: SaveLike[]; file?: FileLike; emulator: Emulators; open: (id: string) => void;
-}) {
-  const twin = saves.filter(s => s.game === save.game).length > 1;
-  const line = status(save, file, emulator);
-  return <button className="slot" onClick={() => open(save.id)} aria-label={`${save.game}, ${save.name}, ${line}`}>
-    <Cartridge game={save.game} /><span className="ledge" />
-    <span className="title">{save.game}{twin && <small> · {save.name}</small>}</span>
-    <small>{line}</small>
-  </button>;
-}
-
-export function AddSlot({ busy, add }: { busy: boolean; add: () => void }) {
-  return <button className="slot add" disabled={busy} onClick={add} aria-label="Add a game">
-    <span className="cart blank"><span className="ridges" /><span className="label"><Plus size={26} /></span></span>
-    <span className="ledge" /><span className="title">Add Game</span>
-  </button>;
-}
-
-type RomLike = { id: string; title: string; game: string | null; found: boolean };
-/** One line of state for a game file that has no save yet. */
-export function newGameStatus(rom: RomLike, emulators: Emulators) {
-  if (!rom.found) return 'Game file missing';
-  if (!rom.game) return 'Not a game Atlas recognises';
-  const runs = emulatorFor(rom.game, emulators);
-  return runnable(runs) ? 'No save yet' : runs;
-}
-
-/** A game file on the shelf that has no playthrough yet. */
-export function NewGameSlot({ rom, emulators, open }: { rom: RomLike; emulators: Emulators; open: (id: string) => void }) {
-  const line = newGameStatus(rom, emulators);
-  return <button className="slot" onClick={() => open(rom.id)} aria-label={`${rom.game ?? rom.title}, new game, ${line}`}>
-    <Cartridge game={rom.game ?? rom.title} /><span className="ledge" />
-    <span className="title">{rom.game ?? rom.title}</span>
-    <small>{line}</small>
-  </button>;
+/** An original handheld, used while a game is being added and where there are none yet. */
+export function Handheld({ size = 96, busy }: { size?: number; busy?: boolean }) {
+  return <svg className={busy ? 'handheld busy' : 'handheld'} width={size} height={size * .64} viewBox="0 0 100 64" aria-hidden="true">
+    <rect x="1" y="1" width="98" height="62" rx="16" className="shell" />
+    <rect x="29" y="9" width="42" height="34" rx="4" className="screen" />
+    <path d="M29 36c10-9 18-6 24-1s12 2 18-4v8a4 4 0 0 1-4 4H33a4 4 0 0 1-4-4Z" className="hill" />
+    <path d="M13 24h5v-5h6v5h5v6h-5v5h-6v-5h-5Z" className="keys" />
+    <circle cx="80" cy="31" r="4.5" className="keys" /><circle cx="89" cy="22" r="4.5" className="keys" />
+    <rect x="39" y="50" width="9" height="4" rx="2" className="keys" /><rect x="52" y="50" width="9" height="4" rx="2" className="keys" />
+  </svg>;
 }

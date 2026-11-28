@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Platform-independent half of the iPhone app: Atlas's host in process, bundled art, game library and the
+       command bridge. Tested on the Mac (tests/Atlas.Mobile.Tests); the iOS project adds only pickers and the web view. -->
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- The desktop host's files, unchanged. Program.cs is the desktop's stdin/stdout entry and is not used here. -->
+    <Compile Include="../../../services/Atlas.Sidecar/*.cs" Exclude="../../../services/Atlas.Sidecar/Program.cs" Link="Host/%(Filename)%(Extension)" />
+    <ProjectReference Include="../../../upstream/PKForge/src/PKForge.Domain/PKForge.Domain.csproj" />
+    <ProjectReference Include="../../../upstream/PKForge/src/PKForge.Engine/PKForge.Engine.csproj" />
+    <ProjectReference Include="../../../upstream/PKForge/src/PKForge.Infrastructure/PKForge.Infrastructure.csproj" />
+  </ItemGroup>
+</Project>

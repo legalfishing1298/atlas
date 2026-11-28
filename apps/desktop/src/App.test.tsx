@@ -1,15 +1,16 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { addGame, chooseRom, confirmImport, confirmUpdate, emulatorStatus, exportSave, gameFiles, gameLibrary, loadSprite, playGame, playNew, prepareUpdate, request } from './api';
+import { addGame, addScannedGames, downloadEmulator, emulatorDownloadPlan, finishSetup, reviewScannedSave, scanFolder, setupStatus, chooseRom, confirmImport, confirmUpdate, emulatorStatus, exportSave, gameFiles, gameLibrary, loadSprite, playGame, playNew, pokemonProfile, prepareUpdate, request } from './api';
 import { App } from './App';
 
 vi.mock('./api', () => ({
   request: vi.fn(), prepareImport: vi.fn(), confirmImport: vi.fn(), cancelImport: vi.fn(),
   spritePackStatus: vi.fn(), chooseSpritePack: vi.fn(), loadSprite: vi.fn(), exportSave: vi.fn(), prepareUpdate: vi.fn(), confirmUpdate: vi.fn(),
   emulatorStatus: vi.fn(), gameFiles: vi.fn(), chooseRom: vi.fn(), playGame: vi.fn(), finishSession: vi.fn(), discardSession: vi.fn(),
-  setFullscreen: vi.fn(), isFullscreen: vi.fn(), loadGameIcon: vi.fn(),
-  addGame: vi.fn(), gameLibrary: vi.fn(), playNew: vi.fn(),
-  onGamesAdded: vi.fn(() => Promise.resolve(() => {})), onDropHover: vi.fn(() => Promise.resolve(() => {})),
+  setFullscreen: vi.fn(), isFullscreen: vi.fn(), loadGameIcon: vi.fn(), pokespriteIcon: vi.fn(() => Promise.resolve(null)),
+  addGame: vi.fn(), gameLibrary: vi.fn(), pokemonNotes: vi.fn(() => new Promise(() => {})), setPokemonNotes: vi.fn(), pokemonProfile: vi.fn(), playNew: vi.fn(), locateEmulator: vi.fn(),
+  setupStatus: vi.fn(), finishSetup: vi.fn(), openDownloadPage: vi.fn(), scanFolder: vi.fn(), addScannedGames: vi.fn(), reviewScannedSave: vi.fn(), emulatorDownloadPlan: vi.fn(), downloadEmulator: vi.fn(),
+  isNative: vi.fn(() => false), onGamesAdded: vi.fn(() => Promise.resolve(() => {})), onDropHover: vi.fn(() => Promise.resolve(() => {})),
 }));
 
 const mon = { slot: 0, species: 133, form: 0, gender: 0, speciesName: 'Eevee', nickname: 'EEVEE', level: 20, shiny: false };
@@ -31,6 +32,7 @@ beforeEach(() => {
   vi.mocked(emulatorStatus).mockResolvedValue({ available: true, name: 'mGBA' });
   vi.mocked(gameFiles).mockResolvedValue({});
   vi.mocked(gameLibrary).mockResolvedValue([]);
+  vi.mocked(setupStatus).mockResolvedValue({ completed: true, platform: 'macos', steamDeck: false, emulators: [] });
   vi.mocked(playGame).mockReset();
   vi.mocked(chooseRom).mockReset();
   vi.mocked(request).mockReset();
@@ -49,7 +51,7 @@ afterEach(cleanup);
 async function openTransfer() {
   render(<App />);
   await screen.findByRole('button', { name: 'View Game' });
-  fireEvent.click(screen.getByRole('button', { name: 'Transfers' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Transfer' }));
   return screen.findByRole('button', { name: 'Eevee, save slot 1' });
 }
 async function stage() {
@@ -124,10 +126,10 @@ it('shows real stored facts and carries the selection into a transfer', async ()
   state = { saves, bank: { boxCount: 1, entries: [stored] }, operations: [], needsAttention: false };
   render(<App />);
   await screen.findByRole('button', { name: 'View Game' });
-  fireEvent.click(screen.getByRole('button', { name: 'Collection' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Pokémon' }));
   fireEvent.click(await screen.findByRole('button', { name: 'Eevee, Bank slot 1' }));
-  expect(await screen.findByText('Tackle')).toBeInTheDocument();
-  expect(screen.getByRole('heading', { name: 'Journey' })).toBeInTheDocument();
+  expect(await screen.findByText('Run Away')).toBeInTheDocument();
+  expect(screen.getByText('Hardy')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Move to a save…' }));
   expect(await screen.findByText('Choose a save slot for Eevee.')).toBeInTheDocument();
 });
@@ -200,7 +202,6 @@ it('adds a game file and shows it without inventing a save', async () => {
   fireEvent.click(await screen.findByRole('button', { name: 'Add a Game' }));
   expect(await screen.findByText('Added POKEMON PL.')).toBeInTheDocument();
   // No emulator for DS here, so it is listed honestly and not offered as playable.
-  fireEvent.click(screen.getByRole('button', { name: 'Library' }));
   fireEvent.click(await screen.findByRole('button', { name: 'Platinum, new game, melonDS not installed' }));
   expect(screen.getByRole('button', { name: 'Start New Game' })).toBeDisabled();
   expect(calls('import_save')).toHaveLength(0);
@@ -232,4 +233,186 @@ it('summarises the selected Pokémon from the host and its own dry run', async (
   expect(await screen.findByText('Held item goes to escrow.')).toBeInTheDocument();
   expect(calls('preview_batch')[0]![1]).toMatchObject({ saveId: 's1', expectedHash: 'abc', moves: [{ kind: 'deposit', box: 0, slot: 0 }] });
   expect(calls('apply_batch')).toHaveLength(0);
+});
+
+it('first run guides setup and adds nothing until the user confirms each game and save', async () => {
+  const melon = { name: 'melonDS' as const, purpose: 'Nintendo DS', consoles: ['Nintendo DS'], available: false, path: null, located: false,
+    downloadUrl: 'https://melonds.kuribo64.net/downloads.php', flatpak: 'net.kuribo64.melonDS', fullscreen: true,
+    controller: 'Defaults.', isolation: 'Private settings per session.', gameplayVerifiedOn: [] };
+  vi.mocked(setupStatus).mockResolvedValue({ completed: false, platform: 'macos', steamDeck: false, emulators: [melon] });
+  vi.mocked(scanFolder).mockResolvedValue({ folder: '/Games', truncated: false, skipped: ['broken.gba: No supported game header'],
+    games: [{ id: 'g0', file: 'FireRed.gba', title: 'POKEMON FIRE', console: 'Game Boy Advance', game: 'FireRed', inLibrary: false },
+      { id: 'g1', file: 'Tetris.gb', title: 'TETRIS', console: 'Game Boy', game: null, inLibrary: false }],
+    saves: [{ id: 's2', file: 'FireRed.sav', bytes: 131072, besideGame: 'FireRed' }] });
+  vi.mocked(addScannedGames).mockResolvedValue({ added: [{ title: 'POKEMON FIRE' }], errors: [] });
+  vi.mocked(reviewScannedSave).mockResolvedValue({ token: 't9', filename: 'FireRed.sav', duplicate: false, review: { gameName: 'FireRed / LeafGreen', trainer: 'RED' } });
+  vi.mocked(confirmImport).mockResolvedValue(state as never);
+  render(<App />);
+  await screen.findByRole('heading', { name: 'Set up Atlas' });
+  // The detected device is preselected; choosing another only changes the install guidance.
+  await waitFor(() => expect(screen.getByRole('button', { name: /Mac/ }).getAttribute('aria-pressed')).toBe('true'));
+  fireEvent.click(screen.getByRole('button', { name: /Steam Deck/ }));
+  fireEvent.click(screen.getByRole('button', { name: /Next/ }));
+  await screen.findByRole('heading', { name: 'Emulators for Steam Deck' });
+  fireEvent.click(screen.getByRole('button', { name: /melonDS/ }));
+  expect(screen.getByText('Not yet tested in play on any platform.')).toBeTruthy();
+  expect(screen.getByText(/flatpak install flathub net\.kuribo64\.melonDS/)).toBeTruthy();
+  // Download shows the file, source and size first; nothing is fetched until the user confirms.
+  vi.mocked(emulatorDownloadPlan).mockResolvedValue({ name: 'melonDS', method: 'download', file: 'melonDS-1.1-macOS-universal.zip', version: '1.1',
+    source: 'https://github.com/melonDS-emu/melonDS/releases/download/1.1/melonDS-1.1-macOS-universal.zip', bytes: 24378474,
+    destination: '/Users/x/Applications/melonDS.app', check: 'SHA-256 published with the release' });
+  vi.mocked(downloadEmulator).mockResolvedValue({ installed: true, message: 'melonDS is installed in your Applications folder.' });
+  fireEvent.click(screen.getByRole('button', { name: 'Download' }));
+  await screen.findByText('melonDS-1.1-macOS-universal.zip');
+  expect(screen.getByText(/23\.2 MB/)).toBeTruthy();
+  expect(downloadEmulator).not.toHaveBeenCalled();
+  fireEvent.click(within(screen.getByRole('dialog', { hidden: true })).getByRole('button', { name: 'Download', hidden: true }));
+  await screen.findByText('melonDS is installed in your Applications folder.');
+  expect(downloadEmulator).toHaveBeenCalledWith('melonDS');
+  fireEvent.click(screen.getByRole('button', { name: /Next/ }));
+  fireEvent.click(await screen.findByRole('button', { name: /Choose folder…/ }));
+  await screen.findByText('Games (2)');
+  expect(screen.getByRole('button', { name: /FireRed/ }).getAttribute('aria-pressed')).toBe('true');
+  expect(screen.getByRole('button', { name: /TETRIS/ }).getAttribute('aria-pressed')).toBe('false');
+  // Only the recognised Pokémon game starts ticked, and nothing is added before Add.
+  expect(addScannedGames).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Add 1 to Library' }));
+  await waitFor(() => expect(addScannedGames).toHaveBeenCalledWith(['g0']));
+  await screen.findByText("Already in your Library");
+  fireEvent.click(screen.getByRole('button', { name: 'Review…' }));
+  await screen.findByText('FireRed / LeafGreen · Trainer RED');
+  expect(confirmImport).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+  await waitFor(() => expect(confirmImport).toHaveBeenCalledWith('t9', 'FireRed'));
+  await screen.findByRole('heading', { name: 'Games and saves' });
+  fireEvent.click(screen.getByRole('button', { name: /Next/ }));
+  await screen.findByText('POKEMON FIRE');
+  expect(finishSetup).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Finish setup' }));
+  await waitFor(() => expect(finishSetup).toHaveBeenCalled());
+});
+
+it('confirms a transfer with the Poké Ball only after the host commits it', async () => {
+  await review();
+  expect(document.querySelector('.ball.catch')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Move 1 Pokémon' }));
+  expect(await screen.findByText('Moved 1 Pokémon.')).toBeInTheDocument();
+  expect(document.querySelector('.ball.catch')).not.toBeNull();
+});
+
+it('filters the game library by console and keeps planned sections honest', async () => {
+  vi.mocked(gameLibrary).mockResolvedValue([platinum]);
+  render(<App />);
+  await screen.findByRole('button', { name: 'View Game' });
+  fireEvent.click(screen.getByRole('button', { name: 'Games' }));
+  fireEvent.click(await screen.findByRole('button', { name: /^DS/ }));
+  expect(screen.getByRole('button', { name: /Platinum, new game/ })).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /Emerald, Hoenn/ })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Events' }));
+  expect(await screen.findByText(/Nothing can be activated yet/)).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /Activate/ })).not.toBeInTheDocument();
+});
+
+it('stages several chosen Pokémon together without calling the backend', async () => {
+  fireEvent.click(await openTransfer());
+  await screen.findByText('Can move to the Atlas Bank.');
+  const checks = calls('preview_batch').length;
+  fireEvent.click(screen.getByRole('button', { name: 'Select several' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Eevee, save slot 1' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Store 1 in the Bank' }));
+  expect(await screen.findByRole('button', { name: 'Apply 1 move…' })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Eevee staged into Bank slot 1' })).toBeInTheDocument();
+  expect(calls('preview_batch')).toHaveLength(checks);
+  expect(calls('apply_batch')).toHaveLength(0);
+});
+
+it('counts the LivingDex only from Pokémon actually in the Bank', async () => {
+  state = { saves, bank: { boxCount: 1, entries: [stored] }, operations: [], needsAttention: false };
+  render(<App />);
+  await screen.findByRole('button', { name: 'View Game' });
+  fireEvent.click(screen.getByRole('button', { name: 'LivingDex' }));
+  expect(await screen.findByText('1 of 1,025 species in your Bank')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: '#0133 Eevee, in your Bank' })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: '#0001, missing' }));
+  expect(screen.getByText('· Not in your Bank yet.', { exact: false })).toBeInTheDocument();
+});
+
+it('shows only the ribbons, marks, title and origin mark the record holds', async () => {
+  state = { saves, bank: { boxCount: 1, entries: [{ ...stored, atlasId: 'a1' }] }, operations: [], needsAttention: false };
+  vi.mocked(pokemonProfile).mockResolvedValue({ ...mon, atlasId: 'a1', where: 'Atlas Bank, box 1', originalTrainer: 'TEST', ivs: [0, 0, 0, 0, 0, 0], evs: [0, 0, 0, 0, 0, 0],
+    nature: 'Hardy', ability: 'Run Away', item: '', moves: [], stats: [], abilityEffect: '', moveDetails: [], journey: [],
+    originGame: 'Sword', originMark: 'Gen8Galar', affixedRibbon: 'RibbonMarkLunchtime', notes: { favorite: false, protected: false, notes: '', tags: [], teams: [] },
+    ribbonList: [{ id: 'RibbonCountG3Cool', name: 'Cool (G3)', isMark: false, earned: true, count: 2, obtainable: true },
+      { id: 'RibbonMarkLunchtime', name: 'Lunchtime Mark', isMark: true, earned: true, count: null, obtainable: true },
+      { id: 'RibbonChampionGalar', name: 'Galar Champion', isMark: false, earned: false, count: null, obtainable: false }] } as never);
+  render(<App />);
+  await screen.findByRole('button', { name: 'View Game' });
+  fireEvent.click(screen.getByRole('button', { name: 'Pokémon' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Eevee, Bank slot 1' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'View Profile' }));
+  // Origin game, origin mark and current location are three separate facts.
+  expect(await screen.findByText('Galar Mark')).toBeInTheDocument();
+  expect(screen.getByText('Sword')).toBeInTheDocument();
+  expect(screen.getByText('Atlas Bank, box 1')).toBeInTheDocument();
+  expect(screen.getByText('Eevee the Peckish')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('tab', { name: 'Ribbons' }));
+  expect(screen.getByRole('button', { name: 'Cool Ribbon, earned' })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Cool Ribbon Super, earned' })).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /Cool Ribbon Hyper/ })).not.toBeInTheDocument();
+  // Not earned and no longer obtainable: not offered as a goal.
+  expect(screen.queryByRole('button', { name: /Galar Champion/ })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Lunchtime Mark, earned' }));
+  expect(screen.getByText('A mark for a peckish Pokémon.')).toBeInTheDocument();
+  expect(screen.getByText(/Shown as its title/)).toBeInTheDocument();
+});
+
+it('releases from the Bank only after confirming, and can restore it', async () => {
+  const releasedEntry = { id: 'r1', atlasId: 'a1', species: 133, speciesName: 'Eevee', nickname: 'EEVEE', level: 20, shiny: false, form: 0, gender: 0, generation: 3, sourceName: 'Hoenn', releasedUtc: '2026-11-28T00:00:00Z' };
+  state = { saves, bank: { boxCount: 1, entries: [{ ...stored, atlasId: 'a1' }] }, released: [], operations: [], needsAttention: false };
+  render(<App />);
+  await screen.findByRole('button', { name: 'View Game' });
+  fireEvent.click(screen.getByRole('button', { name: 'Pokémon' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Eevee, Bank slot 1' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Release…' }));
+  expect(await screen.findByRole('dialog', { name: 'Release Eevee' })).toBeInTheDocument();
+  expect(calls('release_bank')).toHaveLength(0);
+  state = { saves, bank: { boxCount: 1, entries: [] }, released: [releasedEntry], operations: [], needsAttention: false };
+  fireEvent.click(screen.getByRole('button', { name: 'Release' }));
+  expect(await screen.findByText(/Eevee was released/)).toBeInTheDocument();
+  expect(calls('release_bank')).toHaveLength(1);
+  expect(calls('release_bank')[0]![1]).toMatchObject({ bankIds: ['b1'] });
+  fireEvent.click(screen.getByRole('button', { name: /Released/ }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Eevee, released' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Restore to the Bank' }));
+  await waitFor(() => expect(calls('restore_released')).toHaveLength(1));
+  expect(calls('restore_released')[0]![1]).toMatchObject({ releasedIds: ['r1'] });
+  expect(calls('purge_released')).toHaveLength(0);
+});
+
+it('reviews a release from a save and applies exactly that reviewed request', async () => {
+  fireEvent.click(await openTransfer());
+  await screen.findByText('Can move to the Atlas Bank.');
+  fireEvent.click(screen.getByRole('button', { name: 'Release…' }));
+  await screen.findByRole('dialog', { name: 'Release Eevee' });
+  await waitFor(() => expect(calls('preview_batch').some(([, p]) => (p as { moves: { kind: string }[] }).moves[0]!.kind === 'release')).toBe(true));
+  expect(calls('apply_batch')).toHaveLength(0);
+  await screen.findByText(/backs up this save first/);
+  fireEvent.click(screen.getByRole('button', { name: 'Release' }));
+  await waitFor(() => expect(calls('apply_batch')).toHaveLength(1));
+  expect(calls('apply_batch')[0]![1]).toEqual({ operationId: 'op', saveId: 's1', expectedHash: 'abc', moves: [{ kind: 'release', box: 0, slot: 0 }] });
+  expect(await screen.findByText(/Eevee was released/)).toBeInTheDocument();
+});
+
+it('Dolphin is found like the others and is never downloaded by Atlas', async () => {
+  const dolphin = { name: 'Dolphin' as const, downloadable: false, purpose: 'GameCube', consoles: ['GameCube'], available: false, path: null, located: false,
+    downloadUrl: 'https://dolphin-emu.org/download/', flatpak: 'org.DolphinEmu.dolphin-emu', fullscreen: true,
+    controller: 'Defaults.', isolation: 'Its own settings folder.', gameplayVerifiedOn: [] };
+  vi.mocked(setupStatus).mockResolvedValue({ completed: false, platform: 'macos', steamDeck: false, emulators: [dolphin] });
+  render(<App />);
+  await screen.findByRole('heading', { name: 'Set up Atlas' });
+  fireEvent.click(screen.getByRole('button', { name: /Next/ }));
+  fireEvent.click(await screen.findByRole('button', { name: /Dolphin/ }));
+  expect(screen.getByText('Not yet tested in play on any platform.')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Official site' })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Download' })).toBeNull();
 });

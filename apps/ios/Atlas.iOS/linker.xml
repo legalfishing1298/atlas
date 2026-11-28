@@ -1,0 +1,8 @@
+<linker>
+  <!-- Same reason as upstream/PKForge/src/PKForge.App/Platforms/Android/linker.xml: PKHeX loads its data by resource name. -->
+  <assembly fullname="PKHeX.Core" preserve="all" />
+  <assembly fullname="PKHeX.Core.AutoMod" preserve="all" />
+  <assembly fullname="PKForge.Domain" preserve="all" />
+  <assembly fullname="PKForge.Engine" preserve="all" />
+  <assembly fullname="PKForge.Infrastructure" preserve="all" />
+</linker>

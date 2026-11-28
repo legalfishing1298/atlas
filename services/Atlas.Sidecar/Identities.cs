@@ -28,6 +28,10 @@ public sealed record Location(string Kind, Guid? BankId = null, string? SaveId =
 {
     public static Location Bank(Guid id) => new("bank", BankId: id);
     public static Location Save(string id) => new("save", SaveId: id);
+    /// <summary>Released by the player, kept in Atlas's Released store until restored or emptied.</summary>
+    public static Location Released(Guid id) => new("released", BankId: id);
+    /// <summary>Released and then emptied from Released. The identity stays so the same Pokémon is not taken in again unnoticed.</summary>
+    public static Location Gone() => new("gone");
 }
 
 /// <summary>A permanent Atlas Pokémon. PKForge's Bank ids change with every deposit; this does not.</summary>
@@ -36,6 +40,8 @@ public sealed record Identity(Guid Id, List<Fingerprint> Prints, Location Locati
 public sealed class IdentityRegistry(string path)
 {
     public List<Identity> All() => Json.Read<List<Identity>>(path) ?? [];
+
+    public Identity? InReleased(Guid releasedId) => All().FirstOrDefault(i => i.Location.Kind == "released" && i.Location.BankId == releasedId);
 
     public Identity? InBank(Guid bankId) => All().FirstOrDefault(i => i.Location.Kind == "bank" && i.Location.BankId == bankId);
 

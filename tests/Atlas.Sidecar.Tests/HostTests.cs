@@ -44,7 +44,7 @@ public sealed class HostTests : IDisposable
         return new SAV4Pt(data) { Language = (int)LanguageID.English, OT = "TEST" };
     }
 
-    private static byte[] Fixture(GameVersion version, bool withEevee)
+    private static byte[] Fixture(GameVersion version, bool withEevee, Action<PKM>? tweak = null)
     {
         SaveFile save = version == GameVersion.E ? BlankEmerald() : BlankPlatinum();
         if (withEevee)
@@ -54,6 +54,7 @@ public sealed class HostTests : IDisposable
             pk.PID = 123456; pk.TID16 = 111; pk.SID16 = 222;
             pk.OriginalTrainerName = "TEST"; pk.Nickname = "EEVEE"; pk.Language = (int)LanguageID.English;
             pk.Version = version; pk.CurrentLevel = 20; pk.Move1 = (ushort)Move.Tackle; pk.Move1_PP = 35; pk.Ball = 4;
+            tweak?.Invoke(pk);
             pk.RefreshChecksum();
             save.SetBoxSlotAtIndex(pk, 0, 0, EntityImportSettings.None);
         }
@@ -105,6 +106,69 @@ public sealed class HostTests : IDisposable
         Assert.Equal(0, Bank(host).GetArrayLength());
         Assert.Equal(1, Count(host, saveId));
         Assert.Equal(2, J(await host.BackupsAsync(saveId)).GetArrayLength());
+    }
+
+    private static JsonElement Released(AtlasHost host) => J(host.State()).GetProperty("released");
+
+    [Fact] public async Task ReleasingFromTheBankIsRecoverableUntilEmptied()
+    {
+        using var host = Open();
+        var saveId = Import(host, "emerald", Fixture(GameVersion.E, true));
+        var bankId = await Deposit(host, saveId);
+        var atlasId = Bank(host)[0].GetProperty("atlasId").GetGuid();
+
+        host.SetPokemonNotes(atlasId, new(Protected: true));
+        Assert.Throws<InvalidOperationException>(() => host.ReleaseFromBank(NewId(), [bankId]));
+        Assert.Equal(1, Bank(host).GetArrayLength());
+        host.SetPokemonNotes(atlasId, new(Protected: false));
+
+        var operation = NewId();
+        host.ReleaseFromBank(operation, [bankId]);
+        host.ReleaseFromBank(operation, [bankId]); // a retry repeats nothing
+        Assert.Equal(0, Bank(host).GetArrayLength());
+        var gone = Released(host).EnumerateArray().Single();
+        Assert.Equal(atlasId, gone.GetProperty("atlasId").GetGuid());
+        Assert.Equal("Released (can be restored)", J(host.PokemonProfile(atlasId)).GetProperty("where").GetString());
+        Assert.Contains(J(host.PokemonProfile(atlasId)).GetProperty("journey").EnumerateArray(), s => s.GetProperty("kind").GetString() == "bank-release");
+
+        host.RestoreReleased(NewId(), [gone.GetProperty("id").GetGuid()]);
+        Assert.Equal(0, Released(host).GetArrayLength());
+        Assert.Equal(atlasId, Bank(host)[0].GetProperty("atlasId").GetGuid()); // the same Pokémon, same identity
+
+        host.ReleaseFromBank(NewId(), [Bank(host)[0].GetProperty("id").GetGuid()]);
+        host.PurgeReleased(NewId(), [Released(host)[0].GetProperty("id").GetGuid()]);
+        Assert.Equal(0, Released(host).GetArrayLength());
+        Assert.Throws<InvalidOperationException>(() => host.PokemonProfile(atlasId));
+
+        // An old copy of the same Pokémon is not taken in again as if new.
+        var older = Import(host, "older", Fixture(GameVersion.E, true, pk => pk.CurrentLevel = 21));
+        var refusal = J(host.PreviewBatch(older, HashOf(host, older), [new TransferMove("deposit", 0, 0)])).GetProperty("items")[0].GetProperty("refusal").GetString();
+        Assert.Contains("released this Pokémon from Atlas for good", refusal);
+    }
+
+    [Fact] public async Task ReleasingFromASaveIsReviewedBackedUpAndRestorable()
+    {
+        using var host = Open();
+        var saveId = Import(host, "emerald", Fixture(GameVersion.E, true));
+        var hash = HashOf(host, saveId);
+        var moves = new[] { new TransferMove("release", 0, 0) };
+        var review = J(host.PreviewBatch(saveId, hash, moves));
+        Assert.Equal(JsonValueKind.Null, review.GetProperty("items")[0].GetProperty("refusal").ValueKind);
+        Assert.Equal(hash, HashOf(host, saveId)); // a preview writes nothing
+        Assert.Equal(0, Released(host).GetArrayLength());
+
+        var operation = review.GetProperty("operationId").GetString()!;
+        await host.ApplyBatchAsync(operation, saveId, hash, moves);
+        await host.ApplyBatchAsync(operation, saveId, hash, moves);
+        Assert.Equal(0, Count(host, saveId));
+        Assert.Equal(0, Bank(host).GetArrayLength());
+        Assert.Equal(1, Released(host).GetArrayLength());
+        Assert.Equal(1, J(await host.BackupsAsync(saveId)).GetArrayLength());
+
+        // Restored into the Bank, from where it can go back into any save.
+        host.RestoreReleased(NewId(), [Released(host)[0].GetProperty("id").GetGuid()]);
+        Assert.Equal(1, Bank(host).GetArrayLength());
+        Assert.Equal("Eevee", Bank(host)[0].GetProperty("speciesName").GetString());
     }
 
     [Fact] public async Task ProtectedPokemonStayPutAndNotesNeverTouchNativeData()
@@ -180,6 +244,25 @@ public sealed class HostTests : IDisposable
         Assert.Contains("Emerald", eevee.GetProperty("originGame").GetString());
         Assert.Equal(0, eevee.GetProperty("ribbons").GetInt32());
         Assert.Equal(0, eevee.GetProperty("marks").GetInt32());
+    }
+
+    [Fact] public void OriginBallItemAndTitleComeFromTheNativeRecordOnly()
+    {
+        using var host = Open();
+        // Generated Emerald record: Great Ball, Leftovers (Gen 3 item 200), Cool Ribbons up to Master.
+        var emerald = Import(host, "Hoenn", Fixture(GameVersion.E, true, pk => { pk.Ball = 3; pk.HeldItem = 200; ((PK3)pk).RibbonCountG3Cool = 4; }));
+        var eevee = J(host.ReadSave(emerald)).GetProperty("boxes")[0].GetProperty("pokemon")[0];
+        // Gen 3 games show no origin symbol; Atlas must not derive one from the game it is in now.
+        Assert.Equal("", eevee.GetProperty("originMark").GetString());
+        Assert.Equal(3, eevee.GetProperty("ballId").GetInt32());
+        Assert.Equal(234, eevee.GetProperty("heldItemId").GetInt32());
+        Assert.Equal("Leftovers", eevee.GetProperty("item").GetString());
+        Assert.Equal(JsonValueKind.Null, eevee.GetProperty("affixedRibbon").ValueKind);
+        // Cool counts as one stored ribbon field; PKHeX's computed Contest Memory count for Gen 3 is not a ribbon it holds.
+        Assert.Equal(1, eevee.GetProperty("ribbons").GetInt32());
+        var earned = eevee.GetProperty("earned").EnumerateArray().Single();
+        Assert.Equal("RibbonCountG3Cool", earned.GetProperty("id").GetString());
+        Assert.Equal(4, earned.GetProperty("count").GetInt32());
     }
 
     [Fact] public async Task StaleDuplicateAndOccupiedRequestsAreRejected()
@@ -605,6 +688,59 @@ public sealed class HostTests : IDisposable
             File.WriteAllBytes(target, save.Write().ToArray());
         }
         Assert.Equal(0x20000, bytes.Length);
+    }
+
+    [Theory]
+    [InlineData(true), InlineData(false)]
+    public async Task AnInterruptedReleaseFromASaveEndsWithExactlyOneCopy(bool saveWasWritten)
+    {
+        string saveId, operationId = NewId();
+        byte[] before;
+        using (var host = Open())
+        {
+            saveId = Import(host, "emerald", Fixture(GameVersion.E, true));
+            before = File.ReadAllBytes(Path.Combine(root, "saves", saveId + ".sav"));
+            await host.ApplyBatchAsync(operationId, saveId, HashOf(host, saveId), [new TransferMove("release", 0, 0)]);
+        }
+        var journal = Path.Combine(root, "journal", operationId + ".json");
+        File.WriteAllText(journal, File.ReadAllText(journal).Replace("\"committed\"", "\"prepared\""));
+        if (!saveWasWritten) File.WriteAllBytes(Path.Combine(root, "saves", saveId + ".sav"), before);
+        using var reopened = Open();
+        Assert.False(J(reopened.State()).GetProperty("needsAttention").GetBoolean());
+        Assert.Equal(saveWasWritten ? 0 : 1, Count(reopened, saveId));
+        Assert.Equal(saveWasWritten ? 1 : 0, Released(reopened).GetArrayLength());
+    }
+
+    [Theory]
+    [InlineData(true), InlineData(false)]
+    public async Task AnInterruptedReleaseFromTheBankEndsWithExactlyOneCopy(bool copied)
+    {
+        string operationId = NewId();
+        using (var host = Open())
+        {
+            var saveId = Import(host, "emerald", Fixture(GameVersion.E, true));
+            host.ReleaseFromBank(operationId, [await Deposit(host, saveId)]);
+        }
+        var journal = Path.Combine(root, "journal", operationId + ".json");
+        File.WriteAllText(journal, File.ReadAllText(journal).Replace("\"committed\"", "\"prepared\""));
+        // A crash before the Bank copy was removed: it is back in the Bank; before Released got its copy, Released is empty too.
+        var native = File.ReadAllBytes(Directory.GetFiles(Path.Combine(root, "native"))[0]);
+        var bankStore = new PKForge.Infrastructure.FileBankService(Path.Combine(root, "bank"));
+        var placed = bankStore.AddMany([new PKForge.Domain.BankDeposit(native, new((int)Species.Eevee, 0, false, "EEVEE", 20, 3, "emerald"))])[0];
+        var move = JsonDocument.Parse(File.ReadAllText(journal)).RootElement.GetProperty("moves")[0];
+        File.WriteAllText(journal, File.ReadAllText(journal).Replace(move.GetProperty("bankId").GetString()!, placed.Id.ToString("D")));
+        if (!copied)
+        {
+            var releasedStore = new PKForge.Infrastructure.FileBankService(Path.Combine(root, "released"));
+            releasedStore.RemoveMany(releasedStore.GetAll().Select(e => e.Id).ToList());
+        }
+        using var reopened = Open();
+        Assert.False(J(reopened.State()).GetProperty("needsAttention").GetBoolean());
+        Assert.Equal(copied ? 0 : 1, Bank(reopened).GetArrayLength());
+        Assert.Equal(copied ? 1 : 0, Released(reopened).GetArrayLength());
+        // Wherever it ended up, it is still the one known Pokémon.
+        var where = copied ? Released(reopened)[0] : Bank(reopened)[0];
+        Assert.Equal(JsonValueKind.String, where.GetProperty("atlasId").ValueKind);
     }
 
     /// <summary>Puts a record back where a crash would have left it.</summary>

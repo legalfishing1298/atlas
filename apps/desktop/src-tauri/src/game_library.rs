@@ -1,11 +1,12 @@
 //! Device-local ROM registration, independent of native saves and Pokémon ownership.
-use crate::{Backend, launcher::validate_nds_header};
+use crate::{azahar, Backend, dolphin, launcher::validate_nds_header};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::{fs, io::Read, path::{Path, PathBuf}};
 
 const MAX_GAME: u64 = 512 * 1024 * 1024;
-#[derive(Clone, Serialize, Deserialize)]
+const LARGE_SAMPLE: u64 = 16 * 1024 * 1024;
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RegisteredGame {
     id: String,
@@ -23,16 +24,33 @@ fn printable(bytes: &[u8]) -> String {
         if b.is_ascii_graphic() || b == b' ' { b as char } else { '?' }).collect::<String>().trim().to_owned()
 }
 
-fn inspect(path: &Path) -> Result<RegisteredGame, String> {
+pub(crate) fn inspect(path: &Path) -> Result<RegisteredGame, String> {
     let path = path.canonicalize().map_err(|e| e.to_string())?;
     let mut file = fs::File::open(&path).map_err(|e| e.to_string())?;
     let metadata = file.metadata().map_err(|e| e.to_string())?;
-    if !metadata.is_file() || !(0x160..=MAX_GAME).contains(&metadata.len()) {
-        return Err("Choose a regular GB/GBC/GBA/DS game file no larger than 512 MiB.".into());
+    if !metadata.is_file() || !(0x160..=azahar::MAX_ROM).contains(&metadata.len()) {
+        return Err("Choose a regular GB/GBC/GBA/DS/3DS game file, or a Colosseum or XD disc image.".into());
     }
     let mut header = [0u8; 0x160];
     file.read_exact(&mut header).map_err(|e| e.to_string())?;
-    let (console, format, title, code, revision) = if validate_nds_header(&header, metadata.len()).is_ok() {
+    let disc = dolphin::disc(&header);
+    let cartridge = if azahar::is_3ds(&header) {
+        let rom = azahar::inspect(&mut file)?;
+        // Back to just after the header, where hashing continues.
+        std::io::Seek::seek(&mut file, std::io::SeekFrom::Start(header.len() as u64)).map_err(|e| e.to_string())?;
+        Some(rom)
+    } else { None };
+    let limit = if cartridge.is_some() { azahar::MAX_ROM } else if disc.is_some() { dolphin::MAX_DISC } else { MAX_GAME };
+    if metadata.len() > limit {
+        return Err("Choose a regular GB/GBC/GBA/DS game file no larger than 512 MiB.".into());
+    }
+    let large = cartridge.is_some();
+    let (console, format, title, code, revision) = if let Some(rom) = cartridge {
+        let name = azahar::game_for(rom.title).unwrap_or("3DS game");
+        ("Nintendo 3DS", rom.format, name.to_owned(), format!("{:016X}", rom.title), rom.revision)
+    } else if let Some(disc) = disc {
+        ("GameCube", disc.format, disc.title, disc.code, disc.revision)
+    } else if validate_nds_header(&header, metadata.len()).is_ok() {
         ("Nintendo DS", "nds", printable(&header[..12]), printable(&header[12..16]), header[0x1e])
     } else if header[0xb2] == 0x96 && metadata.len() <= 32 * 1024 * 1024
         && header[0xa0..0xbd].iter().fold(0u8, |v, b| v.wrapping_sub(*b)).wrapping_sub(0x19) == header[0xbd] {
@@ -43,7 +61,7 @@ fn inspect(path: &Path) -> Result<RegisteredGame, String> {
         (if color { "Game Boy Color" } else { "Game Boy" }, if color { "gbc" } else { "gb" },
             printable(&header[0x134..if color { 0x143 } else { 0x144 }]), String::new(), header[0x14c])
     } else {
-        return Err("No supported game header was found. Choose an unpacked GB/GBC/GBA/DS ROM, not a save, archive or emulator state.".into());
+        return Err("No supported game header was found. Choose an unpacked GB/GBC/GBA/DS ROM, a decrypted 3DS game (.3ds, .cci, .cxi) or a Colosseum or XD disc image (.iso, .gcm, .rvz, .wia), not a save, archive or emulator state.".into());
     };
     if title.is_empty() { return Err("The game header has no title.".into()); }
     let mut hash = Sha256::new();
@@ -54,10 +72,13 @@ fn inspect(path: &Path) -> Result<RegisteredGame, String> {
         let n = file.read(&mut buffer).map_err(|e| e.to_string())?;
         if n == 0 { break; }
         count += n as u64;
-        if count > MAX_GAME { return Err("Game changed or exceeds 512 MiB.".into()); }
+        if count > limit { return Err("The game changed or is too large.".into()); }
         hash.update(&buffer[..n]);
+        // A 3DS card can be 4 GiB: its first 16 MiB and its length identify it.
+        if large && count >= LARGE_SAMPLE { break; }
     }
     let after = file.metadata().map_err(|e| e.to_string())?;
+    if large { hash.update(metadata.len().to_le_bytes()); count = metadata.len().max(count); }
     if count != metadata.len() || after.len() != metadata.len() || after.modified().ok() != metadata.modified().ok() {
         return Err("The game changed while being inspected. Try again after the copy finishes.".into());
     }
@@ -66,6 +87,8 @@ fn inspect(path: &Path) -> Result<RegisteredGame, String> {
         format: format.into(), game_code: code, revision, bytes: count, path })
 }
 impl RegisteredGame {
+    pub(crate) fn title(&self) -> &str { &self.title }
+    pub(crate) fn console(&self) -> &str { &self.console }
     pub(crate) fn path(&self) -> &Path { &self.path }
     pub(crate) fn id(&self) -> &str { &self.id }
     /// The Pokémon game this file is, from its header, in the names the emulator adapters use.
@@ -81,6 +104,8 @@ impl RegisteredGame {
             ("gb" | "gbc", _, t) if t.starts_with("POKEMON YELLOW") => "Yellow",
             ("gb" | "gbc", _, "POKEMON_GLD") => "Gold", ("gb" | "gbc", _, "POKEMON_SLV") => "Silver",
             ("gb" | "gbc", _, t) if t.starts_with("PM_CRYSTAL") => "Crystal",
+            ("iso" | "rvz" | "wia", _, _) => dolphin::game_for(&self.game_code)?,
+            ("cci" | "cxi", _, _) => azahar::game_for(u64::from_str_radix(&self.game_code, 16).ok()?)?,
             _ => return None,
         })
     }
@@ -101,7 +126,7 @@ pub(crate) fn register_paths(root: &Path, paths: &[PathBuf]) -> (Vec<RegisteredG
     (added, errors)
 }
 fn registry(root: &Path) -> PathBuf { root.join("device-config/rom-library.json") }
-fn read(root: &Path) -> Result<Vec<RegisteredGame>, String> {
+pub(crate) fn read(root: &Path) -> Result<Vec<RegisteredGame>, String> {
     match fs::read(registry(root)) {
         Ok(bytes) => serde_json::from_slice(&bytes).map_err(|e| format!("Game library could not be read: {e}")),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(vec![]),
@@ -122,7 +147,7 @@ impl RegisteredGame {
         self.pokemon_game().map_or_else(|| self.title.clone(), |game| format!("Pokémon {game}"))
     }
 }
-fn register(root: &Path, game: RegisteredGame) -> Result<RegisteredGame, String> {
+pub(crate) fn register(root: &Path, game: RegisteredGame) -> Result<RegisteredGame, String> {
     let mut games = read(root)?;
     // Same content at a new location relinks one record, never duplicates the library.
     if let Some(existing) = games.iter_mut().find(|g| g.id == game.id) { *existing = game.clone(); }
@@ -169,6 +194,34 @@ pub async fn game_library(backend: tauri::State<'_, Backend>) -> Result<Vec<serd
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn a_colosseum_disc_registers_and_other_gamecube_discs_do_not() {
+        let root = std::env::temp_dir().join(format!("atlas-library-gc-{}", std::process::id()));
+        fs::create_dir_all(&root).unwrap();
+        let disc = root.join("colosseum.iso");
+        fs::write(&disc, dolphin::tests::iso(b"GC6E")).unwrap();
+        let game = inspect(&disc).unwrap();
+        assert_eq!((game.console(), game.pokemon_game()), ("GameCube", Some("Colosseum")));
+        fs::write(&disc, dolphin::tests::iso(b"GZLE")).unwrap();
+        assert!(inspect(&disc).is_err());
+        fs::remove_dir_all(root).unwrap();
+    }
+    #[test]
+    fn a_decrypted_3ds_game_registers_and_an_encrypted_one_is_refused() {
+        let root = std::env::temp_dir().join(format!("atlas-library-3ds-{}", std::process::id()));
+        fs::create_dir_all(&root).unwrap();
+        let rom = root.join("ultra.3ds");
+        fs::write(&rom, azahar::tests::rom(0x0004_0000_001B_5000, true)).unwrap();
+        let game = inspect(&rom).unwrap();
+        assert_eq!((game.console(), game.pokemon_game()), ("Nintendo 3DS", Some("Ultra Sun")));
+        // Larger than the sampled part: still read, still the same identity each time.
+        fs::OpenOptions::new().write(true).open(&rom).unwrap().set_len(LARGE_SAMPLE + 4096).unwrap();
+        assert_eq!(inspect(&rom).unwrap().id(), inspect(&rom).unwrap().id());
+        assert_ne!(inspect(&rom).unwrap().id(), game.id());
+        fs::write(&rom, azahar::tests::rom(0x0004_0000_001B_5000, false)).unwrap();
+        assert!(inspect(&rom).err().unwrap().contains("encrypted"));
+        fs::remove_dir_all(root).unwrap();
+    }
     #[test]
     fn registers_large_ds_rom_without_save_and_deduplicates() {
         let root = std::env::temp_dir().join(format!("atlas-library-{}", std::process::id()));
