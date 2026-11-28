@@ -1,5 +1,13 @@
 # Progress
 
+## iPhone Switch: engine builds (2026-11-28, not in the app yet)
+
+Branch `claude/ios-emulators`. Owner chose MeloNX (Ryujinx for iOS, GPL-3.0) for Switch; Eden has no iOS build. `apps/ios/ryujinx/build.sh` fetches MeloNX at commit `23e5e6e6` into `.local/vendor/MeloNX` and builds `Ryujinx.Library.dylib` (NativeAOT, ios-arm64, about 115 MB) with .NET 11 rolling forward from MeloNX's .NET 10 pin. Its C interface: `initialize`, `load_keyset`, `install_firmware`, `set_native_window` (a `CAMetalLayer`), `main_ryujinx_sdl(OptionsNative*)`, `attach_gamepad`/`set_gamepad_button_state`, `touch_*`, `stop_emulation`.
+
+Open: the engine loads `libMoltenVK.dylib` by name (MeloNX ships an iOS build in `src/MeloNX/MeloNX/Dependencies`; the published copy is macOS), so Atlas must bundle it where NativeAOT looks. It needs JIT (StikDebug and LocalDevVPN, with a pairing file) and the Increased Memory Limit entitlement. Saves (Ryujinx's `bis/user/save` layout) are not handled yet. Nothing has run on the phone.
+
+Next: owner sets up StikDebug; then an Atlas Switch player (Metal layer, options struct, controls) and the save round trip.
+
 ## iPhone: 3DS and GameCube cores, first install on the owner's phone (2026-11-28, not yet played)
 
 Branch `claude/ios-emulators` (from `claude/recover-new-game`). Owner request: every emulator in the iPhone app.
