@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
   addGame, cancelImport, locateEmulator, chooseRom, confirmImport, discardSession, emulatorStatus, finishSession, gameFiles, gameLibrary, onDropHover,
-  onGamesAdded, playGame, playNew, prepareImport, request, reviewScannedSave, setupStatus,
+  onGamesAdded, isNative, playGame, playNew, prepareImport, request, reviewScannedSave, setupStatus,
   type Emulators, type GameFile, type ImportPreview, type LibraryGame, type PlayResult, type Save, type State,
 } from './api';
 import { Dialog, SpriteVersion } from './components';
@@ -69,7 +69,8 @@ export function App() {
       await refresh();
       await checkEmulators();
       // First run: guided setup until the user finishes it once (re-openable from Settings).
-      if (!(await setupStatus())?.completed) setScreen('setup');
+      // The iPhone app has no desktop emulators to set up; its setup arrives with in-app gameplay.
+      if (!isNative() && !(await setupStatus())?.completed) setScreen('setup');
     });
   }, [refresh]);
   // Game files dropped on the window: the host checks and registers them, then reports back.

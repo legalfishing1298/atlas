@@ -1,6 +1,24 @@
-import { invoke, isTauri } from '@tauri-apps/api/core';
+import { invoke as tauriInvoke, isTauri } from '@tauri-apps/api/core';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { listen } from '@tauri-apps/api/event';
+
+/**
+ * The iPhone app (apps/ios) has no Tauri: the same commands go to its in-process host through a WebKit message
+ * handler that replies with `{ok, result | error}` JSON. Desktop always takes the Tauri path, unchanged.
+ */
+type NativeBridge = { postMessage(body: string): Promise<unknown> };
+const nativeBridge = (): NativeBridge | undefined =>
+  (globalThis as { webkit?: { messageHandlers?: { atlas?: NativeBridge } } }).webkit?.messageHandlers?.atlas;
+/** True inside the iPhone app. */
+export const isNative = () => !isTauri() && !!nativeBridge();
+async function invoke<T>(command: string, args: Record<string, unknown> = {}): Promise<T> {
+  if (isTauri()) return tauriInvoke<T>(command, args);
+  const bridge = nativeBridge();
+  if (!bridge) throw new Error('Open Atlas with npm run dev. The browser cannot reach your collection.');
+  const reply = JSON.parse(String(await bridge.postMessage(JSON.stringify({ command, args })))) as { ok: boolean; result?: T; error?: string };
+  if (!reply.ok) throw new Error(reply.error ?? 'Atlas could not complete this.');
+  return reply.result as T;
+}
 
 export type Save = { id: string; name: string; filename: string; session?: 'playing' | 'refused' | null; game: string | null; generation: number | null; trainer: string | null };
 export type BankEntry = { id: string; atlasId?: string | null; protected?: boolean; box: number; slot: number; species: number; form: number; gender: number; speciesName: string; nickname: string; level: number; shiny: boolean; generation: number; sourceName: string; addedUtc: string };
@@ -33,7 +51,7 @@ export type ImportPreview = { token: string; filename: string; duplicate: boolea
 export type SpritePack = { configured: boolean; name: string | null };
 
 export function request<T>(method: string, payload: object = {}): Promise<T> {
-  if (!isTauri()) return Promise.reject(new Error('Open Atlas with npm run dev. The browser cannot reach your collection.'));
+  if (!isTauri() && !nativeBridge()) return Promise.reject(new Error('Open Atlas with npm run dev. The browser cannot reach your collection.'));
   return invoke<T>('atlas_request', { method, payload });
 }
 export const prepareImport = () => invoke<ImportPreview | null>('prepare_save_import');
@@ -57,8 +75,9 @@ export const chooseRom = (saveId: string) => invoke<boolean>('choose_rom', { sav
 export const playGame = (saveId: string) => invoke<PlayResult>('play', { saveId });
 export const finishSession = (saveId: string) => invoke<PlayResult>('finish_session', { saveId });
 export const discardSession = (saveId: string) => invoke<State>('discard_session', { saveId });
-export const setFullscreen = (on: boolean) => getCurrentWindow().setFullscreen(on);
-export const isFullscreen = () => getCurrentWindow().isFullscreen();
+export const setFullscreen = (on: boolean) =>
+  isTauri() ? getCurrentWindow().setFullscreen(on) : Promise.reject(new Error('Atlas is always full screen on iPhone.'));
+export const isFullscreen = () => (isTauri() ? getCurrentWindow().isFullscreen() : Promise.resolve(true));
 /** A PokéSprite icon mapped by the host (see src-tauri/src/pokesprite.rs), or null when there is none. */
 export const pokespriteIcon = (kind: string, key: string) => invoke<string | null>('pokesprite_icon', { kind, key });
 export const loadGameIcon = (game: string) => invoke<string | null>('game_icon', { game });

@@ -1,0 +1,211 @@
+using System.Text.Json;
+using Xunit;
+
+namespace Atlas.Mobile.Tests;
+
+/// <summary>The iPhone command bridge over the real host and PKForge, with generated saves and a fake picker.</summary>
+public sealed class MobileCommandTests : IDisposable
+{
+    private readonly string root = Directory.CreateTempSubdirectory("atlas-mobile-").FullName;
+    private readonly FakeDevice device = new();
+    private readonly MobileCommands commands;
+    private static readonly string Art = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../art"));
+
+    public MobileCommandTests()
+    {
+        var data = Path.Combine(root, "data");
+        commands = new MobileCommands(new HostGateway(data), new ArtStore(Art), new GameLibrary(data), device);
+    }
+    public void Dispose() => Directory.Delete(root, true);
+
+    private sealed class FakeDevice : IDevice
+    {
+        public Queue<PickedFile?> Picks { get; } = new();
+        public bool SaveExport { get; set; }
+        public byte[]? Exported { get; private set; }
+        public string? ExportPath { get; private set; }
+        public Task<PickedFile?> PickFileAsync(string purpose) => Task.FromResult(Picks.Dequeue());
+        public Task<bool> ExportAsync(string file) { ExportPath = file; Exported = File.ReadAllBytes(file); return Task.FromResult(SaveExport); }
+    }
+
+    /// <summary>Like the system picker: a private copy of the chosen file.</summary>
+    private PickedFile Pick(string name, byte[] bytes)
+    {
+        var path = Path.Combine(root, "inbox-" + Guid.NewGuid().ToString("N"));
+        File.WriteAllBytes(path, bytes);
+        var file = new PickedFile(path, name);
+        device.Picks.Enqueue(file);
+        return file;
+    }
+
+    private static JsonElement J(object? value) => JsonSerializer.SerializeToElement(value, HostGateway.Json);
+    private async Task<JsonElement> Run(string command, object? args = null) => J(await commands.DispatchAsync(command, J(args ?? new { })));
+    private Task<JsonElement> Page(string method, object? payload = null) => Run("atlas_request", new { method, payload = payload ?? new { } });
+
+    private async Task<string> ImportEmerald()
+    {
+        var picked = Pick("emerald.sav", Fixtures.Emerald(true));
+        var review = await Run("prepare_save_import");
+        Assert.False(File.Exists(picked.Path)); // the picked copy is not kept
+        Assert.Empty((await Page("state")).GetProperty("saves").EnumerateArray()); // nothing before confirming
+        var state = await Run("confirm_save_import", new { token = review.GetProperty("token").GetString(), name = "Emerald" });
+        return state.GetProperty("saves")[0].GetProperty("id").GetString()!;
+    }
+
+    private async Task<JsonElement> Apply(string saveId, object move)
+    {
+        var hash = (await Page("read_save", new { saveId })).GetProperty("hash").GetString()!;
+        var plan = await Page("preview_batch", new { saveId, expectedHash = hash, moves = new[] { move } });
+        Assert.All(plan.GetProperty("items").EnumerateArray(), i => Assert.Equal(JsonValueKind.Null, i.GetProperty("refusal").ValueKind));
+        return await Page("apply_batch", new { operationId = plan.GetProperty("operationId").GetString(), saveId, expectedHash = hash, moves = new[] { move } });
+    }
+
+    private async Task<int> Boxed(string saveId) =>
+        (await Page("read_save", new { saveId })).GetProperty("boxes").EnumerateArray().Sum(b => b.GetProperty("pokemon").GetArrayLength());
+
+    [Fact]
+    public async Task ImportReadDepositWithdrawAndReleaseThroughTheBridge()
+    {
+        var saveId = await ImportEmerald();
+        var boxes = await Page("read_save", new { saveId });
+        Assert.Equal("Eevee", boxes.GetProperty("boxes")[0].GetProperty("pokemon")[0].GetProperty("speciesName").GetString());
+
+        var deposited = await Apply(saveId, new { kind = "deposit", box = 0, slot = 0 });
+        var bankId = deposited.GetProperty("bank").GetProperty("entries")[0].GetProperty("id").GetString();
+        Assert.Equal(0, await Boxed(saveId));
+
+        await Apply(saveId, new { kind = "withdraw", box = 0, slot = 0, bankId });
+        Assert.Equal(1, await Boxed(saveId));
+        Assert.Empty((await Page("state")).GetProperty("bank").GetProperty("entries").EnumerateArray());
+
+        var released = await Apply(saveId, new { kind = "release", box = 0, slot = 0 });
+        Assert.Equal(0, await Boxed(saveId));
+        Assert.Single(released.GetProperty("released").EnumerateArray());
+    }
+
+    [Fact]
+    public async Task CancellingThePickerChangesNothing()
+    {
+        device.Picks.Enqueue(null);
+        Assert.Equal(JsonValueKind.Null, (await Run("prepare_save_import")).ValueKind);
+        Assert.Empty((await Page("state")).GetProperty("saves").EnumerateArray());
+    }
+
+    [Fact]
+    public async Task AGameFileChosenAsASaveIsRefusedAndNotKept()
+    {
+        var picked = Pick("firered.gba", Fixtures.FireRedHeader());
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Run("prepare_save_import"));
+        Assert.False(File.Exists(picked.Path));
+    }
+
+    [Fact]
+    public async Task AnExpiredOrForeignReviewTokenImportsNothing()
+    {
+        Pick("emerald.sav", Fixtures.Emerald(true));
+        var token = (await Run("prepare_save_import")).GetProperty("token").GetString();
+        await Run("cancel_save_import", new { token });
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Run("confirm_save_import", new { token, name = "Emerald" }));
+        Assert.Empty((await Page("state")).GetProperty("saves").EnumerateArray());
+    }
+
+    [Theory]
+    [InlineData("inspect_save")] [InlineData("import_save")] [InlineData("export_save")] [InlineData("update_save")]
+    [InlineData("session_start")] [InlineData("unknown")]
+    public async Task ThePageCannotNameNativeOnlyMethods(string method) =>
+        Assert.Equal("Operation not permitted", (await Assert.ThrowsAsync<InvalidOperationException>(() => Page(method))).Message);
+
+    [Fact]
+    public async Task OversizedPageRequestsAreRefused() =>
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Page("pokemon_notes", new { atlasId = new string('a', 5000) }));
+
+    [Theory]
+    [InlineData("play")] [InlineData("play_new")] [InlineData("configure_sprite_pack")] [InlineData("scan_folder")] [InlineData("download_emulator")]
+    public async Task DesktopOnlyCommandsAreRefusedNotSimulated(string command) =>
+        Assert.Equal(MobileCommands.Unavailable, (await Assert.ThrowsAsync<InvalidOperationException>(() => Run(command))).Message);
+
+    [Fact]
+    public async Task NoEmulatorIsReported()
+    {
+        var status = await Run("emulator_status");
+        Assert.False(status.GetProperty("available").GetBoolean());
+        Assert.All(status.GetProperty("adapters").EnumerateArray(), a => Assert.False(a.GetProperty("available").GetBoolean()));
+    }
+
+    [Fact]
+    public async Task ExportSucceedsOnlyAfterTheUserSavesIt()
+    {
+        var saveId = await ImportEmerald();
+        device.SaveExport = false;
+        Assert.Equal(JsonValueKind.Null, (await Run("export_save", new { saveId, suggestedName = "Emerald.sav" })).ValueKind);
+        device.SaveExport = true;
+        var result = await Run("export_save", new { saveId, suggestedName = "My/Emer:ald.sav" });
+        Assert.Equal("MyEmerald.sav", result.GetProperty("filename").GetString());
+        Assert.Equal(Fixtures.Emerald(true).Length, device.Exported!.Length);
+        Assert.False(File.Exists(device.ExportPath)); // the staged copy is removed once the sheet closes
+        Assert.Equal("Atlas save.sav", Path.GetFileName((await Run("export_save", new { saveId, suggestedName = "..sav" })).GetProperty("filename").GetString()));
+    }
+
+    [Fact]
+    public async Task UpdateReplacesTheCopyOnlyAfterConfirming()
+    {
+        var saveId = await ImportEmerald();
+        Pick("emerald-played.sav", Fixtures.Emerald(false));
+        var review = await Run("prepare_save_update", new { saveId });
+        Assert.Equal(1, await Boxed(saveId));
+        Assert.Equal(1, review.GetProperty("boxedBefore").GetInt32());
+        Assert.Equal(0, review.GetProperty("boxedAfter").GetInt32());
+        await Run("confirm_save_update", new { token = review.GetProperty("token").GetString() });
+        Assert.Equal(0, await Boxed(saveId));
+    }
+
+    [Fact]
+    public async Task GamesAreCheckedKeptOnceAndIdentified()
+    {
+        Pick("Pokemon FireRed.gba", Fixtures.FireRedHeader());
+        Pick("copy.gba", Fixtures.FireRedHeader());
+        Pick("notes.txt", "hello"u8.ToArray());
+        var first = await Run("add_game");
+        await Run("add_game");
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Run("add_game"));
+        var library = await Run("game_library");
+        var game = Assert.Single(library.EnumerateArray());
+        Assert.Equal("FireRed", game.GetProperty("game").GetString());
+        Assert.Equal(first.GetProperty("id").GetString(), game.GetProperty("id").GetString());
+        Assert.True(game.GetProperty("found").GetBoolean());
+        Assert.Empty(game.GetProperty("saves").EnumerateArray());
+    }
+
+    [Fact]
+    public async Task BundledArtIsServedFromTheMapOnly()
+    {
+        Assert.StartsWith("data:image/png;base64,", (await Run("pokesprite_icon", new { kind = "pokemon", key = "25:0:0" })).GetString());
+        Assert.Equal(JsonValueKind.Null, (await Run("pokesprite_icon", new { kind = "pokemon", key = "906:0:0" })).ValueKind);
+        Assert.Equal(JsonValueKind.Null, (await Run("pokesprite_icon", new { kind = "../map", key = "x" })).ValueKind);
+        Assert.StartsWith("data:image/", (await Run("game_icon", new { game = "FireRed / LeafGreen" })).GetString());
+        var sprite = await Run("pokemon_sprite", new { species = 133, form = 0, shiny = false, gender = 0 });
+        Assert.True(sprite.GetProperty("exact").GetBoolean());
+        Assert.True((await Run("sprite_pack_status")).GetProperty("configured").GetBoolean());
+    }
+
+    [Fact]
+    public void PokeSpriteResolvesLikeTheDesktop()
+    {
+        var map = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(Art, "pokesprite", "map.json"))).RootElement;
+        Assert.Equal("pokemon/shiny/female/pikachu.png", ArtStore.Resolve(map, "pokemon", "25:1:1"));
+        Assert.Equal("pokemon/eevee.png", ArtStore.Resolve(map, "pokemon", "133:0:1"));
+        Assert.Equal("ribbon/cool-ribbon-master-hoenn.png", ArtStore.Resolve(map, "ribbon", "RibbonCountG3Cool:4"));
+        Assert.Equal("origin/galar.png", ArtStore.Resolve(map, "origin", "Gen8Galar"));
+        Assert.Equal("letsgoeevee", ArtStore.IconKey("240px-Let's_Go_Eevee_Icon"));
+    }
+
+    /// <summary>Writes the generated files used for the simulator check when ATLAS_FIXTURE_OUT is set; otherwise does nothing.</summary>
+    [Fact]
+    public void WritesSimulatorFixturesOnRequest()
+    {
+        if (Environment.GetEnvironmentVariable("ATLAS_FIXTURE_OUT") is not { Length: > 0 } output) return;
+        Directory.CreateDirectory(output);
+        File.WriteAllBytes(Path.Combine(output, "Generated Emerald.sav"), Fixtures.Emerald(true));
+        File.WriteAllBytes(Path.Combine(output, "Generated FireRed header.gba"), Fixtures.FireRedHeader());
+    }
+}

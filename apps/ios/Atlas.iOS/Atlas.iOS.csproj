@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Atlas for the owner's own iPhone: the React interface in a WKWebView over Atlas's host and PKForge, in one process.
+       iOS forbids child processes and JIT, so nothing here launches a sidecar or emulator binary. -->
+  <PropertyGroup>
+    <TargetFramework>net11.0-ios</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <SupportedOSPlatformVersion>17.0</SupportedOSPlatformVersion>
+    <RootNamespace>Atlas.iOS</RootNamespace>
+    <!-- Free provisioning needs an identifier no one else registered; override with -p:AtlasBundleId=... if Xcode refuses it. -->
+    <AtlasBundleId Condition="'$(AtlasBundleId)' == ''">io.github.legalfishing1298.atlas</AtlasBundleId>
+    <ApplicationId>$(AtlasBundleId)</ApplicationId>
+    <ApplicationTitle>Atlas</ApplicationTitle>
+    <ApplicationDisplayVersion>0.1.0</ApplicationDisplayVersion>
+    <ApplicationVersion>1</ApplicationVersion>
+    <!-- No JIT on iOS: AOT, with the interpreter (allowed) for generic code AOT cannot pre-compile. -->
+    <UseInterpreter>true</UseInterpreter>
+    <WebDist>$(MSBuildThisFileDirectory)../../desktop/dist</WebDist>
+    <ArtRoot>$(MSBuildThisFileDirectory)../../../art</ArtRoot>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Atlas.Mobile/Atlas.Mobile.csproj" />
+    <!-- PKHeX reads its tables by resource name; keep the engines whole, as PKForge.App does on Android. -->
+    <TrimmerRootDescriptor Include="linker.xml" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- The built interface (npm run build:web) and all of art/, private use only (see art/README.md). -->
+    <BundleResource Include="$(WebDist)/**/*" LogicalName="web/%(RecursiveDir)%(Filename)%(Extension)" />
+    <BundleResource Include="$(ArtRoot)/**/*" Exclude="$(ArtRoot)/README.md" LogicalName="art/%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
+  <Target Name="AtlasRequireWeb" BeforeTargets="Build" Condition="!Exists('$(WebDist)/index.html')">
+    <Error Text="Build the interface first: npm run build:web (from the repository root)." />
+  </Target>
+</Project>
