@@ -238,6 +238,26 @@ it('offers a new game save again after its review was cancelled', async () => {
   expect(confirmImport).not.toHaveBeenCalled();
 });
 
+it('installs every missing emulator from one confirmation', async () => {
+  const emulator = (name: 'Azahar' | 'Eden') => ({ name, downloadable: true, purpose: name, consoles: [name], available: false, path: null, located: false,
+    downloadUrl: '', flatpak: '', fullscreen: true, controller: 'Defaults.', isolation: 'Private.', gameplayVerifiedOn: [] });
+  vi.mocked(setupStatus).mockResolvedValue({ completed: false, platform: 'macos', steamDeck: false, emulators: [emulator('Azahar'), emulator('Eden')] });
+  vi.mocked(emulatorDownloadPlan).mockImplementation(async name => ({ name, method: 'download', file: `${name}.zip`, source: 'https://example.test', bytes: 1, check: 'size' }));
+  vi.mocked(downloadEmulator).mockClear();
+  vi.mocked(downloadEmulator).mockRejectedValueOnce('Offline.').mockResolvedValue({ installed: true, message: 'Eden is installed.' });
+  render(<App />);
+  await screen.findByRole('heading', { name: 'Set up Atlas' });
+  fireEvent.click(screen.getByRole('button', { name: /Next/ }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Install all (2)' }));
+  expect(await screen.findByRole('dialog', { name: 'Install 2 emulators' })).toBeInTheDocument();
+  expect(downloadEmulator).not.toHaveBeenCalled();
+  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Install all' }));
+  // One failure is reported and the next emulator is still installed.
+  expect(await screen.findByText('Eden is installed.')).toBeInTheDocument();
+  expect(screen.getByRole('alert')).toHaveTextContent('Azahar: ');
+  expect(downloadEmulator).toHaveBeenCalledTimes(2);
+});
+
 it('summarises the selected Pokémon from the host and its own dry run', async () => {
   items = [{ ...item, changes: ['Held item goes to escrow.'] }];
   fireEvent.click(await openTransfer());
@@ -417,7 +437,7 @@ it('reviews a release from a save and applies exactly that reviewed request', as
   expect(await screen.findByText(/Eevee was released/)).toBeInTheDocument();
 });
 
-it('Dolphin is found like the others and is never downloaded by Atlas', async () => {
+it('an emulator Atlas has no download for offers its official site only', async () => {
   const dolphin = { name: 'Dolphin' as const, downloadable: false, purpose: 'GameCube', consoles: ['GameCube'], available: false, path: null, located: false,
     downloadUrl: 'https://dolphin-emu.org/download/', flatpak: 'org.DolphinEmu.dolphin-emu', fullscreen: true,
     controller: 'Defaults.', isolation: 'Its own settings folder.', gameplayVerifiedOn: [] };

@@ -1,5 +1,15 @@
 # Progress
 
+## One-click install for all five emulators (2026-11-28, no real install yet)
+
+Branch `claude/recover-new-game` (PR 13, based on `feature/eden`). Owner decision: setup installs the emulators itself, Eden included (this replaces "Atlas neither links to nor downloads Eden"). Setup > Emulators has Download on each and Install all, with one confirmation listing every file, source, size and check. macOS and Windows: pinned files for mGBA, melonDS, Dolphin, Azahar and Eden. Linux/Steam Deck: Flathub for all but Eden, which is an AppImage in the user's folder (its Flatpak is not wired for Atlas's private folder). Linux without Flatpak has no Dolphin download. Quarantine and never-overwrite are unchanged.
+
+Verified: `npm run verify` (interface 36, host 49, iPhone host 27, Rust 52). **Not verified:** no emulator was actually downloaded or installed; unpacking the Azahar, Dolphin and Eden packages, Windows, Linux, Steam Deck and the screen by eye are all unchecked. Eden and Dolphin Windows are checked by size only. Nintendo had Eden's GitHub releases removed (DMCA, 2026): review before wider distribution. Codex's `codex/interface-checks` also edits `Setup.tsx`; expect a conflict.
+
+iPhone: not possible to download emulators (iOS forbids it); cores must be compiled in.
+
+Next: owner presses Install all on macOS, opens each app once, then plays.
+
 ## A cancelled new game's save can be reviewed again (2026-11-28)
 
 Branch `claude/recover-new-game`, cut from `feature/eden` (which is not merged), so merge Eden first. Cancelling a new game's first-save review used to leave the file in `new-games/` with no way back. The game's page now lists "Saves not added yet" with Review…, which reopens the usual Add save review. Only that game's folders are offered; saves Atlas already holds, empty files and files it cannot read are left out. Nothing is added until confirmed, and no file is removed. A 3DS or Switch save added this way keeps its card, as before.

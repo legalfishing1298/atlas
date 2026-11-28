@@ -491,13 +491,13 @@ pub fn emulator_status(backend: tauri::State<'_, Backend>) -> Value {
         })).collect::<Vec<_>>())})
 }
 
-/// Official download pages and Flathub ids. Atlas only links to them; the user installs.
+/// Official download pages and Flathub ids. Downloads themselves are pinned in `emulator_install`.
 const DOWNLOADS: [(&str, &str, &str, &str); 5] = [
     ("mGBA", "https://mgba.io/downloads.html", "io.mgba.mGBA", "Game Boy, Game Boy Color and Game Boy Advance: Red to Crystal, Ruby to Emerald."),
     ("melonDS", "https://melonds.kuribo64.net/downloads.php", "net.kuribo64.melonDS", "Nintendo DS: Diamond to Black 2 and White 2. Experimental in Atlas."),
     ("Dolphin", "https://dolphin-emu.org/download/", "org.DolphinEmu.dolphin-emu", "GameCube: Pokémon Colosseum and XD. Experimental in Atlas."),
     ("Azahar", "https://azahar-emu.org/", "org.azahar_emu.Azahar", "Nintendo 3DS: X to Ultra Moon, from your own decrypted game files. Experimental in Atlas."),
-    // No link: the player gets Eden themselves.
+    // No page link: Atlas offers only the pinned download.
     ("Eden", "", "", "Nintendo Switch: Let's Go to Legends: Z-A, with keys and firmware from your own console. Experimental in Atlas."),
 ];
 pub(crate) fn download_page(name: &str) -> Option<&'static str> {
@@ -528,8 +528,7 @@ pub(crate) fn setup_report(directory: &Path) -> Vec<Value> {
             "path": found.as_ref().map(|(p, args)| if args.is_empty() { p.display().to_string() } else { "Flatpak".into() }),
             "located": chosen_path(directory, a.name).is_some(),
             "downloadUrl": url, "flatpak": flatpak,
-            // Dolphin, Azahar and Eden are installed by the player.
-            "downloadable": !matches!(a.kind, EmulatorKind::Dolphin | EmulatorKind::Azahar | EmulatorKind::Eden),
+            "downloadable": true,
             // Every adapter asks for fullscreen.
             "fullscreen": true,
             "controller": controller, "isolation": isolation,

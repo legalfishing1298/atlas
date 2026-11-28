@@ -21,27 +21,49 @@ struct Release {
     /// Published by GitHub for the asset; mGBA 0.10.5's desktop files have none.
     sha256: Option<&'static str>,
     package: Package,
-}
-impl Release {
-    fn url(&self) -> String {
-        let repo = if self.emulator == "mGBA" { "mgba-emu/mgba" } else { "melonDS-emu/melonDS" };
-        format!("https://github.com/{repo}/releases/download/{}/{}", self.version, self.file)
-    }
+    url: &'static str,
 }
 
-/// Checked against the GitHub releases API on 2026-11-28 (mGBA 0.10.5, melonDS 1.1).
+/// Addresses, sizes and digests as read on 2026-11-28: mGBA, melonDS and Azahar from their GitHub
+/// releases; Eden from its release server (sizes only, none published); Dolphin from dl.dolphin-emu.org,
+/// with the macOS SHA-256 as recorded by Homebrew's cask.
 const RELEASES: &[Release] = &[
-    Release { emulator: "mGBA", version: "0.10.5", os: "macos", file: "mGBA-0.10.5-macos.dmg", bytes: 33_363_374, sha256: None, package: Package::Dmg },
-    Release { emulator: "mGBA", version: "0.10.5", os: "windows", file: "mGBA-0.10.5-win64-installer.exe", bytes: 16_612_388, sha256: None, package: Package::Installer },
-    Release { emulator: "mGBA", version: "0.10.5", os: "linux", file: "mGBA-0.10.5-appimage-x64.appimage", bytes: 25_208_000, sha256: None, package: Package::AppImage },
+    Release { emulator: "mGBA", version: "0.10.5", os: "macos", file: "mGBA-0.10.5-macos.dmg", bytes: 33_363_374, sha256: None, package: Package::Dmg,
+        url: "https://github.com/mgba-emu/mgba/releases/download/0.10.5/mGBA-0.10.5-macos.dmg" },
+    Release { emulator: "mGBA", version: "0.10.5", os: "windows", file: "mGBA-0.10.5-win64-installer.exe", bytes: 16_612_388, sha256: None, package: Package::Installer,
+        url: "https://github.com/mgba-emu/mgba/releases/download/0.10.5/mGBA-0.10.5-win64-installer.exe" },
+    Release { emulator: "mGBA", version: "0.10.5", os: "linux", file: "mGBA-0.10.5-appimage-x64.appimage", bytes: 25_208_000, sha256: None, package: Package::AppImage,
+        url: "https://github.com/mgba-emu/mgba/releases/download/0.10.5/mGBA-0.10.5-appimage-x64.appimage" },
     Release { emulator: "melonDS", version: "1.1", os: "macos", file: "melonDS-1.1-macOS-universal.zip", bytes: 24_378_474,
-        sha256: Some("79843a5e5cab93188bd11942bff5440b9505ee91c6f526f7e90c22e3cff6718d"), package: Package::Zip },
+        sha256: Some("79843a5e5cab93188bd11942bff5440b9505ee91c6f526f7e90c22e3cff6718d"), package: Package::Zip,
+        url: "https://github.com/melonDS-emu/melonDS/releases/download/1.1/melonDS-1.1-macOS-universal.zip" },
     Release { emulator: "melonDS", version: "1.1", os: "windows", file: "melonDS-1.1-windows-x86_64.zip", bytes: 19_484_283,
-        sha256: Some("9f3f8a244103be20b5b657af5b0ed1b2a66bb20a7181476a6d294c9a53d4f8c8"), package: Package::Zip },
+        sha256: Some("9f3f8a244103be20b5b657af5b0ed1b2a66bb20a7181476a6d294c9a53d4f8c8"), package: Package::Zip,
+        url: "https://github.com/melonDS-emu/melonDS/releases/download/1.1/melonDS-1.1-windows-x86_64.zip" },
     Release { emulator: "melonDS", version: "1.1", os: "linux", file: "melonDS-1.1-appimage-x86_64.zip", bytes: 34_289_284,
-        sha256: Some("bf377420a2e95f2cd2cdda17d5372b51c2534f858b038db9ec6d129554875124"), package: Package::Zip },
+        sha256: Some("bf377420a2e95f2cd2cdda17d5372b51c2534f858b038db9ec6d129554875124"), package: Package::Zip,
+        url: "https://github.com/melonDS-emu/melonDS/releases/download/1.1/melonDS-1.1-appimage-x86_64.zip" },
+    Release { emulator: "Azahar", version: "2127.0.1", os: "macos", file: "azahar-macos-universal-2127.0.1.zip", bytes: 129_467_282, sha256: Some("0ac504d8e04ba16b9b4ea9cdc5128f74ca7793f6977dbaf5d7c2a0c3e8cc9c1f"), package: Package::Zip,
+        url: "https://github.com/azahar-emu/azahar/releases/download/2127.0.1/azahar-macos-universal-2127.0.1.zip" },
+    Release { emulator: "Azahar", version: "2127.0.1", os: "windows", file: "azahar-windows-msvc-2127.0.1.zip", bytes: 53_741_164, sha256: Some("0ea6107f54d0a16390bd520a3626b5bb89f1b07ab6d2e9c1d1e8d95e484c837e"), package: Package::Zip,
+        url: "https://github.com/azahar-emu/azahar/releases/download/2127.0.1/azahar-windows-msvc-2127.0.1.zip" },
+    Release { emulator: "Azahar", version: "2127.0.1", os: "linux", file: "azahar.AppImage", bytes: 135_604_728, sha256: Some("496501b49b6b90b474047bb70de218e704e3681e42884e015be40001efb99442"), package: Package::AppImage,
+        url: "https://github.com/azahar-emu/azahar/releases/download/2127.0.1/azahar.AppImage" },
+    Release { emulator: "Dolphin", version: "2609b", os: "macos", file: "dolphin-2609b-universal.dmg", bytes: 43_433_850, sha256: Some("d7a3464ae2b71106e9bce9f53dfdbf5a6a3df2637ee8f3f78234f77653eb0a64"), package: Package::Dmg,
+        url: "https://dl.dolphin-emu.org/releases/2609b/dolphin-2609b-universal.dmg" },
+    Release { emulator: "Dolphin", version: "2609b", os: "windows", file: "dolphin-2609b-x64.7z", bytes: 20_028_240, sha256: None, package: Package::Zip,
+        url: "https://dl.dolphin-emu.org/releases/2609b/dolphin-2609b-x64.7z" },
+    Release { emulator: "Eden", version: "v0.2.1", os: "macos", file: "Eden-macOS-v0.2.1.dmg", bytes: 24_259_461, sha256: None, package: Package::Dmg,
+        url: "https://stable.eden-emu.dev/v0.2.1/Eden-macOS-v0.2.1.dmg" },
+    Release { emulator: "Eden", version: "v0.2.1", os: "windows", file: "Eden-Windows-v0.2.1-amd64-msvc-standard.zip", bytes: 31_319_001, sha256: None, package: Package::Zip,
+        url: "https://stable.eden-emu.dev/v0.2.1/Eden-Windows-v0.2.1-amd64-msvc-standard.zip" },
+    Release { emulator: "Eden", version: "v0.2.1", os: "linux", file: "Eden-Linux-v0.2.1-amd64-gcc-standard.AppImage", bytes: 70_220_957, sha256: None, package: Package::AppImage,
+        url: "https://stable.eden-emu.dev/v0.2.1/Eden-Linux-v0.2.1-amd64-gcc-standard.AppImage" },
 ];
-const FLATHUB: [(&str, &str); 2] = [("mGBA", "io.mgba.mGBA"), ("melonDS", "net.kuribo64.melonDS")];
+/// Eden is not here: Atlas runs it from its own folder, which the Flatpak sandbox is not set up for.
+const FLATHUB: [(&str, &str); 4] = [("mGBA", "io.mgba.mGBA"), ("melonDS", "net.kuribo64.melonDS"),
+    ("Dolphin", "org.DolphinEmu.dolphin-emu"), ("Azahar", "org.azahar_emu.Azahar")];
+fn flathub_id(name: &str) -> Option<&'static str> { FLATHUB.iter().find(|f| f.0 == name).map(|f| f.1) }
 
 fn os() -> &'static str { if cfg!(target_os = "macos") { "macos" } else if cfg!(windows) { "windows" } else { "linux" } }
 fn flatpak() -> Option<PathBuf> {
@@ -61,15 +83,14 @@ fn destination(release: &Release, home: &Path) -> PathBuf {
 
 /// What a download would do, for the user to confirm. Linux with Flatpak installs from Flathub instead.
 fn plan_for(name: &str, os: &str, flatpak: bool, home: &Path) -> Result<Value, String> {
-    if os == "linux" && flatpak {
-        let id = FLATHUB.iter().find(|f| f.0 == name).ok_or("Atlas has no download for that.")?.1;
+    if let Some(id) = flathub_id(name).filter(|_| os == "linux" && flatpak) {
         return Ok(json!({"name": name, "method": "flatpak", "file": id, "source": format!("Flathub ({id})"),
             "command": format!("flatpak install -y --noninteractive flathub {id}"), "bytes": null, "check": "Flathub's own signature checks"}));
     }
     let release = RELEASES.iter().find(|r| r.emulator == name && r.os == os).ok_or("Atlas has no download for this emulator on this system.")?;
-    Ok(json!({"name": name, "method": "download", "file": release.file, "version": release.version, "source": release.url(),
+    Ok(json!({"name": name, "method": "download", "file": release.file, "version": release.version, "source": release.url,
         "bytes": release.bytes, "destination": destination(release, home).display().to_string(),
-        "check": if release.sha256.is_some() { "SHA-256 published with the release" } else { "Exact size only: this release publishes no checksum" },
+        "check": if release.sha256.is_some() { "SHA-256 recorded for this release" } else { "Exact size only: Atlas has no checksum for this file" },
         "installer": release.package == Package::Installer}))
 }
 
@@ -142,10 +163,10 @@ fn install(release: &Release, file: &Path, work: &Path, target: &Path) -> Result
                 run(Command::new("unzip").arg("-q").arg(file).arg("-d").arg(&unpacked), "Unpacking")?;
             }
             let name = release.emulator.to_ascii_lowercase();
-            let found = find_inside(&unpacked, &|p| {
-                let file = p.file_name().and_then(|n| n.to_str()).unwrap_or("").to_ascii_lowercase();
-                file.contains(&name) && match release.os { "macos" => file.ends_with(".app"), "windows" => file.ends_with(".exe"), _ => p.is_file() }
-            }).ok_or("The download does not contain the expected program.")?;
+            let kind = |p: &Path, file: &str| match release.os { "macos" => file.ends_with(".app"), "windows" => file.ends_with(".exe"), _ => p.is_file() };
+            let lower = |p: &Path| p.file_name().and_then(|n| n.to_str()).unwrap_or("").to_ascii_lowercase();
+            let exact = find_inside(&unpacked, &|p| kind(p, &lower(p)) && p.file_stem().is_some_and(|s| s.eq_ignore_ascii_case(&name)));
+            let found = exact.or_else(|| find_inside(&unpacked, &|p| lower(p).contains(&name) && kind(p, &lower(p)))).ok_or("The download does not contain the expected program.")?;
             if release.os == "macos" {
                 fs::create_dir_all(target.parent().unwrap()).map_err(|e| e.to_string())?;
                 run(Command::new("/usr/bin/ditto").arg(&found).arg(target), "Copying the app")?;
@@ -190,8 +211,7 @@ pub async fn download_emulator(backend: tauri::State<'_, Backend>, name: String)
     let _one = backend.playing.try_lock().map_err(|_| "Wait until the running game or download finishes.")?;
     let directory = backend.directory.clone();
     tauri::async_runtime::spawn_blocking(move || -> Result<Value, String> {
-        if let (true, Some(flatpak)) = (os() == "linux", flatpak()) {
-            let id = FLATHUB.iter().find(|f| f.0 == name).ok_or("Atlas has no download for that.")?.1;
+        if let (Some(id), Some(flatpak)) = (flathub_id(&name), flatpak()) {
             run(Command::new(flatpak).args(["install", "-y", "--noninteractive", "flathub", id]), "Installing from Flathub")?;
         } else {
             let release = *RELEASES.iter().find(|r| r.emulator == name && r.os == os()).ok_or("Atlas has no download for this emulator on this system.")?;
@@ -201,7 +221,7 @@ pub async fn download_emulator(backend: tauri::State<'_, Backend>, name: String)
             let file = work.join(release.file);
             let fetched = run(Command::new(if cfg!(windows) { "curl.exe" } else { "curl" })
                 .args(["-fsSL", "--proto", "=https", "--proto-redir", "=https", "--max-filesize"]).arg((release.bytes + 1).to_string())
-                .arg("-o").arg(&file).arg(release.url()), "Downloading")
+                .arg("-o").arg(&file).arg(release.url), "Downloading")
                 .and_then(|_| verify(&file, &release))
                 .and_then(|_| install(&release, &file, &work, &destination(&release, &home())));
             let _ = fs::remove_dir_all(&work);
@@ -224,19 +244,26 @@ mod tests {
 
     #[test]
     fn only_pinned_official_files_can_be_downloaded() {
+        let official = ["https://github.com/mgba-emu/mgba/releases/download/", "https://github.com/melonDS-emu/melonDS/releases/download/",
+            "https://github.com/azahar-emu/azahar/releases/download/", "https://dl.dolphin-emu.org/releases/", "https://stable.eden-emu.dev/"];
         for r in RELEASES {
-            assert!(r.url().starts_with("https://github.com/mgba-emu/mgba/releases/download/") || r.url().starts_with("https://github.com/melonDS-emu/melonDS/releases/download/"));
+            assert!(official.iter().any(|o| r.url.starts_with(o)) && r.url.ends_with(r.file));
             assert!(r.sha256.is_none_or(|h| h.len() == 64));
         }
-        // melonDS publishes checksums; mGBA's are reported as size-only, honestly.
-        assert!(RELEASES.iter().filter(|r| r.emulator == "melonDS").all(|r| r.sha256.is_some()));
+        // Every emulator has a download on macOS and Windows.
+        for name in ["mGBA", "melonDS", "Dolphin", "Azahar", "Eden"] {
+            for os in ["macos", "windows"] { assert!(plan_for(name, os, false, Path::new("/h")).is_ok(), "{name} {os}"); }
+            assert!(plan_for(name, "linux", true, Path::new("/h")).is_ok(), "{name} linux");
+        }
+        assert_eq!(plan_for("Eden", "linux", true, Path::new("/h")).unwrap()["method"], "download");
+        // melonDS and Azahar publish checksums; where there is none the plan says so.
+        assert!(RELEASES.iter().filter(|r| r.emulator == "melonDS" || r.emulator == "Azahar").all(|r| r.sha256.is_some()));
         let home = Path::new("/Users/someone");
         let plan = plan_for("melonDS", "macos", false, home).unwrap();
         assert_eq!(plan["destination"], "/Users/someone/Applications/melonDS.app");
         assert_eq!(plan["bytes"], 24_378_474);
         assert!(plan_for("mGBA", "macos", false, home).unwrap()["check"].as_str().unwrap().contains("Exact size only"));
         assert_eq!(plan_for("melonDS", "linux", true, home).unwrap()["method"], "flatpak");
-        assert!(plan_for("Dolphin", "macos", false, home).is_err());
         assert!(plan_for("https://evil.example/x.dmg", "macos", false, home).is_err());
     }
 

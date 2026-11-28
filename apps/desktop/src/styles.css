@@ -323,7 +323,7 @@ main:has(.profile-head) .radar .shape{fill:color-mix(in srgb,var(--accent) 22%,t
 .playing{position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:#0c0b10f2;color:#fff;text-align:center;padding:24px}
 .playing .handheld .shell{fill:#3a3742}
 dialog{background:var(--surface);color:var(--text);border:1px solid var(--line);border-radius:var(--r-xl);width:min(460px,calc(100vw - 32px));padding:22px;box-shadow:var(--shadow-2)}
-dialog[open]{animation:pop var(--t-base) var(--ease)}dialog::backdrop{background:#0007}dialog>*+*{margin-top:10px}
+dialog[open]{animation:pop var(--t-base) var(--ease)}dialog::backdrop{background:#0007}dialog>*+*{margin-top:10px}dialog{max-height:calc(100vh - 32px);overflow:auto}
 label{display:grid;gap:6px}
 
 /* ——— First-run setup (EmuDeck-style steps) ——— */
