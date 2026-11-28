@@ -1,0 +1,135 @@
+//! Device-local ROM registration, independent of native saves and Pokémon ownership.
+use crate::{Backend, launcher::validate_nds_header};
+use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
+use std::{fs, io::Read, path::{Path, PathBuf}};
+
+const MAX_GAME: u64 = 512 * 1024 * 1024;
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RegisteredGame {
+    id: String,
+    title: String,
+    console: String,
+    format: String,
+    game_code: String,
+    revision: u8,
+    bytes: u64,
+    path: PathBuf,
+}
+
+fn printable(bytes: &[u8]) -> String {
+    bytes.iter().take_while(|&&b| b != 0).map(|&b|
+        if b.is_ascii_graphic() || b == b' ' { b as char } else { '?' }).collect::<String>().trim().to_owned()
+}
+
+fn inspect(path: &Path) -> Result<RegisteredGame, String> {
+    let path = path.canonicalize().map_err(|e| e.to_string())?;
+    let mut file = fs::File::open(&path).map_err(|e| e.to_string())?;
+    let metadata = file.metadata().map_err(|e| e.to_string())?;
+    if !metadata.is_file() || !(0x160..=MAX_GAME).contains(&metadata.len()) {
+        return Err("Choose a regular GB/GBC/GBA/DS game file no larger than 512 MiB.".into());
+    }
+    let mut header = [0u8; 0x160];
+    file.read_exact(&mut header).map_err(|e| e.to_string())?;
+    let (console, format, title, code, revision) = if validate_nds_header(&header, metadata.len()).is_ok() {
+        ("Nintendo DS", "nds", printable(&header[..12]), printable(&header[12..16]), header[0x1e])
+    } else if header[0xb2] == 0x96 && metadata.len() <= 32 * 1024 * 1024
+        && header[0xa0..0xbd].iter().fold(0u8, |v, b| v.wrapping_sub(*b)).wrapping_sub(0x19) == header[0xbd] {
+        ("Game Boy Advance", "gba", printable(&header[0xa0..0xac]), printable(&header[0xac..0xb0]), header[0xbc])
+    } else if metadata.len() <= 8 * 1024 * 1024 &&
+        header[0x134..0x14d].iter().fold(0u8, |v, b| v.wrapping_sub(*b).wrapping_sub(1)) == header[0x14d] {
+        let color = header[0x143] & 0x80 != 0;
+        (if color { "Game Boy Color" } else { "Game Boy" }, if color { "gbc" } else { "gb" },
+            printable(&header[0x134..if color { 0x143 } else { 0x144 }]), String::new(), header[0x14c])
+    } else {
+        return Err("No supported game header was found. Choose an unpacked GB/GBC/GBA/DS ROM, not a save, archive or emulator state.".into());
+    };
+    if title.is_empty() { return Err("The game header has no title.".into()); }
+    let mut hash = Sha256::new();
+    hash.update(header);
+    let mut count = header.len() as u64;
+    let mut buffer = [0u8; 64 * 1024];
+    loop {
+        let n = file.read(&mut buffer).map_err(|e| e.to_string())?;
+        if n == 0 { break; }
+        count += n as u64;
+        if count > MAX_GAME { return Err("Game changed or exceeds 512 MiB.".into()); }
+        hash.update(&buffer[..n]);
+    }
+    let after = file.metadata().map_err(|e| e.to_string())?;
+    if count != metadata.len() || after.len() != metadata.len() || after.modified().ok() != metadata.modified().ok() {
+        return Err("The game changed while being inspected. Try again after the copy finishes.".into());
+    }
+    Ok(RegisteredGame { id: format!("{:x}", hash.finalize()), title, console: console.into(),
+        format: format.into(), game_code: code, revision, bytes: count, path })
+}
+fn registry(root: &Path) -> PathBuf { root.join("device-config/rom-library.json") }
+fn read(root: &Path) -> Result<Vec<RegisteredGame>, String> {
+    match fs::read(registry(root)) {
+        Ok(bytes) => serde_json::from_slice(&bytes).map_err(|e| format!("Game library could not be read: {e}")),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(vec![]),
+        Err(e) => Err(e.to_string()),
+    }
+}
+fn register(root: &Path, game: RegisteredGame) -> Result<RegisteredGame, String> {
+    let mut games = read(root)?;
+    // Same content at a new location relinks one record, never duplicates the library.
+    if let Some(existing) = games.iter_mut().find(|g| g.id == game.id) { *existing = game.clone(); }
+    else { games.push(game.clone()); }
+    let path = registry(root);
+    fs::create_dir_all(path.parent().unwrap()).map_err(|e| e.to_string())?;
+    let temporary = path.with_extension("tmp");
+    fs::write(&temporary, serde_json::to_vec_pretty(&games).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
+    fs::rename(temporary, path).map_err(|e| e.to_string())?;
+    Ok(game)
+}
+#[tauri::command]
+pub async fn add_game(backend: tauri::State<'_, Backend>) -> Result<Option<RegisteredGame>, String> {
+    let Some(file) = rfd::AsyncFileDialog::new().set_title("Add a game ROM — no save required")
+        .pick_file().await else { return Ok(None); };
+    let path = file.path().to_path_buf();
+    let game = tauri::async_runtime::spawn_blocking(move || inspect(&path)).await.map_err(|e| e.to_string())??;
+    let _guard = backend.gate.lock().await;
+    register(&backend.directory, game).map(Some)
+}
+#[tauri::command]
+pub async fn game_library(backend: tauri::State<'_, Backend>) -> Result<Vec<RegisteredGame>, String> {
+    let _guard = backend.gate.lock().await;
+    read(&backend.directory)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn registers_large_ds_rom_without_save_and_deduplicates() {
+        let root = std::env::temp_dir().join(format!("atlas-library-{}", std::process::id()));
+        fs::create_dir_all(&root).unwrap();
+        let rom = root.join("misleading.sav");
+        let mut header = [0u8; 0x160];
+        header[..12].copy_from_slice(b"POKEMON PLAT");
+        header[12..16].copy_from_slice(b"CPUE");
+        for (offset, value) in [(0x20,0x160u32),(0x2c,0x20),(0x30,0x180),(0x3c,0x20)] {
+            header[offset..offset+4].copy_from_slice(&value.to_le_bytes());
+        }
+        let mut crc = 0xffffu16;
+        for &byte in &header[..0x15e] {
+            crc ^= byte as u16;
+            for _ in 0..8 { crc = if crc & 1 != 0 { (crc >> 1) ^ 0xa001 } else { crc >> 1 }; }
+        }
+        header[0x15e..0x160].copy_from_slice(&crc.to_le_bytes());
+        fs::write(&rom, header).unwrap();
+        fs::OpenOptions::new().write(true).open(&rom).unwrap().set_len(32*1024*1024).unwrap();
+        let game = inspect(&rom).unwrap();
+        assert_eq!(game.format, "nds");
+        assert_eq!(game.bytes, 32*1024*1024);
+        register(&root, game.clone()).unwrap();
+        register(&root, game).unwrap();
+        assert_eq!(read(&root).unwrap().len(), 1);
+        assert!(!root.join("saves").exists());
+        fs::write(&rom, b"not a game").unwrap();
+        assert!(inspect(&rom).is_err());
+        fs::remove_dir_all(root).unwrap();
+    }
+}

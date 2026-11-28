@@ -1,5 +1,25 @@
 # Compatibility catalog handoff
 
+## Real game adder (independent of saved progress)
+
+Call Tauri `invoke("add_game")` from Add Game, replacing the current
+`prepare_save_import` call. It opens the native file picker and returns null on
+cancel or a RegisteredGame: id (SHA-256), title (header text), console, format,
+gameCode, revision, bytes, path. Call `invoke("game_library")` to list registered
+games independently of saves. Keep Import Save as a separate action.
+
+GB/GBC/GBA/DS headers and checksums identify the format independently of filename;
+DS executable bounds are also checked. A 512 MiB game ceiling replaces the save
+importer's unrelated 16 MiB limit for this path. Imports link the selected file
+and store device-local metadata, without copying ROMs or creating fake saves.
+Identical content deduplicates by SHA-256; selecting a moved copy relinks it.
+Corrupt registry data reports an error instead of overwriting the library.
+
+This supplies library registration only: launching a brand-new playthrough still
+needs a save/session bootstrap path. Existing play(saveId) requires a managed
+native save. Do not feed ROM-library IDs to that command or label all registered
+formats playable. Region/hack authenticity and archives remain unverified.
+
 ## Emulator adapter checkpoint
 
 Existing choose_rom/play commands now select mGBA or melonDS from the managed

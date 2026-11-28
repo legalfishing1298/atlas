@@ -9,6 +9,7 @@ use std::{
     time::Duration,
 };
 mod launcher;
+mod game_library;
 use tauri::Manager;
 use tokio::{io::AsyncWriteExt, process::Command, sync::Mutex};
 
@@ -522,6 +523,8 @@ fn main() {
             game_icon,
             launcher::emulator_status,
             launcher::games,
+            game_library::add_game,
+            game_library::game_library,
             launcher::choose_rom,
             launcher::play,
             launcher::finish_session,
