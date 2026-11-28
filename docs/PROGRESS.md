@@ -8,7 +8,9 @@ Verified: `npm run verify` (interface 36, host 49, iPhone host 27, Rust 52). **N
 
 iPhone: not possible to download emulators (iOS forbids it); cores must be compiled in.
 
-Next: owner presses Install all on macOS, opens each app once, then plays.
+**Found on macOS:** Eden installs but macOS says it is "damaged". The release is ad-hoc signed and its seal fails (`CFBundleExecutable` is empty), and Atlas keeps the quarantine mark, so there is no "Open Anyway". Atlas does not remove the mark; whether to is the owner's choice. The install message now says this. Development builds keep data in each worktree's `.local/development`, so removing a worktree removes its collection, keys and saves.
+
+Next: owner decides about Eden's quarantine mark, then opens each app once and plays.
 
 ## A cancelled new game's save can be reviewed again (2026-11-28)
 

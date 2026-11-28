@@ -232,7 +232,10 @@ pub async fn download_emulator(backend: tauri::State<'_, Backend>, name: String)
             }
         }
         if !launcher::is_available(&directory, &name) { return Err(format!("{name} was downloaded but Atlas cannot find it. Use Locate….")); }
-        Ok(json!({"installed": true, "message": if os() == "macos" {
+        Ok(json!({"installed": true, "message": if os() == "macos" && name == "Eden" {
+            // Eden 0.2.1's app signature does not verify, so macOS offers no "open anyway" for it.
+            "Eden is installed in your Applications folder, but macOS will call it damaged: this release’s signature does not verify. Atlas leaves macOS’s check on.".to_string()
+        } else if os() == "macos" {
             format!("{name} is installed in your Applications folder. Open it once from Finder and allow it if macOS asks; Atlas leaves that check on.")
         } else { format!("{name} is installed.") }}))
     }).await.map_err(|e| e.to_string())?
