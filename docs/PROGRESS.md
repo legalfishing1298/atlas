@@ -138,6 +138,10 @@ Verified: host 28/28 (new: profile from Bank and from a save after withdrawal, j
 
 Gaps: no ribbon descriptions or requirements (PKForge and PKHeX carry names only; a sourced dataset is needed, not invented text); no archived or historical attributes from PKForge's Pokémon History yet; evolutions, level milestones and ribbon events are not recorded as journey steps (Atlas only records its own moves; detecting them needs before/after comparison on save updates); radar chart and Ribbon Master progress are interface work.
 
+## One file per game (2026-11-27)
+
+The game library keeps one file per game: adding a second Pokémon Black (any dump, region or revision Atlas identifies as Black) is refused with "Pokémon Black is already in your Library (file)". The same file chosen again still relinks it. If the kept file has gone missing, a new copy replaces that record. Unrecognised games are compared by console and header game code (title for Game Boy). Duplicates added before this rule are left as they are. Branch `feature/one-copy-per-game`. Verified: Rust 13/13 (extended library test), `npm run verify`.
+
 ## Known gaps
 
 - Interface gaps: no full Pokémon profile (double-click), multi-select, folders, filters/sorting, LivingDex, playthroughs.
