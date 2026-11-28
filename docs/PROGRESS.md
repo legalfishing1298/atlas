@@ -53,7 +53,9 @@ Done: Apple Games style shell (tabs, hero, game icons, Library, game page), Stea
 
 Flow: user picks their own game file (header must match the save) → host locks the save and writes a session copy → mGBA runs fullscreen with its save path in that folder → on quit the host checks the played save like "Update from file"; refusals are kept for the user to retry or set aside.
 
-Verified: `npm run verify`; mGBA writes its save where directed (generated test ROM); new home screen in the native app. **Not verified:** Play from inside Atlas end to end, any real game session, controller hardware, fullscreen, Linux, Steam Deck, Windows. Known risks: the Gamepad API may be unavailable in the Linux webview; mGBA's controller mapping is its own; a new game with no save cannot be started yet.
+Verified: `npm run verify`; mGBA writes its save where directed (generated test ROM); new home screen in the native app. **User confirmed (2026-11-27):** Play from Atlas ran their FireRed game on macOS and loaded their save. Not yet confirmed: that progress saved in game returned to Atlas after quitting.
+
+**Not verified:** controller hardware, fullscreen, Linux, Steam Deck, Windows. Known risks: the Gamepad API may be unavailable in the Linux webview; mGBA's controller mapping is its own; a new game with no save cannot be started yet.
 
 ## Known gaps
 
@@ -66,4 +68,4 @@ Verified: `npm run verify`; mGBA writes its save where directed (generated test 
 
 ## Next
 
-User test of Play with their game and save, then fix what it shows. Then merge to `main`, and Steam Deck build and hardware check.
+Confirm that in-game progress returns after Play. Then merge to `main`, and Steam Deck build and hardware check.
