@@ -49,6 +49,10 @@ public static class CompatibilityCatalog
                     foreach (var key in new[] { "identification", "import", "read", "managedWrite", "deposit", "withdraw" })
                         capabilities[key] = new("verified", basis, "2026-11-27");
                 }
+                if (!hack && name is "Red" or "Blue" or "Crystal" or "Colosseum" or "XD: Gale of Darkness" or "Black" or "Black 2"
+                    or "X" or "Omega Ruby" or "Sun" or "Ultra Sun" or "Brilliant Diamond")
+                    foreach (var key in new[] { "identification", "import", "read", "managedWrite", "deposit", "withdraw" })
+                        capabilities[key] = new("verified", "Generated fixture, same game deposit and return only; no gameplay validation.", "2026-11-28");
                 if (name == "Emerald")
                     capabilities["forwardTransfer"] = new("verified", "Generated Emerald to Platinum round trip.", "2026-11-27");
                 if (name == "Platinum")

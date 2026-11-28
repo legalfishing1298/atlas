@@ -402,3 +402,17 @@ it('reviews a release from a save and applies exactly that reviewed request', as
   expect(calls('apply_batch')[0]![1]).toEqual({ operationId: 'op', saveId: 's1', expectedHash: 'abc', moves: [{ kind: 'release', box: 0, slot: 0 }] });
   expect(await screen.findByText(/Eevee was released/)).toBeInTheDocument();
 });
+
+it('Dolphin is found like the others and is never downloaded by Atlas', async () => {
+  const dolphin = { name: 'Dolphin' as const, downloadable: false, purpose: 'GameCube', consoles: ['GameCube'], available: false, path: null, located: false,
+    downloadUrl: 'https://dolphin-emu.org/download/', flatpak: 'org.DolphinEmu.dolphin-emu', fullscreen: true,
+    controller: 'Defaults.', isolation: 'Its own settings folder.', gameplayVerifiedOn: [] };
+  vi.mocked(setupStatus).mockResolvedValue({ completed: false, platform: 'macos', steamDeck: false, emulators: [dolphin] });
+  render(<App />);
+  await screen.findByRole('heading', { name: 'Set up Atlas' });
+  fireEvent.click(screen.getByRole('button', { name: /Next/ }));
+  fireEvent.click(await screen.findByRole('button', { name: /Dolphin/ }));
+  expect(screen.getByText('Not yet tested in play on any platform.')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Official site' })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Download' })).toBeNull();
+});

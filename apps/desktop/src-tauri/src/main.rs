@@ -9,6 +9,8 @@ use std::{
     time::Duration,
 };
 mod launcher;
+mod dolphin;
+mod azahar;
 mod pokesprite;
 mod game_library;
 mod setup;
@@ -180,7 +182,7 @@ fn read_stable(path: &Path) -> Result<Vec<u8>, String> {
 }
 fn reject_rom_as_save(path: &Path) -> Result<(), String> {
     if path.extension().and_then(|e| e.to_str()).is_some_and(|e|
-        ["nds", "gba", "gb", "gbc", "3ds", "cci", "cxi", "cia", "iso", "gcm", "rvz", "nsp", "xci"]
+        ["nds", "gba", "gb", "gbc", "3ds", "cci", "cxi", "cia", "iso", "gcm", "rvz", "wia", "nsp", "xci"]
             .iter().any(|rom| e.eq_ignore_ascii_case(rom))) {
         return Err("You selected a game ROM or package. Add Game currently imports native saved progress. For Nintendo DS, select the in-game .sav file first, then choose the matching .nds ROM on the game page. Starting a new playthrough from a ROM alone is not implemented yet.".into());
     }
@@ -286,6 +288,8 @@ async fn confirm_save_import(
     if let Some(rom) = &prepared.rom {
         if let [added] = save_ids(&state).into_iter().filter(|id| !before.contains(id)).collect::<Vec<_>>().as_slice() {
             launcher::link(&backend.directory, added, rom)?;
+            // The save is committed either way; a 3DS card that cannot be moved stays in the new-game folder.
+            let _ = azahar::adopt(&prepared.path, &backend.directory, added);
         }
     }
     *pending = None;

@@ -120,6 +120,37 @@ Evaluate PokeSprite and PokeAPI sprites for exact 2D variant coverage and redist
 - melonDS 1.1 (`melonDS-emu/melonDS`): `melonDS-1.1-macOS-universal.zip`, `-windows-x86_64.zip`, `-appimage-x86_64.zip`, each with a published SHA-256 (pinned in `emulator_install.rs`). Archive layouts were not inspected; Atlas searches the unpacked folder for the program.
 - Flathub ids: `io.mgba.mGBA`, `net.kuribo64.melonDS`.
 
+## PKHeX Gen 1 box writing (found 2026-11-28, fork `0ef324a7`)
+
+`SAV1.GetFinalData` calls `PokeList1.MergeSingles` with `isDestInitialized: false` until the cartridge's "has changed boxes" bit is set; for an emptied box that returns without writing, for both the bank copy and the current-box buffer, so the old record survives. Gen 2 (`PokeList2`) was not affected in the generated test. Atlas does not edit upstream: `AtlasHost.RequireWritten` refuses any move whose written bytes do not hold the expected number of boxed records. Not reported upstream.
+
+## Dolphin adapter (source `44a1e006d`, read 2026-11-28; never run by Atlas)
+
+GPL-2.0-or-later; not bundled, modified or downloaded. Facts used by `src-tauri/src/dolphin.rs`:
+
+- `Core.GCIFolderAPathOverride` (`HW/EXI/EXI_DeviceMemoryCard.cpp`) is used verbatim as slot A's folder, without a region subfolder, and created if missing.
+- `-C <System>.<Section>.<Key>=<Value>` (`UICommon/CommandLineParse.cpp`) applies to that run only and cuts the value at a second `=`. The main system is `Dolphin`.
+- Slot A defaults to a GCI memory card folder (`Core.SlotA`). The enum value differs between versions, so Atlas removes a changed `SlotA` line from its own `Dolphin.ini` rather than passing a number.
+- `HW/GCMemcard/GCMemcardDirectory.cpp`: a save is a 0x40-byte header plus 0x2000-byte blocks (count at 0x38, big-endian), rewritten in place without an atomic rename; new saves are named from the header; a save deleted in game is renamed `.gci.deleted`.
+- Disc header: game code at 0, magic `C2339F3D` at 0x1C, title at 0x20. RVZ/WIA keep a copy at 0x58 (`DiscIO/WIABlob.h`).
+- `-b` hides the main window, which would leave no way to map controls, so Atlas does not pass it.
+
+## Azahar adapter (tag `2127.0.1`, `fd4c9abd9`, read 2026-11-28; never run by Atlas)
+
+GPL-2.0-or-later; not bundled, modified or downloaded. Facts used by `src-tauri/src/azahar.rs`:
+
+- User folder (`src/common/file_util.cpp`, `citra_qt.cpp`): a `user` folder beside the program (Windows) or in the working directory (Linux; macOS after it changes to the folder holding the app) replaces the player's own.
+- `config/qt-config.ini`, group `Data%20Storage`: `use_custom_storage` and `sdmc_directory` move the SD card; a key with `\default=true` is ignored; the folder must exist. An empty `nand_directory` is ignored.
+- Save path (`core/file_sys/archive_source_sd_savedata.cpp`): `Nintendo 3DS/<32 zeros>/<32 zeros>/title/<high>/<low>/data/00000001/main`. A missing folder reads as not formatted. The 16-byte `00000001.metadata` beside it is written when a game formats its save and read by `GetFormatInfo`; Atlas never invents one.
+- Save secure values are stubs (`secure_value_backend.cpp`), so a replaced `main` is not rejected by them.
+- Command line: `-f`, then the game file last.
+- Game headers: `NCSD`/`NCCH` at 0x100, program ID at NCCH+0x118, no-crypto flag bit 2 of NCCH+0x18F.
+- Title IDs for X to Ultra Moon cross-checked against `gist.github.com/Bl4ckSh4rk/256ed3b857c9677310837d5180121f35` (community list). `main` sizes are PKHeX's.
+
+## Emulator facts for later adapters (source read 2026-11-28, nothing integrated or run)
+
+- Cemu latest release v2.6; Mupen64Plus latest 2.6.0. Neither plays a game whose Pokémon storage Atlas could move, apart from N64 Pokémon Stadium.
+
 ## melonDS (read 2026-11-28, master: Config.cpp, CLI.cpp, Platform.cpp, EmuInstance.cpp, main.cpp, SaveManager.cpp)
 
 - Config: `melonDS.toml` in `emuDirectory`. A folder named `portable` next to the executable (macOS: next to the `.app` bundle) makes that folder `emuDirectory`. Otherwise `QStandardPaths::ConfigLocation/melonDS` (Linux: honours `XDG_CONFIG_HOME`); Windows `WIN32_PORTABLE` builds use the program folder.

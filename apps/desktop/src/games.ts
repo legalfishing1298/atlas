@@ -1,7 +1,7 @@
 /** What Atlas knows about each game for presentation, and what it can honestly say about playing it. */
 import { isNative } from './api';
 
-export type Emulators = { mgba: boolean; melonds: boolean };
+export type Emulators = { mgba: boolean; melonds: boolean; dolphin?: boolean; azahar?: boolean };
 
 /** accent: the game's colour · mascot: its cover Pokémon (National Dex number) */
 export type GameLook = { accent: string; deep: string; mascot: number; region: string; generation: number };
@@ -15,6 +15,7 @@ const LOOKS: Record<string, GameLook> = {
   Diamond: g('#5d8fd0', '#1b3356', 483, 'Sinnoh', 4), Pearl: g('#c9729c', '#521f3a', 484, 'Sinnoh', 4), Platinum: g('#8b8794', '#3a2329', 487, 'Sinnoh', 4),
   HeartGold: g('#cf9a1f', '#573a05', 250, 'Johto', 4), SoulSilver: g('#8a9ab3', '#28344a', 249, 'Johto', 4),
   Black: g('#55565c', '#17181b', 643, 'Unova', 5), White: g('#a9a7a0', '#45433d', 644, 'Unova', 5),
+  Colosseum: g('#b4552a', '#3d1708', 197, 'Orre', 3), 'XD: Gale of Darkness': g('#6b4aa8', '#1d1238', 249, 'Orre', 3),
   'Black 2': g('#4a4f63', '#14172a', 646, 'Unova', 5), 'White 2': g('#b0a3a6', '#4a3137', 646, 'Unova', 5),
   X: g('#2b82c9', '#0a2f53', 716, 'Kalos', 6), Y: g('#cc3d57', '#52101f', 717, 'Kalos', 6),
   'Omega Ruby': g('#c9362f', '#4a0c0a', 383, 'Hoenn', 6), 'Alpha Sapphire': g('#2f6fcf', '#0e2459', 382, 'Hoenn', 6),
@@ -36,13 +37,17 @@ export const lookFor = (game: string | null | undefined): GameLook =>
 
 const MGBA = new Set(['Red', 'Blue', 'Yellow', 'Gold', 'Silver', 'Crystal', 'Ruby', 'Sapphire', 'Emerald', 'FireRed', 'LeafGreen']);
 const MELONDS = new Set(['Diamond', 'Pearl', 'Platinum', 'HeartGold', 'SoulSilver', 'Black', 'White', 'Black 2', 'White 2']);
+const DOLPHIN = new Set(['Colosseum', 'XD: Gale of Darkness']);
+const AZAHAR = new Set(['X', 'Y', 'Omega Ruby', 'Alpha Sapphire', 'Sun', 'Moon', 'Ultra Sun', 'Ultra Moon']);
 
-export type ConsoleId = 'GB' | 'GBA' | 'DS' | 'Other';
-export const CONSOLE_NAMES: Record<ConsoleId, string> = { GB: 'Game Boy', GBA: 'Game Boy Advance', DS: 'Nintendo DS', Other: 'Other' };
+export type ConsoleId = 'GB' | 'GBA' | 'GC' | 'DS' | '3DS' | 'Other';
+export const CONSOLE_NAMES: Record<ConsoleId, string> = { GB: 'Game Boy', GBA: 'Game Boy Advance', GC: 'GameCube', DS: 'Nintendo DS', '3DS': 'Nintendo 3DS', Other: 'Other' };
 /** The console a game came out on, from its name. */
 export function consoleOf(game: string | null | undefined): ConsoleId {
   const name = game?.split('/')[0]?.trim() ?? '';
   if (MELONDS.has(name)) return 'DS';
+  if (DOLPHIN.has(name)) return 'GC';
+  if (AZAHAR.has(name)) return '3DS';
   if (!MGBA.has(name)) return 'Other';
   const generation = lookFor(name).generation;
   return generation === 3 ? 'GBA' : 'GB';
@@ -55,9 +60,11 @@ export function emulatorFor(game: string | null | undefined, emulators: Emulator
   const missing = (name: string) => (isNative() ? 'Play not on iPhone yet' : `${name} not installed`);
   if (names.length && names.every(n => MGBA.has(n))) return emulators.mgba ? 'mGBA' : missing('mGBA');
   if (names.length && names.every(n => MELONDS.has(n))) return emulators.melonds ? 'melonDS (experimental)' : missing('melonDS');
+  if (names.length && names.every(n => DOLPHIN.has(n))) return emulators.dolphin ? 'Dolphin (experimental)' : missing('Dolphin');
+  if (names.length && names.every(n => AZAHAR.has(n))) return emulators.azahar ? 'Azahar (experimental)' : missing('Azahar');
   return 'No emulator yet';
 }
-export const runnable = (runs: string) => runs === 'mGBA' || runs === 'melonDS (experimental)';
+export const runnable = (runs: string) => runs === 'mGBA' || runs === 'melonDS (experimental)' || runs === 'Dolphin (experimental)' || runs === 'Azahar (experimental)';
 
 const relative = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' });
 /** "2 hours ago", "yesterday", "3 weeks ago". */
