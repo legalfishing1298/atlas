@@ -65,6 +65,14 @@ Home and Library show icon, game name and emulator (save name only when two shar
 
 At the owner's decision, sprites and game icons are committed in `art/` and bundled (private, non-commercial; rights unverified; keep the repository private and review before any wider release). A user-chosen or data-folder pack still takes priority. No icons exist for Emerald, Ruby, Sapphire, Red, Blue, Yellow, Gold, Silver or Crystal.
 
+## Visual identity: Game Boy Color plastics (2026-11-27, Home only)
+
+The user asked for a distinctive identity ("a Nintendo app made by Apple's design team") and chose the Game Boy Color Plastics direction from Impeccable's decision page. Home is rebuilt as the standard; other screens still use the old look and are next. Games are cartridges: a shell in the game's colour, grip ridges, and the real game art on the label. The featured game's cartridge sits in a slot at the top of a field in its colour, and a red power LED marks the current tab. The empty state is a blank Atlas cartridge with "Insert a game". The carousel, eyebrow label and gradient landscape are gone from Home. Backend calls are unchanged.
+
+Files: `apps/desktop/src/{screens/Home.tsx,art.tsx,styles.css,App.test.tsx}`, `docs/DESIGN.md` (rewritten), `.impeccable/` (direction contract and design sidecar).
+
+Verified: interface tests 13/13, type-check. Screens captured with synthetic sample data in Chrome (1280×800, 1440×900, 800×600, light and dark, empty and filled), because the debug app window could not be captured; not checked in the native window, with real data or with a controller.
+
 ## Known gaps
 
 - Interface gaps: no full Pokémon profile (double-click), multi-select, folders, filters/sorting, LivingDex, playthroughs.
@@ -76,4 +84,4 @@ At the owner's decision, sprites and game icons are committed in `art/` and bund
 
 ## Next
 
-Merge to `main` (with approval), then a Steam Deck build and hardware check. Then merge to `main`, and Steam Deck build and hardware check.
+Carry the Home visual standard to Library and the Game page, then Collection, Transfers, Activity and Settings. Then merge to `main` (with approval), a Steam Deck build and a hardware check.

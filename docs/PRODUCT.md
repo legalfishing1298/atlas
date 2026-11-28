@@ -4,6 +4,30 @@
 
 Atlas is intended to become a premium cross-platform Pokémon gaming, collection, transfer, and preservation application. It should combine PKForge-class management, FullDex-style enhanced gameplay, EmuDeck-like setup, and safe Google Drive handoff while remaining simple on the surface.
 
+<!-- impeccable:product-schema 1 -->
+
+## Platform
+
+web
+
+A desktop app: a web interface inside a Tauri shell.
+
+## Users
+
+The owner and their friends: private, non-commercial use by people who bring their own games, playing and managing boxed Pokémon on desktop and Steam Deck. Public distribution is not a current goal.
+
+## Positioning
+
+One local-first app for playing, collecting and moving boxed Pokémon, where every ownership change is verified, backed up, journaled and recoverable, and each Pokémon keeps one permanent identity.
+
+## Operating context
+
+Mouse, keyboard, touch or controller, from a desktop window to a 1280×800 Steam Deck screen. Users supply their own games and saves; saving happens normally in game.
+
+## Accessibility and inclusion
+
+No formal standard is claimed and no extra needs are known. The baseline is the focus, reduced motion, contrast and coarse-pointer rules in `UI_DESIGN.md`.
+
 ## Product principles
 
 - Local-first: Atlas works without an account or network connection.

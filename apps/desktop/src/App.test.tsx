@@ -156,7 +156,7 @@ it('replaces a save only after the review is confirmed', async () => {
 
 it('asks for a game file before offering Play', async () => {
   render(<App />);
-  expect(await screen.findByRole('button', { name: 'Emerald, Hoenn, mGBA' })).toBeInTheDocument();
+  expect(await screen.findByRole('button', { name: 'Emerald, Hoenn, Needs your game file' })).toBeInTheDocument();
   expect(await screen.findByRole('button', { name: 'Set Up' })).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'View Game' }));
   expect(screen.getByRole('button', { name: 'Play' })).toBeDisabled();
