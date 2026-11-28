@@ -336,14 +336,22 @@ pub async fn locate_emulator(backend: tauri::State<'_, Backend>, name: String) -
     let Some(file) = dialog.pick_file().await else { return Ok(false) };
     let chosen = file.path().to_path_buf();
     located_executable(&chosen, adapter.name)?;
-    let path = backend.directory.join("device-config/emulators.json");
+    remember_location(&backend.directory, adapter.name, &chosen)?;
+    Ok(true)
+}
+/// Records where an emulator is, after checking it is that emulator. Used by Locate… and by downloads.
+pub(crate) fn remember_location(directory: &Path, name: &str, chosen: &Path) -> Result<(), String> {
+    located_executable(chosen, name)?;
+    let path = directory.join("device-config/emulators.json");
     let mut all: BTreeMap<String, String> = fs::read(&path).ok().and_then(|t| serde_json::from_slice(&t).ok()).unwrap_or_default();
-    all.insert(name, chosen.to_str().ok_or("That folder name is not supported.")?.to_owned());
+    all.insert(name.to_owned(), chosen.to_str().ok_or("That folder name is not supported.")?.to_owned());
     fs::create_dir_all(path.parent().unwrap()).map_err(|e| e.to_string())?;
     let temporary = path.with_extension("tmp");
     fs::write(&temporary, serde_json::to_vec_pretty(&all).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
-    fs::rename(temporary, path).map_err(|e| e.to_string())?;
-    Ok(true)
+    fs::rename(temporary, path).map_err(|e| e.to_string())
+}
+pub(crate) fn is_available(directory: &Path, name: &str) -> bool {
+    ADAPTERS.iter().any(|a| a.name == name && a.discover(directory).is_some())
 }
 
 /// The frontend names only a save; the game file comes from the system dialog.

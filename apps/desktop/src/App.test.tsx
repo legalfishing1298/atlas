@@ -1,6 +1,6 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { addGame, addScannedGames, finishSetup, reviewScannedSave, scanFolder, setupStatus, chooseRom, confirmImport, confirmUpdate, emulatorStatus, exportSave, gameFiles, gameLibrary, loadSprite, playGame, playNew, prepareUpdate, request } from './api';
+import { addGame, addScannedGames, downloadEmulator, emulatorDownloadPlan, finishSetup, reviewScannedSave, scanFolder, setupStatus, chooseRom, confirmImport, confirmUpdate, emulatorStatus, exportSave, gameFiles, gameLibrary, loadSprite, playGame, playNew, prepareUpdate, request } from './api';
 import { App } from './App';
 
 vi.mock('./api', () => ({
@@ -9,7 +9,7 @@ vi.mock('./api', () => ({
   emulatorStatus: vi.fn(), gameFiles: vi.fn(), chooseRom: vi.fn(), playGame: vi.fn(), finishSession: vi.fn(), discardSession: vi.fn(),
   setFullscreen: vi.fn(), isFullscreen: vi.fn(), loadGameIcon: vi.fn(),
   addGame: vi.fn(), gameLibrary: vi.fn(), playNew: vi.fn(), locateEmulator: vi.fn(),
-  setupStatus: vi.fn(), finishSetup: vi.fn(), openDownloadPage: vi.fn(), scanFolder: vi.fn(), addScannedGames: vi.fn(), reviewScannedSave: vi.fn(),
+  setupStatus: vi.fn(), finishSetup: vi.fn(), openDownloadPage: vi.fn(), scanFolder: vi.fn(), addScannedGames: vi.fn(), reviewScannedSave: vi.fn(), emulatorDownloadPlan: vi.fn(), downloadEmulator: vi.fn(),
   onGamesAdded: vi.fn(() => Promise.resolve(() => {})), onDropHover: vi.fn(() => Promise.resolve(() => {})),
 }));
 
@@ -250,21 +250,44 @@ it('first run guides setup and adds nothing until the user confirms each game an
   vi.mocked(confirmImport).mockResolvedValue(state as never);
   render(<App />);
   await screen.findByRole('heading', { name: 'Set up Atlas' });
+  // The detected device is preselected; choosing another only changes the install guidance.
+  await waitFor(() => expect(screen.getByRole('button', { name: /Mac/ }).getAttribute('aria-pressed')).toBe('true'));
+  fireEvent.click(screen.getByRole('button', { name: /Steam Deck/ }));
+  fireEvent.click(screen.getByRole('button', { name: /Next/ }));
+  await screen.findByRole('heading', { name: 'Emulators for Steam Deck' });
+  fireEvent.click(screen.getByRole('button', { name: /melonDS/ }));
   expect(screen.getByText('Not yet tested in play on any platform.')).toBeTruthy();
-  expect(screen.getByRole('button', { name: 'Download page' })).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: 'Choose folder…' }));
+  expect(screen.getByText(/flatpak install flathub net\.kuribo64\.melonDS/)).toBeTruthy();
+  // Download shows the file, source and size first; nothing is fetched until the user confirms.
+  vi.mocked(emulatorDownloadPlan).mockResolvedValue({ name: 'melonDS', method: 'download', file: 'melonDS-1.1-macOS-universal.zip', version: '1.1',
+    source: 'https://github.com/melonDS-emu/melonDS/releases/download/1.1/melonDS-1.1-macOS-universal.zip', bytes: 24378474,
+    destination: '/Users/x/Applications/melonDS.app', check: 'SHA-256 published with the release' });
+  vi.mocked(downloadEmulator).mockResolvedValue({ installed: true, message: 'melonDS is installed in your Applications folder.' });
+  fireEvent.click(screen.getByRole('button', { name: 'Download' }));
+  await screen.findByText('melonDS-1.1-macOS-universal.zip');
+  expect(screen.getByText(/23\.2 MB/)).toBeTruthy();
+  expect(downloadEmulator).not.toHaveBeenCalled();
+  fireEvent.click(within(screen.getByRole('dialog', { hidden: true })).getByRole('button', { name: 'Download', hidden: true }));
+  await screen.findByText('melonDS is installed in your Applications folder.');
+  expect(downloadEmulator).toHaveBeenCalledWith('melonDS');
+  fireEvent.click(screen.getByRole('button', { name: /Next/ }));
+  fireEvent.click(await screen.findByRole('button', { name: /Choose folder…/ }));
   await screen.findByText('Games (2)');
+  expect(screen.getByRole('button', { name: /FireRed/ }).getAttribute('aria-pressed')).toBe('true');
+  expect(screen.getByRole('button', { name: /TETRIS/ }).getAttribute('aria-pressed')).toBe('false');
   // Only the recognised Pokémon game starts ticked, and nothing is added before Add.
   expect(addScannedGames).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: 'Add 1 to Library' }));
   await waitFor(() => expect(addScannedGames).toHaveBeenCalledWith(['g0']));
-  await screen.findByText(/already in your Library/);
+  await screen.findByText("Already in your Library");
   fireEvent.click(screen.getByRole('button', { name: 'Review…' }));
   await screen.findByText('FireRed / LeafGreen · Trainer RED');
   expect(confirmImport).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: 'Add' }));
   await waitFor(() => expect(confirmImport).toHaveBeenCalledWith('t9', 'FireRed'));
-  await screen.findByRole('heading', { name: 'Set up Atlas' });
+  await screen.findByRole('heading', { name: 'Games and saves' });
+  fireEvent.click(screen.getByRole('button', { name: /Next/ }));
+  await screen.findByText('POKEMON FIRE');
   expect(finishSetup).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: 'Finish setup' }));
   await waitFor(() => expect(finishSetup).toHaveBeenCalled());

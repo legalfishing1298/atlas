@@ -1,94 +1,175 @@
-import { useCallback, useEffect, useState } from 'react';
+import { ArrowLeft, ArrowRight, Check, Download, FolderSearch, Gamepad2, Laptop, MapPin, Monitor, Terminal } from 'lucide-react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import {
-  addScannedGames, finishSetup, locateEmulator, openDownloadPage, scanFolder, setupStatus,
-  type FolderScan, type SetupStatus,
+  addScannedGames, downloadEmulator, emulatorDownloadPlan, finishSetup, locateEmulator, openDownloadPage, scanFolder, setupStatus,
+  type DownloadPlan, type FolderScan, type SetupEmulator, type SetupStatus,
 } from '../api';
+import { Dialog } from '../components';
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
+type Device = 'mac' | 'windows' | 'linux' | 'deck';
+const DEVICES: [Device, string, ReactNode][] = [
+  ['deck', 'Steam Deck', <Gamepad2 key="d" size={40} />], ['mac', 'Mac', <Laptop key="m" size={40} />],
+  ['windows', 'Windows PC', <Monitor key="w" size={40} />], ['linux', 'Linux PC', <Terminal key="l" size={40} />],
+];
+const STEPS = ['Device', 'Emulators', 'Games and saves', 'Done'];
+
+/** How to install an emulator on the chosen device. Atlas itself installs nothing. */
+function installHint(device: Device, e: SetupEmulator) {
+  if (device === 'deck') return `In Desktop Mode, install ${e.name} from Discover (Flathub), or run: flatpak install flathub ${e.flatpak}`;
+  if (device === 'linux') return `Install from Flathub: flatpak install flathub ${e.flatpak}`;
+  if (device === 'mac') return 'Download it, move it to Applications, open it once from Finder and allow it in System Settings > Privacy & Security.';
+  return 'Download it from the official page and install or unzip it, then use Locate… if Atlas does not find it.';
+}
 
 /**
- * First-run setup, re-openable from Settings. Plain on purpose: design work is parked.
- * Emulators are found, never installed; games and saves are listed, and added only when the user confirms.
+ * First-run setup in steps, after EmuDeck: pick the device, get emulators ready, bring in games and saves.
+ * Emulators are found, never installed; games and saves are added only when the user confirms.
  */
 export function Setup({ reviewSave, added, done }: {
   reviewSave: (id: string, name: string) => void; added: () => void; done: () => void;
 }) {
+  const [step, setStep] = useState(0);
   const [status, setStatus] = useState<SetupStatus>();
+  const [device, setDevice] = useState<Device>();
+  const [open, setOpen] = useState<string>();
   const [scan, setScan] = useState<FolderScan>();
   const [picked, setPicked] = useState<string[]>([]);
+  const [addedTitles, setAddedTitles] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
+  const [plan, setPlan] = useState<DownloadPlan>();
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const run = async (task: () => Promise<void>) => {
     setBusy(true); setError(''); setNotice('');
     try { await task(); } catch (e) { setError(message(e)); } finally { setBusy(false); }
   };
-  const refresh = useCallback(async () => setStatus(await setupStatus()), []);
+  const refresh = useCallback(async () => {
+    const next = await setupStatus();
+    setStatus(next);
+    // The device Atlas detects is preselected; choosing another only changes the install guidance.
+    setDevice(d => d ?? (next.steamDeck ? 'deck' : next.platform === 'macos' ? 'mac' : next.platform));
+  }, []);
   useEffect(() => { void run(refresh); }, [refresh]);
+  const detected: Device | undefined = status && (status.steamDeck ? 'deck' : status.platform === 'macos' ? 'mac' : status.platform);
+  const label = DEVICES.find(d => d[0] === device)?.[1] ?? 'this device';
 
   const choose = () => run(async () => {
     const result = await scanFolder();
     if (!result) return;
     setScan(result);
-    // Pokémon games not yet in the library start ticked; the user still confirms with Add.
+    // Pokémon games not yet in the library start ticked; nothing is added until the user presses Add.
     setPicked(result.games.filter(g => g.game && !g.inLibrary).map(g => g.id));
   });
   const addGames = () => run(async () => {
     const result = await addScannedGames(picked);
     if (result.errors.length) setError(result.errors.join(' '));
-    if (result.added.length) setNotice(`Added ${result.added.map(g => g.title).join(', ')}.`);
-    setScan(s => s && { ...s, games: s.games.map(g => picked.includes(g.id) && result.added.some(a => a.title === g.title) ? { ...g, inLibrary: true } : g) });
+    const titles = result.added.map(g => g.title);
+    if (titles.length) setNotice(`Added ${titles.join(', ')}.`);
+    setAddedTitles(t => [...t, ...titles]);
+    setScan(s => s && { ...s, games: s.games.map(g => picked.includes(g.id) && titles.includes(g.title) ? { ...g, inLibrary: true } : g) });
     setPicked([]);
     added();
   });
 
-  return <div className="column setup">
-    <h1 className="page-title">Set up Atlas</h1>
-    <p className="muted">Get your emulators ready, then bring in games and saves. Nothing is installed or added without you.</p>
+  const selected = status?.emulators.find(e => e.name === open);
+  const ready = status?.emulators.filter(e => e.available).length ?? 0;
+
+  return <div className="wizard">
+    <ol className="steps" aria-label="Setup steps">{STEPS.map((s, i) =>
+      <li key={s} aria-current={i === step ? 'step' : undefined} className={i < step ? 'past' : undefined}>{s}</li>)}</ol>
     {error && <p role="alert" className="error">{error}</p>}
     {notice && <p role="status" className="muted">{notice}</p>}
 
-    <h2>1. Emulators</h2>
-    <ul className="list settings">
-      {status?.emulators.map(e => <li key={e.name}>
-        <span><strong>{e.name}</strong>
-          <small>{e.purpose}</small>
-          <small>{e.available ? `Ready: ${e.path ?? e.name}.` : 'Not found.'} {e.isolation} {e.controller}</small>
-          {!e.gameplayVerifiedOn.length && <small>Not yet tested in play on any platform.</small>}
-          {!e.available && status.platform === 'linux' && <small>Install from Flathub: flatpak install flathub {e.flatpak}</small>}
-          {!e.available && status.platform === 'macos' && <small>After installing, open it once from Finder and allow it in System Settings &gt; Privacy &amp; Security.</small>}
-        </span>
-        <span className="actions">
-          {!e.available && <button disabled={busy} onClick={() => run(() => openDownloadPage(e.name))}>Download page</button>}
-          <button disabled={busy} onClick={() => run(async () => { if (await locateEmulator(e.name)) await refresh(); })}>Locate…</button>
-        </span>
-      </li>)}
-    </ul>
-    {status?.steamDeck && <p className="muted">Steam Deck: install mGBA and melonDS from Discover (Flathub) in Desktop Mode. Atlas runs them through Flatpak and lets them see only the session folder. Not yet tested on a Deck.</p>}
-    <button className="secondary" disabled={busy} onClick={() => run(refresh)}>Check again</button>
+    {step === 0 && <section>
+      <h1 className="wizard-title">Set up Atlas</h1>
+      <p className="muted">Select your device. Atlas tailors the emulator instructions to it; it never installs anything for you.</p>
+      <div className="tiles">{DEVICES.map(([id, name, icon]) =>
+        <button key={id} className="tile" aria-pressed={device === id} onClick={() => setDevice(id)}>
+          {device === id && <span className="tick" aria-hidden="true"><Check size={14} /></span>}
+          {icon}<strong>{name}</strong>{detected === id && <small>This device</small>}
+        </button>)}</div>
+    </section>}
 
-    <h2>2. Games and saves</h2>
-    <p className="muted">Choose a folder. Atlas lists the game files and saves it finds there; saves are only read when you review them, and the originals are never changed.</p>
-    <button disabled={busy} onClick={choose}>Choose folder…</button>
-    {scan && <>
-      <p className="muted">{scan.folder}{scan.truncated ? ' (large folder: some files were not looked at)' : ''}</p>
-      <h3>Games ({scan.games.length})</h3>
-      {scan.games.length ? <ul className="list settings">{scan.games.map(g => <li key={g.id}>
-        <label><input type="checkbox" disabled={g.inLibrary} checked={g.inLibrary || picked.includes(g.id)}
-          onChange={e => setPicked(p => e.target.checked ? [...p, g.id] : p.filter(id => id !== g.id))} />
-          <span><strong>{g.game ?? g.title}</strong><small>{g.console} · {g.file}{g.inLibrary ? ' · already in your Library' : g.game ? '' : ' · not a game Atlas can play'}</small></span></label>
-      </li>)}</ul> : <p className="muted">No game files found.</p>}
-      {scan.games.length > 0 && <button disabled={busy || !picked.length} onClick={addGames}>Add {picked.length || ''} to Library</button>}
-      <h3>Saves ({scan.saves.length})</h3>
-      {scan.saves.length ? <ul className="list settings">{scan.saves.map(s => <li key={s.id}>
-        <span><strong>{s.file}</strong><small>{Math.round(s.bytes / 1024)} KiB{s.besideGame ? ` · beside ${s.besideGame}` : ''}</small></span>
-        <button disabled={busy} onClick={() => reviewSave(s.id, (s.besideGame ?? s.file.split(/[\\/]/).pop()!.replace(/\.[^.]+$/, '')).slice(0, 60))}>Review…</button>
-      </li>)}</ul> : <p className="muted">No saves found.</p>}
-      {scan.skipped.length > 0 && <details><summary>Skipped ({scan.skipped.length})</summary>
-        <ul>{scan.skipped.map(s => <li key={s}><small>{s}</small></li>)}</ul></details>}
-    </>}
+    {step === 1 && <section>
+      <h1 className="wizard-title">Emulators for {label}</h1>
+      <p className="muted">{ready} of {status?.emulators.length ?? 0} ready. Select one for details.</p>
+      <div className="tiles">{status?.emulators.map(e =>
+        <button key={e.name} className="tile" aria-pressed={open === e.name} onClick={() => setOpen(open === e.name ? undefined : e.name)}>
+          {e.available && <span className="tick" aria-label="Ready"><Check size={14} /></span>}
+          <Gamepad2 size={36} /><strong>{e.name}</strong><small>{e.consoles.join(', ')}</small>
+          <small className={e.available ? 'ok' : 'error'}>{e.available ? 'Ready' : 'Not found'}</small>
+        </button>)}</div>
+      {selected && <div className="detail">
+        <h2>{selected.name}</h2>
+        <p>{selected.purpose}</p>
+        <p className="muted">{selected.available ? `Found at ${selected.path ?? selected.name}.` : installHint(device ?? 'mac', selected)}</p>
+        <p className="muted">{selected.isolation} {selected.controller} Opens fullscreen.</p>
+        {!selected.gameplayVerifiedOn.length && <p className="muted">Not yet tested in play on any platform.</p>}
+        <div className="actions">
+          {!selected.available && <button className="primary" disabled={busy} onClick={() => run(async () => setPlan(await emulatorDownloadPlan(selected.name)))}><Download size={15} /> Download</button>}
+          {!selected.available && <button className="quiet" disabled={busy} onClick={() => run(() => openDownloadPage(selected.name))}>Official site</button>}
+          <button disabled={busy} onClick={() => run(async () => { if (await locateEmulator(selected.name)) await refresh(); })}><MapPin size={15} /> Locate…</button>
+          <button className="quiet" disabled={busy} onClick={() => run(refresh)}>Check again</button>
+        </div>
+      </div>}
+    </section>}
 
-    <h2>3. Done</h2>
-    <button className="play" disabled={busy} onClick={() => run(async () => { await finishSetup(); done(); })}>Finish setup</button>
+    {step === 2 && <section>
+      <h1 className="wizard-title">Games and saves</h1>
+      <p className="muted">Choose a folder. Atlas lists the game files and saves it finds; saves are only read when you review them, and the originals are never changed.</p>
+      <div><button className="primary" disabled={busy} onClick={choose}><FolderSearch size={16} /> {scan ? 'Choose another folder…' : 'Choose folder…'}</button></div>
+      {scan && <>
+        <p className="muted">{scan.folder}{scan.truncated ? ' (large folder: some files were not looked at)' : ''}</p>
+        <h2>Games ({scan.games.length})</h2>
+        {scan.games.length ? <div className="tiles">{scan.games.map(g => {
+          const on = g.inLibrary || picked.includes(g.id);
+          return <button key={g.id} className="tile" aria-pressed={on} disabled={g.inLibrary}
+            onClick={() => setPicked(p => on ? p.filter(id => id !== g.id) : [...p, g.id])}>
+            {on && <span className="tick" aria-hidden="true"><Check size={14} /></span>}
+            <strong>{g.game ?? g.title}</strong><small>{g.console}</small><small>{g.file}</small>
+            {g.inLibrary ? <small>Already in your Library</small> : !g.game && <small>Not a game Atlas can play</small>}
+          </button>;
+        })}</div> : <p className="muted">No game files found.</p>}
+        {scan.games.length > 0 && <div><button disabled={busy || !picked.length} onClick={addGames}>Add {picked.length || ''} to Library</button></div>}
+        <h2>Saves ({scan.saves.length})</h2>
+        {scan.saves.length ? <ul className="list">{scan.saves.map(s => <li key={s.id}>
+          <span><strong>{s.file}</strong><small>{Math.round(s.bytes / 1024)} KiB{s.besideGame ? ` · beside ${s.besideGame}` : ''}</small></span>
+          <button disabled={busy} onClick={() => reviewSave(s.id, (s.besideGame ?? s.file.split(/[\\/]/).pop()!.replace(/\.[^.]+$/, '')).slice(0, 60))}>Review…</button>
+        </li>)}</ul> : <p className="muted">No saves found.</p>}
+        {scan.skipped.length > 0 && <details><summary>Skipped ({scan.skipped.length})</summary>
+          <ul>{scan.skipped.map(s => <li key={s}><small>{s}</small></li>)}</ul></details>}
+      </>}
+    </section>}
+
+    {step === 3 && <section>
+      <h1 className="wizard-title">You’re set</h1>
+      <ul className="list">
+        <li><span><strong>Emulators</strong><small>{status?.emulators.map(e => `${e.name}: ${e.available ? 'ready' : 'not found'}`).join(' · ')}</small></span></li>
+        <li><span><strong>Games added</strong><small>{addedTitles.length ? addedTitles.join(', ') : 'None this time. Use Add Game in Library any time.'}</small></span></li>
+        <li><span><strong>Later</strong><small>Settings › Go to setup brings you back here.</small></span></li>
+      </ul>
+    </section>}
+
+    {plan && <Dialog title={`Download ${plan.name}`} busy={busy} confirm={plan.method === 'flatpak' ? 'Install' : 'Download'}
+      onClose={() => setPlan(undefined)}
+      onConfirm={() => run(async () => {
+        try { const result = await downloadEmulator(plan.name); setNotice(result.message); await refresh(); }
+        finally { setPlan(undefined); }
+      })}>
+      <p><strong>{plan.file}</strong>{plan.version ? ` (version ${plan.version})` : ''}</p>
+      <p className="muted">From {plan.source}{plan.bytes ? ` · ${(plan.bytes / 1048576).toFixed(1)} MB` : ''}</p>
+      {plan.destination && <p className="muted">{plan.installer ? 'Opens the official installer for you to finish.' : `Installs to ${plan.destination}. Nothing is overwritten.`}</p>}
+      {plan.command && <p className="muted">Runs: {plan.command}</p>}
+      <p className="muted">Checked by: {plan.check}.</p>
+      {busy && <p role="status">Downloading… this can take a minute.</p>}
+    </Dialog>}
+
+    <nav className="wizard-nav">
+      {step > 0 && <button className="pill" disabled={busy} onClick={() => setStep(step - 1)}><ArrowLeft size={15} /> Back</button>}
+      {step < 3
+        ? <button className="pill primary" disabled={busy} onClick={() => { setNotice(''); setError(''); setStep(step + 1); }}>Next <ArrowRight size={15} /></button>
+        : <button className="pill primary" disabled={busy} onClick={() => run(async () => { await finishSetup(); done(); })}>Finish setup</button>}
+    </nav>
   </div>;
 }

@@ -29,6 +29,10 @@ Use a disposable folder with copies, never the only copy of a save.
 
 Not yet checked on any platform: the screen in the native window, the folder picker, opening the download page, and Steam Deck detection on real SteamOS.
 
+### Downloads from setup
+
+With an emulator not installed (or on a test account), select its tile and press Download. Expect the file name, version, GitHub source, size, destination and check method before anything happens; Cancel fetches nothing. Download: macOS installs into `~/Applications` and keeps the quarantine mark (`xattr -p com.apple.quarantine ~/Applications/melonDS.app` shows `Atlas`); open it once from Finder and allow it. Windows: melonDS unpacks to `%LOCALAPPDATA%\Programs\melonDS`; mGBA opens its official installer. Linux/Steam Deck with Flatpak: installs from Flathub. An existing destination is refused. Not yet run for real on any platform.
+
 ## Fullscreen and controllers
 
 Both adapters start sessions with `-f` (fullscreen). mGBA uses the user's own mGBA settings, including controller mapping; only its save folder is redirected. melonDS sessions use a private configuration that starts from melonDS defaults each time, so a controller mapped during a session is not kept yet; keeping a mapping needs a session-config field for it, not yet designed. Neither has been checked with a controller.

@@ -106,3 +106,11 @@ export const scanFolder = () => invoke<FolderScan | null>('scan_folder');
 export const addScannedGames = (ids: string[]) => invoke<{ added: { title: string }[]; errors: string[] }>('add_scanned_games', { ids });
 /** Same review as Import a Save; confirm with `confirmImport`. */
 export const reviewScannedSave = (id: string) => invoke<ImportPreview>('review_scanned_save', { id });
+/** What a download would fetch and where it goes, for the user to confirm first. */
+export type DownloadPlan = {
+  name: string; method: 'download' | 'flatpak'; file: string; source: string; bytes: number | null;
+  destination?: string; command?: string; check: string; installer?: boolean; version?: string;
+};
+export const emulatorDownloadPlan = (name: string) => invoke<DownloadPlan>('emulator_download_plan', { name });
+/** Resolves only after the host finds the installed emulator (or opens the official installer). */
+export const downloadEmulator = (name: string) => invoke<{ installed: boolean; message: string }>('download_emulator', { name });

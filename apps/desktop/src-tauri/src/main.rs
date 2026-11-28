@@ -11,6 +11,7 @@ use std::{
 mod launcher;
 mod game_library;
 mod setup;
+mod emulator_install;
 use tauri::Manager;
 use tokio::{io::AsyncWriteExt, process::Command, sync::Mutex};
 
@@ -596,6 +597,8 @@ fn main() {
             setup::scan_folder,
             setup::add_scanned_games,
             setup::review_scanned_save,
+            emulator_install::emulator_download_plan,
+            emulator_install::download_emulator,
         ])
         .run(tauri::generate_context!())
         .expect("Atlas desktop failed to start");
