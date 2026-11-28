@@ -30,6 +30,19 @@ Install Dolphin from dolphin-emu.org (Steam Deck and Linux: Flathub, `org.Dolphi
 8. Try a disc from another region than the save: expect refusal before Dolphin starts.
 9. If Dolphin crashes, expect a retained session with Bring back save or Discard session.
 
+## Azahar — experimental, never yet run (X to Ultra Moon)
+
+Install Azahar from azahar-emu.org (Steam Deck and Linux: Flathub, `org.azahar_emu.Azahar`) and open it once so the system allows it. You need a decrypted dump of your own game (.3ds, .cci or .cxi). Use a copy of a save.
+
+1. Settings > Azahar shows Ready (or use Locate…). Add the game file; it appears under its game name. An encrypted file is refused.
+2. **New game:** Start New Game (the first launch takes longer while Atlas copies Azahar). Save in game, quit **Azahar**. Expect the Add Save review; confirm it.
+3. **Continue:** Play again. Expect your progress. Save, quit, expect "Progress saved".
+4. **Existing save (the least certain step):** export `main` with Checkpoint or JKSV, or copy it from your own Azahar, Import a Save, choose the game file, Play. Expect your progress. If the game says there is no save or that it is corrupt, do not save over it: quit, Discard session, and report it.
+5. **Transfer:** move one boxed Pokémon to the Bank, play and check it is gone in game; move it back and check again.
+6. Map a controller in Azahar, quit, play again: the mapping should still be there.
+7. Confirm your own Azahar settings and saves are unchanged.
+8. If Azahar crashes, expect a retained session with Bring back save or Discard session.
+
 ## First-run setup
 
 Use a disposable folder with copies, never the only copy of a save.

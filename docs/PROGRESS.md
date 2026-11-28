@@ -1,5 +1,21 @@
 # Progress
 
+## Azahar adapter for Pokémon X to Ultra Moon (2026-11-28, experimental)
+
+Branch `feature/emulator-expansion`, requested by the owner.
+
+Decrypted 3DS game files (`.3ds`, `.cci`, `.cxi`) can be added to the library; encrypted files and other 3DS games are refused, and Atlas handles no keys. Atlas runs a private Azahar (a copy of the app on macOS and Windows; its own folder on Linux) whose settings keep mapped controls and point at an SD card per playthrough. The save goes onto that card as `main` and comes back through the usual session checks. A different save already on the card is kept under `previous`. A new game's card, including what the game formats itself, stays with the playthrough once the save is added. Atlas finds or locates Azahar and links to its site; it does not download it.
+
+Files: `apps/desktop/src-tauri/src/{azahar.rs,launcher.rs,game_library.rs,setup.rs,main.rs}`, `apps/desktop/src/{games.ts,games.test.ts,api.ts,App.tsx,screens/{AddGame,Library,Preferences}.tsx}`.
+
+Verified: `npm run verify`, interface 27/27, host 49/49, Rust 44/44, including a stand-in program that reads the private settings and writes to the card. Generated headers and saves only.
+
+**Not verified: Azahar itself has never been run with this.** The main open risk: for a save imported from elsewhere, Atlas puts `main` on a card the game never formatted (no format record beside it). Whether each game then loads it is unknown; Atlas's copy is not at risk, because anything the game does returns through the same checks. Also unchecked: controllers, Windows, Linux, Steam Deck, the screens by eye. The iPhone branch needs to hide the 3DS row when merged.
+
+Limits: the save must be a decrypted `main` (as Checkpoint or JKSV export it); ORAS and later extra data stays on the card and is not in Atlas's backups; large 3DS files are identified by their first 16 MiB and length.
+
+Next: owner's Azahar and Dolphin tests.
+
 ## Dolphin adapter for Colosseum and XD (2026-11-28, experimental)
 
 Branch `feature/emulator-expansion`. Owner chose Dolphin as the next emulator.

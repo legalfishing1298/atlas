@@ -1,5 +1,5 @@
 /** What Atlas knows about each game for presentation, and what it can honestly say about playing it. */
-export type Emulators = { mgba: boolean; melonds: boolean; dolphin?: boolean };
+export type Emulators = { mgba: boolean; melonds: boolean; dolphin?: boolean; azahar?: boolean };
 
 /** accent: the game's colour · mascot: its cover Pokémon (National Dex number) */
 export type GameLook = { accent: string; deep: string; mascot: number; region: string; generation: number };
@@ -36,14 +36,16 @@ export const lookFor = (game: string | null | undefined): GameLook =>
 const MGBA = new Set(['Red', 'Blue', 'Yellow', 'Gold', 'Silver', 'Crystal', 'Ruby', 'Sapphire', 'Emerald', 'FireRed', 'LeafGreen']);
 const MELONDS = new Set(['Diamond', 'Pearl', 'Platinum', 'HeartGold', 'SoulSilver', 'Black', 'White', 'Black 2', 'White 2']);
 const DOLPHIN = new Set(['Colosseum', 'XD: Gale of Darkness']);
+const AZAHAR = new Set(['X', 'Y', 'Omega Ruby', 'Alpha Sapphire', 'Sun', 'Moon', 'Ultra Sun', 'Ultra Moon']);
 
-export type ConsoleId = 'GB' | 'GBA' | 'GC' | 'DS' | 'Other';
-export const CONSOLE_NAMES: Record<ConsoleId, string> = { GB: 'Game Boy', GBA: 'Game Boy Advance', GC: 'GameCube', DS: 'Nintendo DS', Other: 'Other' };
+export type ConsoleId = 'GB' | 'GBA' | 'GC' | 'DS' | '3DS' | 'Other';
+export const CONSOLE_NAMES: Record<ConsoleId, string> = { GB: 'Game Boy', GBA: 'Game Boy Advance', GC: 'GameCube', DS: 'Nintendo DS', '3DS': 'Nintendo 3DS', Other: 'Other' };
 /** The console a game came out on, from its name. */
 export function consoleOf(game: string | null | undefined): ConsoleId {
   const name = game?.split('/')[0]?.trim() ?? '';
   if (MELONDS.has(name)) return 'DS';
   if (DOLPHIN.has(name)) return 'GC';
+  if (AZAHAR.has(name)) return '3DS';
   if (!MGBA.has(name)) return 'Other';
   const generation = lookFor(name).generation;
   return generation === 3 ? 'GBA' : 'GB';
@@ -55,9 +57,10 @@ export function emulatorFor(game: string | null | undefined, emulators: Emulator
   if (names.length && names.every(n => MGBA.has(n))) return emulators.mgba ? 'mGBA' : 'mGBA not installed';
   if (names.length && names.every(n => MELONDS.has(n))) return emulators.melonds ? 'melonDS (experimental)' : 'melonDS not installed';
   if (names.length && names.every(n => DOLPHIN.has(n))) return emulators.dolphin ? 'Dolphin (experimental)' : 'Dolphin not installed';
+  if (names.length && names.every(n => AZAHAR.has(n))) return emulators.azahar ? 'Azahar (experimental)' : 'Azahar not installed';
   return 'No emulator yet';
 }
-export const runnable = (runs: string) => runs === 'mGBA' || runs === 'melonDS (experimental)' || runs === 'Dolphin (experimental)';
+export const runnable = (runs: string) => runs === 'mGBA' || runs === 'melonDS (experimental)' || runs === 'Dolphin (experimental)' || runs === 'Azahar (experimental)';
 
 const relative = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' });
 /** "2 hours ago", "yesterday", "3 weeks ago". */

@@ -10,5 +10,12 @@ test('Colosseum and XD play only through Dolphin, and say so when it is missing'
     expect(emulatorFor(game, { ...none, dolphin: true })).toBe('Dolphin (experimental)');
     expect(runnable(emulatorFor(game, { ...none, dolphin: true }))).toBe(true);
   }
-  expect(emulatorFor('X', { ...none, dolphin: true })).toBe('No emulator yet');
+  expect(emulatorFor('Sword', { ...none, dolphin: true })).toBe('No emulator yet');
+});
+
+test('3DS games play only through Azahar', () => {
+  const none = { mgba: true, melonds: true };
+  expect(consoleOf('Ultra Moon')).toBe('3DS');
+  expect(emulatorFor('Ultra Moon', none)).toBe('Azahar not installed');
+  expect(runnable(emulatorFor('Y', { ...none, azahar: true }))).toBe(true);
 });

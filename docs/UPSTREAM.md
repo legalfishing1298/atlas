@@ -113,9 +113,20 @@ GPL-2.0-or-later; not bundled, modified or downloaded. Facts used by `src-tauri/
 - Disc header: game code at 0, magic `C2339F3D` at 0x1C, title at 0x20. RVZ/WIA keep a copy at 0x58 (`DiscIO/WIABlob.h`).
 - `-b` hides the main window, which would leave no way to map controls, so Atlas does not pass it.
 
+## Azahar adapter (tag `2127.0.1`, `fd4c9abd9`, read 2026-11-28; never run by Atlas)
+
+GPL-2.0-or-later; not bundled, modified or downloaded. Facts used by `src-tauri/src/azahar.rs`:
+
+- User folder (`src/common/file_util.cpp`, `citra_qt.cpp`): a `user` folder beside the program (Windows) or in the working directory (Linux; macOS after it changes to the folder holding the app) replaces the player's own.
+- `config/qt-config.ini`, group `Data%20Storage`: `use_custom_storage` and `sdmc_directory` move the SD card; a key with `\default=true` is ignored; the folder must exist. An empty `nand_directory` is ignored.
+- Save path (`core/file_sys/archive_source_sd_savedata.cpp`): `Nintendo 3DS/<32 zeros>/<32 zeros>/title/<high>/<low>/data/00000001/main`. A missing folder reads as not formatted. The 16-byte `00000001.metadata` beside it is written when a game formats its save and read by `GetFormatInfo`; Atlas never invents one.
+- Save secure values are stubs (`secure_value_backend.cpp`), so a replaced `main` is not rejected by them.
+- Command line: `-f`, then the game file last.
+- Game headers: `NCSD`/`NCCH` at 0x100, program ID at NCCH+0x118, no-crypto flag bit 2 of NCCH+0x18F.
+- Title IDs for X to Ultra Moon cross-checked against `gist.github.com/Bl4ckSh4rk/256ed3b857c9677310837d5180121f35` (community list). `main` sizes are PKHeX's.
+
 ## Emulator facts for later adapters (source read 2026-11-28, nothing integrated or run)
 
-- Azahar 2127.0.1 (`src/common/file_util.cpp`): a `user` folder beside the program (Windows) or in the working directory (macOS, Linux) is used instead of the user's own. How to place a save into a fresh emulated SD card was not checked.
 - Cemu latest release v2.6; Mupen64Plus latest 2.6.0. Neither plays a game whose Pokémon storage Atlas could move, apart from N64 Pokémon Stadium.
 
 ## melonDS (read 2026-11-28, master: Config.cpp, CLI.cpp, Platform.cpp, EmuInstance.cpp, main.cpp, SaveManager.cpp)

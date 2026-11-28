@@ -19,6 +19,8 @@ Generated saves, same game only (2026-11-28): deposit, return, export and reopen
 
 Dolphin (Colosseum, XD): adapter built and unit-tested with generated headers and a stand-in program. Dolphin has never been run with it, so launch and gameplay are unverified.
 
+Azahar (X to Ultra Moon): adapter built and unit-tested with generated headers and a stand-in program. Azahar has never been run with it, so launch, loading an imported save and gameplay are unverified.
+
 Red, Blue and Yellow: emptying the current box is refused until the player has changed boxes once in game and saved.
 
 Play: FireRed launched from Atlas in mGBA on macOS and loaded the save (user report, 2026-11-27); in-game progress returned to Atlas (user report). Other games untested. External/original save writing and enhanced rendering: not supported. "Legal" from PKForge's check is not proof of official legitimacy.

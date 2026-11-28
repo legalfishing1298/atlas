@@ -9,6 +9,7 @@ export function AddGame({ emulator, busy, browse, importSave, openSetup, back }:
   const consoles = [
     ['Game Boy & Color', '.gb .gbc', 'mGBA', emulator.mgba], ['Game Boy Advance', '.gba', 'mGBA', emulator.mgba], ['Nintendo DS', '.nds', 'melonDS', emulator.melonds],
     ['GameCube: Colosseum & XD', '.iso .gcm .rvz .wia', 'Dolphin', !!emulator.dolphin],
+    ['Nintendo 3DS: X to Ultra Moon', '.3ds .cci .cxi, decrypted', 'Azahar', !!emulator.azahar],
   ] as const;
   return <>
     <button className="link back" data-gamepad-back onClick={back}><ChevronLeft size={16} /> Games</button>
@@ -25,7 +26,7 @@ export function AddGame({ emulator, busy, browse, importSave, openSetup, back }:
         <span><strong>{name}</strong><small>{formats} · played with {tool}{tool !== 'mGBA' ? ' (experimental)' : ''}</small></span>
         <span className={ready ? 'ready' : 'muted'}>{ready ? `${tool} ready` : `${tool} not installed`}</span>
       </li>)}</ul>
-      <p className="muted">Other consoles, other GameCube games and archives aren’t supported yet.</p>
+      <p className="muted">Other consoles, other 3DS and GameCube games, encrypted files and archives aren’t supported.</p>
     </section>
     <div className="actions">
       <button disabled={busy} onClick={importSave}><Upload size={15} /> Import a Save</button>

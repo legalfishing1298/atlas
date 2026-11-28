@@ -10,6 +10,7 @@ use std::{
 };
 mod launcher;
 mod dolphin;
+mod azahar;
 mod pokesprite;
 mod game_library;
 mod setup;
@@ -287,6 +288,8 @@ async fn confirm_save_import(
     if let Some(rom) = &prepared.rom {
         if let [added] = save_ids(&state).into_iter().filter(|id| !before.contains(id)).collect::<Vec<_>>().as_slice() {
             launcher::link(&backend.directory, added, rom)?;
+            // The save is committed either way; a 3DS card that cannot be moved stays in the new-game folder.
+            let _ = azahar::adopt(&prepared.path, &backend.directory, added);
         }
     }
     *pending = None;
