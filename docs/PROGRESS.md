@@ -1,5 +1,19 @@
 # Progress
 
+## Save format coverage and a Gen 1 duplication fix (2026-11-28)
+
+Branch `feature/emulator-expansion`, from `origin/main`.
+
+**Fault fixed:** in Red, Blue and Yellow, a deposit or release that emptied the current box reported success while the Pokémon stayed in the save, if the player had never changed boxes in game (PKHeX does not write that list; see `UPSTREAM.md`). That left two copies. The host now reopens the bytes it is about to write, counts boxed Pokémon and refuses the move if the count is wrong, for every format. If a Pokémon was deposited from or released from a Red/Blue/Yellow save before this fix, check that save for it.
+
+**Coverage:** new generated-fixture tests deposit, return, export and reopen Crystal, Colosseum and XD (`.gci`), Black, Black 2, X, Omega Ruby, Sun, Ultra Sun and Brilliant Diamond, plus Gen 1. The compatibility catalog marks these as verified on generated saves only. Not covered: Sword/Shield, Legends: Arceus, Scarlet/Violet, Legends: Z-A and Let's Go (generated blanks cannot be reopened), Gold/Silver, and moves between these games.
+
+Files: `services/Atlas.Sidecar/{AtlasHost,CompatibilityCatalog}.cs`, `tests/Atlas.Sidecar.Tests/{FormatTests,GameBoyTests}.cs`, `tests/Atlas.Compatibility.Tests/CatalogTests.cs`.
+
+Verified: host 49/49, catalog 3/3, `npm run verify`. With the new check removed, both Gen 1 refusal tests fail. No gameplay validation and no real save used.
+
+Next: owner chooses the emulator adapter to build (recommended: Dolphin for Colosseum and XD; then Azahar). Not started.
+
 ## Denser, more colourful Home with cover-art banner (2026-11-28)
 
 Branch `feature/home-color`. Owner request: less open space, more colour, real art in the top element. The banner now uses the featured game's own cover from `art/game-icons` (blurred background plus a sharp tilted cover), falling back to the drawn landscape when a game has none; no new artwork was added (no map art exists in the repository). The greeting and playthrough dots moved into the banner; the library sits in a tinted panel beside the Bank and colour-coded quick actions; the featured game's colour washes the top of the page. Verified: interface 24/24, `npm run verify`; browser check at 1280×800, light and dark, Emerald (photo cover) and HeartGold (pixel cover). Not checked in the native window.

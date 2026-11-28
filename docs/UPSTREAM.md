@@ -98,6 +98,16 @@ Evaluate PokeSprite and PokeAPI sprites for exact 2D variant coverage and redist
 - melonDS 1.1 (`melonDS-emu/melonDS`): `melonDS-1.1-macOS-universal.zip`, `-windows-x86_64.zip`, `-appimage-x86_64.zip`, each with a published SHA-256 (pinned in `emulator_install.rs`). Archive layouts were not inspected; Atlas searches the unpacked folder for the program.
 - Flathub ids: `io.mgba.mGBA`, `net.kuribo64.melonDS`.
 
+## PKHeX Gen 1 box writing (found 2026-11-28, fork `0ef324a7`)
+
+`SAV1.GetFinalData` calls `PokeList1.MergeSingles` with `isDestInitialized: false` until the cartridge's "has changed boxes" bit is set; for an emptied box that returns without writing, for both the bank copy and the current-box buffer, so the old record survives. Gen 2 (`PokeList2`) was not affected in the generated test. Atlas does not edit upstream: `AtlasHost.RequireWritten` refuses any move whose written bytes do not hold the expected number of boxed records. Not reported upstream.
+
+## Emulator facts for later adapters (source read 2026-11-28, nothing integrated or run)
+
+- Dolphin (`Source/Core/UICommon/CommandLineParse.cpp`, `Core/Config/MainSettings.cpp`): `-u <user folder>`, `-C <System.Section.Key=value>`, `-b`, `-e <file>`; slot A defaults to a GCI memory card folder, with `Core.GCIFolderAPath` and an override key; `SkipIPL` defaults to true.
+- Azahar 2127.0.1 (`src/common/file_util.cpp`): a `user` folder beside the program (Windows) or in the working directory (macOS, Linux) is used instead of the user's own. How to place a save into a fresh emulated SD card was not checked.
+- Cemu latest release v2.6; Mupen64Plus latest 2.6.0. Neither plays a game whose Pokémon storage Atlas could move, apart from N64 Pokémon Stadium.
+
 ## melonDS (read 2026-11-28, master: Config.cpp, CLI.cpp, Platform.cpp, EmuInstance.cpp, main.cpp, SaveManager.cpp)
 
 - Config: `melonDS.toml` in `emuDirectory`. A folder named `portable` next to the executable (macOS: next to the `.app` bundle) makes that folder `emuDirectory`. Otherwise `QStandardPaths::ConfigLocation/melonDS` (Linux: honours `XDG_CONFIG_HOME`); Windows `WIN32_PORTABLE` builds use the program folder.
