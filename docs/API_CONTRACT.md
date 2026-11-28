@@ -13,6 +13,7 @@ One JSON line `{version:1, method, payload}` → `{version:1, ok, result | error
 | `preview_batch` | `{saveId, expectedHash, moves[]}` → per-move refusal, changes, warnings, legality; writes nothing |
 | `apply_batch` | `{operationId, saveId, expectedHash, moves[]}` → state; all moves in one write, or none |
 | `session_start` / `session_finish` / `session_discard` | Native launcher only. A session locks its save against moves, export and update |
+| `sync_status` / `sync_enable` / `sync_disable` / `sync_plan` / `sync_export` / `sync_uploaded` / `sync_apply` | Desktop shell only (`SYNC.md`): decide, build, validate and apply whole-collection snapshots. No network |
 | `bank_detail` | `{bankId}` → read-only facts, IVs/EVs, moves, `atlasId`, observed `journey` |
 
 Sprites come from the native `configure_sprite_pack` / `sprite_pack_status` / `pokemon_sprite` commands, reading only the user-chosen folder.
@@ -64,3 +65,7 @@ Native command `pokesprite_icon(kind, key)` returns a data URI or null. Kinds: `
 - `release_bank {operationId, bankIds[]}` moves Bank records to Released; `restore_released {operationId, releasedIds[]}` moves them back to the first free Bank slots; `purge_released {operationId, releasedIds[]}` removes them from Atlas for good. Each is journaled (kinds `bank-release`, `restore`, `purge`), copies before removing, is idempotent per operation id, and is finished or undone by recovery.
 - Identity locations gain `released` and `gone`. A record matching a released identity is refused with "Restore it from Released"; one matching a purged identity is refused rather than taken in as new.
 - `state.released` lists released Pokémon. `pokemon_profile` includes `place` (`bank`/`released` with id, or `save` with saveId, box, slot and hash) and opens released Pokémon.
+
+# Google Drive sync (Tauri commands)
+
+`sync_overview()` → `{connected, signedIn, clientChosen, deviceName, readOnly, mainDevice, mainDeviceName, localChanges, lastSyncedAt, problem?}`. `sync_choose_client()` (system dialog), `sync_connect(deviceName)` (browser sign-in), `sync_disconnect()` → the same shape. `sync_now(claim, resolve)` → `{result: "upToDate"|"uploaded"|"downloaded"|"conflict", reason?, versions?, status}`; `resolve` is `"local"` or a listed version id and is accepted only while there is a conflict. While sync is on and another device is the main one, the host refuses `import_save`, `apply_batch`, `update_save`, `session_start`, `release_bank`, `restore_released`, `purge_released` and `set_pokemon_notes`.

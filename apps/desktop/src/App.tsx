@@ -19,6 +19,7 @@ import { ActivityLog, Games } from './screens/Library';
 import { Preferences, type Theme } from './screens/Preferences';
 import { Setup } from './screens/Setup';
 import { Transfer } from './screens/Transfer';
+import { SyncAgent } from './SyncAgent';
 
 export type Screen = Section | 'game' | 'newgame' | 'addgame' | 'profile' | 'setup';
 /** The sidebar section each inner screen belongs to. */
@@ -155,6 +156,7 @@ export function App() {
       {state?.needsAttention && <p role="alert" className="error center">An interrupted transfer needs attention. Transfers are paused.</p>}
       {error && !importing && <p role="alert" className="error center">{error}</p>}
       {notice && <p role="status" className="toast">{notice}</p>}
+      <SyncAgent changed={state} reload={() => void refresh()} open={() => go('settings')} />
       {state && screen === 'home' && <Home state={state} files={files} newGames={newGames} emulator={emulator} busy={busy} play={play} openGame={openGame} openNewGame={openNewGame} addGame={addLibraryGame} importSave={addSave}
         openGames={() => go('games')} openTransfer={() => go('transfer')} openPokemon={() => go('pokemon')} />}
       {state && screen === 'games' && <Games state={state} files={files} newGames={newGames} emulator={emulator} openGame={openGame} openNewGame={openNewGame} addGame={() => go('addgame')} importSave={addSave} busy={busy} />}

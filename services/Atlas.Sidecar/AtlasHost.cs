@@ -10,16 +10,17 @@ namespace Atlas.Sidecar;
 /// PKForge's. Atlas adds managed copies, reviewed requests and interruption recovery, and exposes
 /// no generation or editing operation.
 /// </summary>
-public sealed class AtlasHost : IDisposable
+public sealed partial class AtlasHost : IDisposable
 {
     private const int Slots = IBankService.SlotsPerBox;
     private readonly string root;
     private readonly FileStream gate;
     private readonly ManagedSaveAccess access;
     private readonly SaveEngine engine;
-    private readonly FileBankService bank;
+    private FilePokemonHistoryStore history = null!;
+    private FileBankService bank = null!;
     /// <summary>Pokémon the player released: PKForge's own Bank store, used as a recycle bin until restored or emptied.</summary>
-    private readonly FileBankService released;
+    private FileBankService released = null!;
     private readonly FileBackupService backups;
     private readonly SafeSaveWriter writer;
     private readonly IdentityRegistry identities;
@@ -31,11 +32,11 @@ public sealed class AtlasHost : IDisposable
         root = Path.GetFullPath(directory);
         foreach (var name in new[] { "saves", "originals", "native", "journal", "sessions" }) Directory.CreateDirectory(Path.Combine(root, name));
         gate = new FileStream(Path.Combine(root, ".lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
-        var history = new FilePokemonHistoryStore(Path.Combine(root, FilePokemonHistoryStore.Folder));
         access = new ManagedSaveAccess(Path.Combine(root, "saves"));
         engine = new SaveEngine { History = () => history };
-        bank = new FileBankService(Path.Combine(root, "bank"));
-        released = new FileBankService(Path.Combine(root, "released"));
+        // A sync that was interrupted while replacing the collection finishes before anything reads it.
+        FinishApply();
+        OpenStores();
         backups = new FileBackupService(Path.Combine(root, "backups"), maxVersions: 10);
         writer = new SafeSaveWriter(engine, backups, access);
         identities = new IdentityRegistry(Path.Combine(root, "identities.json"));
@@ -44,8 +45,18 @@ public sealed class AtlasHost : IDisposable
         AdoptUnidentified();
     }
 
+    /// <summary>(Re)reads the stores that keep their contents in memory.</summary>
+    private void OpenStores()
+    {
+        history = new FilePokemonHistoryStore(Path.Combine(root, FilePokemonHistoryStore.Folder));
+        bank = new FileBankService(Path.Combine(root, "bank"));
+        released = new FileBankService(Path.Combine(root, "released"));
+    }
+
     public async Task<object> DispatchAsync(string method, JsonElement p)
     {
+        if (method.StartsWith("sync_", StringComparison.Ordinal)) return DispatchSync(method, p);
+        RequireMainDevice(method);
         string Text(string name) => p.GetProperty(name).GetString() ?? "";
         int Number(string name) => p.GetProperty(name).GetInt32();
         return method switch

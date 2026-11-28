@@ -3,9 +3,11 @@ import { useEffect, useState } from 'react';
 import { chooseSpritePack, isFullscreen, setFullscreen, spritePackStatus, type SpritePack } from '../api';
 import { PokeBall } from '../art';
 import { Tabs } from '../components';
+import { syncAvailable } from '../syncApi';
+import { SyncSettings } from './SyncSettings';
 
 export type Theme = 'system' | 'light' | 'dark';
-type Tab = 'general' | 'emulation' | 'appearance' | 'about';
+type Tab = 'general' | 'emulation' | 'appearance' | 'sync' | 'about';
 const TABS = [['general', 'General'], ['emulation', 'Emulation'], ['appearance', 'Appearance'], ['about', 'About']] as const;
 
 export function Preferences({ theme, setTheme, spritesChanged, emulator, melonPath, locate, openSetup, scenery, setScenery }: {
@@ -31,7 +33,7 @@ export function Preferences({ theme, setTheme, spritesChanged, emulator, melonPa
   ] as const;
   return <>
     <h1 className="page-title">Settings</h1>
-    <Tabs label="Settings sections" tabs={TABS} value={tab} onChange={setTab} />
+    <Tabs label="Settings sections" tabs={syncAvailable() ? [...TABS.slice(0, 3), ['sync', 'Sync'] as const, ...TABS.slice(3)] : TABS} value={tab} onChange={setTab} />
     {error && <p className="error" role="alert">{error}</p>}
     {tab === 'general' && <ul className="list settings">
       <li><span><strong>Setup</strong><small>Get emulators ready and bring in games and saves from a folder.</small></span>
@@ -60,6 +62,7 @@ export function Preferences({ theme, setTheme, spritesChanged, emulator, melonPa
       <li><span><PokeBall size={18} /><span><strong>Pokémon sprites</strong><small>{pack?.configured ? `Using ${pack.name}` : 'Choose a PokeAPI-style sprite folder on this computer.'}</small></span></span>
         <button onClick={choose}>Choose folder…</button></li>
     </ul>}
+    {tab === 'sync' && <SyncSettings />}
     {tab === 'about' && <ul className="list settings">
       <li><span><img className="about-mark" src="/atlas-logo.png" alt="" /><span><strong>Atlas</strong><small>Play. Collect. Transfer. Anywhere.</small></span></span></li>
       <li><span><strong>Built on</strong><small>PKForge and PKHeX (GPL-3.0-or-later). Data stays on this device.</small></span></li>

@@ -17,6 +17,13 @@ Record exact revision, license, relevant source locations, tests, integration me
 - `https://mgba.io`, 0.10.5, MPL-2.0. Installed on the development Mac via Homebrew cask (notarized). Not bundled or modified.
 - Method: `launcher.rs` runs `mGBA -f -C savegamePath=<session> <session>/game.<ext>`. Save location behavior verified with a generated ROM. Linux paths and flatpak are written but untested.
 
+### Google Drive sync libraries (2026-11-28)
+
+- `oauth2` 5 (MIT/Apache-2.0): authorization code with PKCE and refresh. `reqwest` 0.12 with rustls (MIT/Apache-2.0): Drive v3 REST, a handful of requests, no generated client. `keyring` 3 (MIT/Apache-2.0): macOS Keychain, Windows Credential Manager, Linux Secret Service. Versions pinned in `Cargo.lock`. Windows and Linux builds not yet compiled with them.
+- `Google.Apis.Drive.v3` (.NET) not used: the host stays network-free and dependency-free so the iPhone build compiles it.
+- PKForge `FolderMirrorSync`/`DataArchive`: unsuitable for ownership (see `PKFORGE_PARITY.md`). Delta, EmuSync and RomM were not examined; they sync files, not an ownership ledger.
+- Google docs checked 2026-11-28 (native-app OAuth, Drive scopes, token expiry): loopback plus PKCE supported for Desktop clients; `drive.file` non-sensitive; refresh tokens expire after 7 days while an External app is in Testing.
+
 ## Local research clones
 
 Isolated under ignored `.local/upstream/` (a fresh clone of Atlas does not have them). Recorded 2026-11-27. License column is from each repository's license file or README, not a compatibility review. Nothing here is built, tested or integrated.

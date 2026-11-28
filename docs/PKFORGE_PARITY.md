@@ -13,6 +13,7 @@ Paths are under `upstream/PKForge/src`. "Wired" means reachable in Atlas and tes
 | LivingDex Autopilot | `Engine/LivingDexAutopilotEngine.cs`, `Domain/LivingDexAutopilot.cs` | Not wired (contains generation; review restrictions) |
 | Item Bank | `Engine/ItemBankService.cs`, `Infrastructure/ItemBankStore.cs` | Not wired |
 | Trade evolutions | `Engine/EvolutionService.cs` | Not wired |
+| Folder mirror sync and data archive | `Infrastructure/FolderMirrorSync.cs`, `MirrorSources.cs`, `DataArchive.cs` | Examined, not used: per-file merge and Bank union can restore a Pokémon moved elsewhere, and neither covers Atlas saves, identities or journal (`SYNC.md`) |
 | Emulator save discovery | `Domain/EmulatorDetection.cs`, `Infrastructure/EmulatorSaveHeuristics.cs` | Not wired |
 | Ribbons, encounters, organization | `Engine/MonFieldService.cs`, `EncounterLookupService.cs`, `BoxLayoutService.cs` | Not wired; editing paths must stay excluded |
 | Editing, generation, legalizer | `Engine/LegalizerService.cs`, `EventDatabaseService.cs` | Deliberately never exposed |

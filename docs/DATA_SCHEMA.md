@@ -10,3 +10,5 @@
 - `journal/{operationId}.json`: `prepared`, `committed`, `aborted` or `conflict`.
 
 Recovery compares the save hash with the journal's before/after hashes and makes the Bank match; anything else is a conflict that pauses transfers. The old SQLite collection is not read or migrated.
+
+`sync/` (this device only, never uploaded): `state.json` (device id and name, last agreed version, collection id, main device), `backups/` (`before-*` last 10, `conflict-*` all), `applying.atlas.zip` while a replace is in progress. A snapshot is a zip of `manifest.json` (`atlas-collection`, version 1, paths with SHA-256) and the files listed in `SYNC.md`. In Drive each version is one file with `appProperties` `atlas`, `content`, `writer`, `wn`, `set` (collection id), `p0`–`p7` (parents) and `kept`.

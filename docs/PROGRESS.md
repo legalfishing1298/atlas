@@ -1,5 +1,17 @@
 # Progress
 
+## Google Drive sync (2026-11-28)
+
+Branch `feature/google-drive-sync`. Design in `SYNC.md`: the whole collection is one version, nothing is merged, one main device changes it (the rule already in `PRODUCT.md`), conflicts are the user's choice. Built with the host deciding (`services/Atlas.Sidecar/{SyncBundle,SyncHost}.cs`, standard library only) and the desktop shell carrying files (`src-tauri/src/{sync,sync_auth,sync_drive}.rs`), plus Settings → Sync and a banner (`syncApi.ts`, `syncStore.ts`, `SyncAgent.tsx`, `screens/SyncSettings.tsx`). Small edits to `App.tsx`, `Preferences.tsx`, `launcher.rs`, `main.rs`, `AtlasHost.cs`.
+
+Verified: `npm run verify` (interface 28/28, platform 2/2, host 51/51, process 1/1, Rust 29/29). All sync tests use generated fixtures and a local stand-in for Drive.
+
+**Not verified:** real Google sign-in and Drive; the macOS Keychain; the Sync screen in the native window or a browser; Windows, Linux and Steam Deck builds; compiling inside the iPhone project.
+
+**Owner validation needed:** follow "Setting up" in `SYNC.md` with a disposable save: sign in, sync, connect a second device or data folder, take over as main device, force a conflict.
+
+Limits: no per-playthrough switches (they would break ownership), no in-app restore of set-aside versions, no encryption beyond Google's, no iPhone transport. Next: owner validation, then restore of set-aside versions.
+
 ## Denser, more colourful Home with cover-art banner (2026-11-28)
 
 Branch `feature/home-color`. Owner request: less open space, more colour, real art in the top element. The banner now uses the featured game's own cover from `art/game-icons` (blurred background plus a sharp tilted cover), falling back to the drawn landscape when a game has none; no new artwork was added (no map art exists in the repository). The greeting and playthrough dots moved into the banner; the library sits in a tinted panel beside the Bank and colour-coded quick actions; the featured game's colour washes the top of the page. Verified: interface 24/24, `npm run verify`; browser check at 1280×800, light and dark, Emerald (photo cover) and HeartGold (pixel cover). Not checked in the native window.

@@ -6,7 +6,7 @@ using Xunit;
 namespace Atlas.Sidecar.Tests;
 
 /// <summary>Disposable generated saves only. None of this is gameplay evidence.</summary>
-public sealed class HostTests : IDisposable
+public sealed partial class HostTests : IDisposable
 {
     private readonly string root = Directory.CreateTempSubdirectory("atlas-host-").FullName;
     private AtlasHost Open() => new(root);

@@ -17,3 +17,7 @@ Export writes the working copy to a new file only and never replaces any file. I
 
 Release is an ownership change and follows the transfer rules: a save release is reviewed by the host, written in one scoped write after a backup, journaled and recoverable. Released Pokémon are kept in Atlas's Released store with their identity until the player restores them or deletes them for good. A deleted Pokémon's identity is kept, so the same Pokémon found again in an old save is refused instead of being taken in as new. Protected Pokémon cannot be released.
 
+
+## Sync
+
+The whole collection syncs as one version; Atlas never merges two. Only the main device changes it, enforced by the host. Divergence, competing uploads, a rolled-back or different Drive collection and a first connection with data on both sides are conflicts the user resolves; the version set aside is kept. See `SYNC.md`.

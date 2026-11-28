@@ -13,6 +13,9 @@ mod pokesprite;
 mod game_library;
 mod setup;
 mod emulator_install;
+mod sync;
+mod sync_auth;
+mod sync_drive;
 use tauri::Manager;
 use tokio::{io::AsyncWriteExt, process::Command, sync::Mutex};
 
@@ -611,6 +614,11 @@ fn main() {
             setup::review_scanned_save,
             emulator_install::emulator_download_plan,
             emulator_install::download_emulator,
+            sync::sync_overview,
+            sync::sync_choose_client,
+            sync::sync_connect,
+            sync::sync_disconnect,
+            sync::sync_now,
         ])
         .run(tauri::generate_context!())
         .expect("Atlas desktop failed to start");
@@ -693,6 +701,10 @@ mod tests {
             "export_save",
             "preview_update",
             "update_save",
+            // Sync file paths and decisions belong to the desktop shell, never the page.
+            "sync_export",
+            "sync_apply",
+            "sync_enable",
             "session_start",
             "session_finish",
             "session_discard",

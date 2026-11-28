@@ -12,6 +12,8 @@ npm run verify           # all of the above plus build and Rust
 
 PKForge's own suites run from `upstream/PKForge` with `DOTNET_ROLL_FORWARD=Major`; use `-c Release` for Engine tests.
 
+Sync tests never contact Google: host tests simulate two devices over an in-memory remote, and the Rust end-to-end test runs the real host process and request code against a stand-in server on 127.0.0.1. It needs the host built (`dotnet test` or `dotnet build services/Atlas.Sidecar` first, as `npm run verify` does).
+
 ## Evidence ladder
 
 1. Registry/compile evidence.

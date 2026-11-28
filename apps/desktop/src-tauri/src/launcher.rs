@@ -467,7 +467,7 @@ pub async fn play(backend: tauri::State<'_, Backend>, save_id: String) -> Result
         .map(|g| PathBuf::from(&g.path))
         .ok_or("Choose the game file first.")?;
     let extension = check_rom(&source, &game)?;
-    let _running = backend.playing.try_lock().map_err(|_| "A game is already running.")?;
+    let _running = backend.playing.try_lock().map_err(|_| "A game is already running, or a sync is finishing.")?;
 
     let session = call(&backend, "session_start", json!({"saveId": save_id})).await?;
     let folder = PathBuf::from(session["folder"].as_str().ok_or("The game session could not be prepared.")?);
@@ -494,7 +494,11 @@ pub async fn play_new(backend: tauri::State<'_, Backend>, game_id: String) -> Re
     let (emulator, prefix) = adapter.discover(&backend.directory).ok_or(format!("{} is not installed.", adapter.name))?;
     let source = registered.path().to_path_buf();
     let extension = check_rom(&source, game)?;
-    let _running = backend.playing.try_lock().map_err(|_| "A game is already running.")?;
+    let _running = backend.playing.try_lock().map_err(|_| "A game is already running, or a sync is finishing.")?;
+    // Say so before play rather than refusing the new save afterwards.
+    if call(&backend, "sync_status", json!({})).await?["readOnly"] == true {
+        return Err("This device is read-only while another is the main one. Make this the main device in Settings → Sync first.".into());
+    }
     let started = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0);
     let folder = backend.directory.join("new-games").join(format!("{}-{started}", &registered.id()[..12]));
     fs::create_dir_all(&folder).map_err(|e| format!("The new game folder could not be created: {e}"))?;

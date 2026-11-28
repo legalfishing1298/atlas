@@ -18,7 +18,7 @@ Atlas is a local-first desktop app for playing, collecting, transferring and pre
 | **LivingDex** | Track the species held in your Bank across nine regions |
 | **Play** | Launch games in mGBA, or in melonDS (experimental), with guided first-run setup |
 
-Planned work includes folders and Smart Boxes, more emulators, Google Drive sync, Steam Deck support and signed releases. See the [roadmap](docs/ROADMAP.md).
+Planned work includes folders and Smart Boxes, more emulators, checking Google Drive sync against a real account, Steam Deck support and signed releases. See the [roadmap](docs/ROADMAP.md).
 
 ## Safety principles
 
