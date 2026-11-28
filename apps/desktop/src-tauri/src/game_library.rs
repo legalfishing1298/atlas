@@ -133,10 +133,33 @@ pub(crate) fn read(root: &Path) -> Result<Vec<RegisteredGame>, String> {
         Err(e) => Err(e.to_string()),
     }
 }
+impl RegisteredGame {
+    /// What makes two files "the same game" for the one-copy rule: the Pokémon game when Atlas
+    /// recognises it, else the header's console and game code (or title, for Game Boy).
+    fn kind(&self) -> String {
+        match self.pokemon_game() {
+            Some(game) => game.to_owned(),
+            None if !self.game_code.is_empty() => format!("{}:{}", self.format, self.game_code),
+            None => format!("{}:{}", self.format, self.title),
+        }
+    }
+    fn display_name(&self) -> String {
+        self.pokemon_game().map_or_else(|| self.title.clone(), |game| format!("Pokémon {game}"))
+    }
+}
 pub(crate) fn register(root: &Path, game: RegisteredGame) -> Result<RegisteredGame, String> {
     let mut games = read(root)?;
     // Same content at a new location relinks one record, never duplicates the library.
     if let Some(existing) = games.iter_mut().find(|g| g.id == game.id) { *existing = game.clone(); }
+    // One file per game. A copy whose file has gone missing may be replaced, or it could never be fixed.
+    else if let Some(index) = games.iter().position(|g| g.kind() == game.kind()) {
+        let existing = &games[index];
+        if existing.path.is_file() {
+            let file = existing.path.file_name().and_then(|n| n.to_str()).unwrap_or("another file");
+            return Err(format!("{} is already in your Library ({file}).", existing.display_name()));
+        }
+        games[index] = game.clone();
+    }
     else { games.push(game.clone()); }
     let path = registry(root);
     fs::create_dir_all(path.parent().unwrap()).map_err(|e| e.to_string())?;
@@ -226,6 +249,20 @@ mod tests {
         assert_eq!(read(&root).unwrap().len(), 1);
         assert_eq!(read(&root).unwrap()[0].pokemon_game(), Some("Platinum"));
         assert!(!root.join("saves").exists());
+        // A different file of the same game is refused while the first one is still there...
+        let other = root.join("platinum-copy.nds");
+        fs::write(&other, header).unwrap();
+        fs::OpenOptions::new().write(true).open(&other).unwrap().set_len(32*1024*1024 + 512).unwrap();
+        let copy = inspect(&other).unwrap();
+        let refused = register(&root, copy.clone()).err().unwrap();
+        assert!(refused.contains("Pokémon Platinum is already in your Library"), "{refused}");
+        assert_eq!(read(&root).unwrap().len(), 1);
+        // ...and replaces it once that file is gone, keeping one record.
+        fs::remove_file(&rom).unwrap();
+        register(&root, copy.clone()).unwrap();
+        let games = read(&root).unwrap();
+        assert_eq!(games.len(), 1);
+        assert_eq!(games[0].id, copy.id);
         fs::write(&rom, b"not a game").unwrap();
         assert!(inspect(&rom).is_err());
         fs::remove_dir_all(root).unwrap();
