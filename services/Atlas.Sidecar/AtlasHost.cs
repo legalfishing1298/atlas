@@ -46,6 +46,7 @@ public sealed class AtlasHost : IDisposable
         return method switch
         {
             "state" => State(),
+            "compatibility" => CompatibilityCatalog.Read(),
             "inspect_save" => PreviewSave(p.GetProperty("bytes").GetBytesFromBase64()),
             "import_save" => ImportSave(Text("name"), p.GetProperty("bytes").GetBytesFromBase64(), Text("filename")),
             "read_save" => ReadSave(Text("saveId")),

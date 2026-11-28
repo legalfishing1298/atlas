@@ -85,3 +85,13 @@ Verified: interface tests 13/13, type-check. Screens captured with synthetic sam
 ## Next
 
 Carry the Home visual standard to Library and the Game page, then Collection, Transfers, Activity and Settings. Then merge to `main` (with approval), a Steam Deck build and a hardware check.
+# Codex compatibility milestone — 2026-11-27
+
+Isolated branch: `codex/compatibility-registry`, based on Claude's `f9cc001`.
+Added a read-only machine-readable catalog for 45 targets with 14 independent
+capabilities per game. No UI or upstream engine changes. Tests verify coverage,
+evidence boundaries and response isolation. Production Rust allowlist integration
+is intentionally handed to Claude in FRONTEND_HANDOFF.md. Next: expand generated
+native-save round trips beyond Emerald/Platinum using the pinned PKForge engine.
+Full host regression was not rerun for this isolated catalog milestone.
+
