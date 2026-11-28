@@ -18,3 +18,9 @@ One JSON line `{version:1, method, payload}` → `{version:1, ok, result | error
 Sprites come from the native `configure_sprite_pack` / `sprite_pack_status` / `pokemon_sprite` commands, reading only the user-chosen folder.
 
 Committed operation IDs are idempotent; reuse with different arguments fails. Stale hashes, occupied slots, unwritable layouts and unresolved conflicts fail closed. A client never infers success from a timeout. Error codes and progress events are not yet defined.
+# Compatibility catalog
+
+The read-only sidecar command `compatibility` returns schema version 1 and per-game
+capability evidence. See [FRONTEND_HANDOFF.md](FRONTEND_HANDOFF.md) for result fields,
+limitations and the pending production allowlist integration.
+

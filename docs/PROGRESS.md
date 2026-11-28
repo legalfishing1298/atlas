@@ -1,5 +1,30 @@
 # Progress
 
+## DS validation and lockfile resolution
+
+Compatibility worktree: ten Rust tests pass after adding DS header checksum,
+ARM executable bounds, paired-save routing and mGBA argument regression coverage.
+Header identifiers are family matching, not verified hack/region/revision evidence.
+Manual test steps and installation limitations are in EMULATOR_MANUAL_TESTS.md.
+melonDS 1.1 portable TOML settings were checked against upstream release source.
+Homebrew's macOS cask is disabled for Gatekeeper failure; installation is blocked
+pending a trusted release/source-build route, not gameplay testing.
+
+The .NET lockfile difference was restore-profile churn: restoring with osx-arm64,
+PublishSingleFile=true and SelfContained=true reproduced the committed lockfile
+exactly. Locked restore and subsequent no-restore build passed. No lockfile change
+is needed; one existing unused-local-function warning remains.
+
+## Codex adapter checkpoint
+
+The compatibility worktree now routes native launch commands through mGBA and
+experimental melonDS adapters. Production React/style files are untouched.
+Nine Rust tests passed. macOS melonDS portable configuration, DS game-code
+matching, and normal-exit reconciliation are implemented but have no installed
+emulator runtime evidence yet. Do not advertise melonDS as verified gameplay.
+Remaining: actual melonDS run/save test, stronger DS header validation,
+installation and other-platform isolation, then Azahar.
+
 Last updated: 2026-11-27. Branch: `rebuild/pkforge-foundation` (not merged into `main`). Previous implementation: `archive/atlas-v1`, tag `atlas-v1-final`.
 
 ## PKForge foundation (done)
@@ -90,4 +115,15 @@ Verified: interface tests 13/13, `npm run verify`; Impeccable finish review "shi
 
 ## Next
 
-Carry the visual standard to Collection, Transfers, Activity and Settings. Then merge to `main` (with approval), a Steam Deck build and a hardware check.
+Game import and new playthroughs (Add Game on the real game library, then a save bootstrap so a ROM can be played without an existing save), then the Transfer page Pokémon summary and Pokémon profiles. Then merge to `main` (with approval), a Steam Deck build and a hardware check.
+
+# Codex compatibility milestone — 2026-11-27
+
+Isolated branch: `codex/compatibility-registry`, based on Claude's `f9cc001`.
+Added a read-only machine-readable catalog for 45 targets with 14 independent
+capabilities per game. No UI or upstream engine changes. Tests verify coverage,
+evidence boundaries and response isolation. Production Rust allowlist integration
+is intentionally handed to Claude in FRONTEND_HANDOFF.md. Next: expand generated
+native-save round trips beyond Emerald/Platinum using the pinned PKForge engine.
+Full host regression was not rerun for this isolated catalog milestone.
+

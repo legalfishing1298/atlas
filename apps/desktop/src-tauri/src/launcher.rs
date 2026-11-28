@@ -1,4 +1,4 @@
-//! Launches a user-chosen game in an installed mGBA. The save travels through the host's
+//! Launches user-chosen games through small per-emulator adapters. The save travels through the host's
 //! session (see the sidecar); this file only handles game files and the emulator process.
 use crate::{call, Backend};
 use serde_json::{json, Value};
@@ -8,8 +8,79 @@ use std::{
     path::{Path, PathBuf},
     time::{SystemTime, UNIX_EPOCH},
 };
+use std::fs;
 
 const MAX_ROM: u64 = 32 * 1024 * 1024;
+
+/// Small adapter boundary: each emulator owns discovery, accepted launchable
+/// formats, argument construction and session save placement.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum EmulatorKind { Mgba, MelonDs }
+
+#[derive(Clone, Copy)]
+struct EmulatorAdapter {
+    kind: EmulatorKind,
+    name: &'static str,
+    consoles: &'static [&'static str],
+    extensions: &'static [&'static str],
+    save_extension: &'static str,
+}
+
+const MGBA: EmulatorAdapter = EmulatorAdapter {
+    kind: EmulatorKind::Mgba, name: "mGBA", consoles: &["Game Boy", "Game Boy Color", "Game Boy Advance"],
+    extensions: &["gb", "gbc", "gba"], save_extension: "sav",
+};
+const MELONDS: EmulatorAdapter = EmulatorAdapter {
+    kind: EmulatorKind::MelonDs, name: "melonDS", consoles: &["Nintendo DS"],
+    extensions: &["nds"], save_extension: "sav",
+};
+
+impl EmulatorAdapter {
+    fn discover(self) -> Option<(PathBuf, Vec<String>)> {
+        if self.kind == EmulatorKind::Mgba { return find_mgba(); }
+        find_melonds()
+    }
+    fn args(self, rom: &Path, session: &Path) -> Vec<String> {
+        match self.kind {
+            EmulatorKind::Mgba => vec!["-f".into(), "-C".into(), format!("savegamePath={}", session.display()), rom.display().to_string()],
+            // melonDS desktop CLI accepts a positional ROM. Its SaveFilePath is
+            // configured in melonDS.toml; isolated config/session behavior is not
+            // yet safe to claim until the installed build's config is managed.
+            EmulatorKind::MelonDs => vec!["-f".into(), rom.display().to_string()],
+        }
+    }
+
+    fn supported_game(self, game: &str) -> bool {
+        match self.kind {
+            EmulatorKind::Mgba => ["FireRed", "LeafGreen", "Emerald", "Ruby", "Sapphire", "Red", "Blue", "Yellow", "Gold", "Silver", "Crystal"].contains(&game),
+            EmulatorKind::MelonDs => ["Diamond", "Pearl", "Platinum", "HeartGold", "SoulSilver", "Black", "White", "Black 2", "White 2"].contains(&game),
+        }
+    }
+}
+
+fn adapter_for(game: &str) -> Option<&'static EmulatorAdapter> {
+    if game.contains('/') {
+        let mut names = game.split('/').map(str::trim);
+        let first = adapter_for(names.next()?)?;
+        return names.all(|n| adapter_for(n).is_some_and(|a| a.kind == first.kind)).then_some(first);
+    }
+    if MGBA.supported_game(game) { Some(&MGBA) }
+    else if MELONDS.supported_game(game) { Some(&MELONDS) }
+    else { None }
+}
+
+fn melonds_config(folder: &Path) -> Result<PathBuf, String> {
+    let config_root = folder.join("runtime").join("portable");
+    fs::create_dir_all(&config_root).map_err(|e| format!("Could not create isolated melonDS configuration: {e}"))?;
+    let config = config_root.join("melonDS.toml");
+    // melonDS reads SaveFilePath from its TOML configuration. Empty config values
+    // inherit upstream defaults; only this path is overridden for Atlas sessions.
+    let contents = format!("[Instance0]\nSaveFilePath = {}\nSavestatePath = {}\nEnableCheats = false\n",
+        serde_json::to_string(&folder.to_string_lossy()).map_err(|e| e.to_string())?,
+        serde_json::to_string(&folder.join("states").to_string_lossy()).map_err(|e| e.to_string())?);
+    fs::write(&config, contents).map_err(|e| format!("Could not prepare melonDS session configuration: {e}"))?;
+    Ok(config_root)
+}
 
 #[derive(serde::Serialize, serde::Deserialize, Clone, Default)]
 #[serde(rename_all = "camelCase")]
@@ -37,6 +108,10 @@ fn store_games(directory: &Path, games: &BTreeMap<String, GameFile>) -> Result<(
 
 /// Where mGBA is installed, if it is. Atlas never downloads or modifies it.
 pub fn find_emulator() -> Option<(PathBuf, Vec<String>)> {
+    find_mgba()
+}
+
+fn find_mgba() -> Option<(PathBuf, Vec<String>)> {
     let mut candidates: Vec<PathBuf> = Vec::new();
     if cfg!(target_os = "macos") {
         candidates.push("/Applications/mGBA.app/Contents/MacOS/mGBA".into());
@@ -59,6 +134,37 @@ pub fn find_emulator() -> Option<(PathBuf, Vec<String>)> {
     (cfg!(target_os = "linux") && flatpak.is_file() && installed).then(|| (flatpak.to_path_buf(), vec!["run".into(), "io.mgba.mGBA".into()]))
 }
 
+fn find_melonds() -> Option<(PathBuf, Vec<String>)> {
+    let candidates: Vec<PathBuf> = if cfg!(target_os = "macos") {
+        vec!["/Applications/melonDS.app/Contents/MacOS/melonDS".into(),
+            std::env::var_os("HOME").map(|h| PathBuf::from(h).join("Applications/melonDS.app/Contents/MacOS/melonDS")).unwrap_or_default()]
+    } else if cfg!(windows) { vec![r"C:\Program Files\melonDS\melonDS.exe".into()] }
+    else { vec!["/usr/bin/melonDS".into(), "/usr/bin/melonds".into(), "/usr/local/bin/melonDS".into(), "/usr/local/bin/melonds".into()] };
+    candidates.into_iter().find(|p| p.is_file()).map(|p| (p, Vec::new()))
+}
+
+fn validate_nds_header(header: &[u8; 0x160], file_size: u64) -> Result<(), String> {
+    let mut crc = 0xffffu16;
+    for &byte in &header[..0x15e] {
+        crc ^= byte as u16;
+        for _ in 0..8 { crc = if crc & 1 != 0 { (crc >> 1) ^ 0xa001 } else { crc >> 1 }; }
+    }
+    if crc != u16::from_le_bytes([header[0x15e], header[0x15f]]) {
+        return Err("Nintendo DS header checksum is invalid.".into());
+    }
+    for (offset, length) in [(0x20, 0x2c), (0x30, 0x3c)] {
+        let start = u32::from_le_bytes(header[offset..offset+4].try_into().unwrap()) as u64;
+        let size = u32::from_le_bytes(header[length..length+4].try_into().unwrap()) as u64;
+        if start < 0x160 || size == 0 || start + size > file_size {
+            return Err("Nintendo DS executable region is missing or truncated.".into());
+        }
+    }
+    if !header[12..16].iter().all(u8::is_ascii_alphanumeric) {
+        return Err("Nintendo DS game identifier is invalid.".into());
+    }
+    Ok(())
+}
+
 /// Refuses a game file that does not belong to the save, which a game would treat as corrupt.
 fn check_rom(path: &Path, game: &str) -> Result<&'static str, String> {
     // A save that fits either version of a pair is named for both ("FireRed / LeafGreen").
@@ -73,6 +179,31 @@ fn check_rom(path: &Path, game: &str) -> Result<&'static str, String> {
         return Err(failure);
     }
     let extension = path.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
+    if let Some(adapter) = adapter_for(game) {
+        if !adapter.extensions.contains(&extension.as_str()) {
+            return Err(format!("Choose one of these {} game files: .{}.", adapter.name, adapter.extensions.join(", .")));
+        }
+        let metadata = std::fs::metadata(path).map_err(|e| format!("The game file could not be opened: {e}"))?;
+        if !metadata.is_file() || metadata.len() < 0x160 || metadata.len() > 512 * 1024 * 1024 {
+            return Err("That is not a usable game file.".into());
+        }
+        if adapter.kind == EmulatorKind::MelonDs {
+            let mut header = [0u8; 0x160];
+            std::fs::File::open(path).and_then(|mut f| f.read_exact(&mut header)).map_err(|e| format!("Could not read Nintendo DS header: {e}"))?;
+            validate_nds_header(&header, metadata.len())?;
+            let title = String::from_utf8_lossy(&header[0..12]).trim_matches(char::from(0)).trim().to_ascii_uppercase();
+            let code = String::from_utf8_lossy(&header[12..16]).to_ascii_uppercase();
+            let matches = match game {
+                "Diamond" => code.starts_with("ADA"), "Pearl" => code.starts_with("APA"),
+                "Platinum" => code.starts_with("CPU"), "HeartGold" => code.starts_with("IPK"),
+                "SoulSilver" => code.starts_with("IPG"), "Black" => code.starts_with("IRB"),
+                "White" => code.starts_with("IRA"), "Black 2" => code.starts_with("IRE"),
+                "White 2" => code.starts_with("IRD"), _ => false,
+            };
+            if !matches { return Err(format!("The Nintendo DS game code {code} does not identify {game} (title: {title}).")); }
+            return Ok("nds");
+        }
+    }
     let (expected, code): (&'static str, Option<&[u8]>) = match game {
         "FireRed" => ("gba", Some(b"BPR")),
         "LeafGreen" => ("gba", Some(b"BPG")),
@@ -81,7 +212,7 @@ fn check_rom(path: &Path, game: &str) -> Result<&'static str, String> {
         "Sapphire" => ("gba", Some(b"AXP")),
         "Red" | "Blue" | "Yellow" => ("gb", None),
         "Gold" | "Silver" | "Crystal" => ("gbc", None),
-        _ => return Err(format!("Atlas can’t play {game} yet. Only Game Boy, Color and Advance games are supported.")),
+        _ => return Err(format!("Atlas can’t play {game} yet.")),
     };
     // Original Game Boy dumps use either extension.
     let fits = if code.is_some() { extension == "gba" } else { extension == "gb" || extension == "gbc" };
@@ -116,7 +247,13 @@ async fn game_name(backend: &Backend, save_id: &str) -> Result<String, String> {
 
 #[tauri::command]
 pub fn emulator_status() -> Value {
-    json!({"available": find_emulator().is_some(), "name": "mGBA"})
+    json!({"available": find_emulator().is_some(), "name": "mGBA",
+        "adapters": ([&MGBA, &MELONDS].iter().map(|a| json!({
+            "name": a.name, "available": a.discover().is_some(),
+            "consoles": a.consoles, "extensions": a.extensions, "nativeSaveExtension": a.save_extension,
+            "sessionVerified": a.kind == EmulatorKind::Mgba,
+            "installation": "manual", "shutdown": "exit emulator normally after saving in game"
+        })).collect::<Vec<_>>())})
 }
 
 #[tauri::command]
@@ -136,9 +273,10 @@ pub fn games(backend: tauri::State<'_, Backend>) -> Value {
 #[tauri::command]
 pub async fn choose_rom(backend: tauri::State<'_, Backend>, save_id: String) -> Result<bool, String> {
     let game = game_name(&backend, &save_id).await?;
+    let adapter = adapter_for(&game).ok_or(format!("Atlas cannot launch {game} yet."))?;
     let Some(file) = rfd::AsyncFileDialog::new()
         .set_title(format!("Choose your {game} game file"))
-        .add_filter("Game Boy games", &["gba", "gb", "gbc"])
+        .add_filter(adapter.name, adapter.extensions)
         .pick_file()
         .await
     else {
@@ -155,19 +293,48 @@ pub async fn choose_rom(backend: tauri::State<'_, Backend>, save_id: String) -> 
 /// Runs the game until the emulator quits, then brings the save back.
 #[tauri::command]
 pub async fn play(backend: tauri::State<'_, Backend>, save_id: String) -> Result<Value, String> {
-    let (emulator, prefix) = find_emulator().ok_or("mGBA is not installed.")?;
     let game = game_name(&backend, &save_id).await?;
+    let adapter = *adapter_for(&game).ok_or(format!("Atlas cannot launch {game} yet."))?;
+    let (emulator, prefix) = adapter.discover().ok_or(format!("{} is not installed.", adapter.name))?;
     let source = load_games(&backend.directory)
         .get(&save_id)
         .map(|g| PathBuf::from(&g.path))
         .ok_or("Choose the game file first.")?;
     let extension = check_rom(&source, &game)?;
+    if adapter.kind == EmulatorKind::MelonDs && !cfg!(target_os = "macos") {
+        return Err("melonDS isolated runtime provisioning is currently implemented only for macOS.".into());
+    }
     let _running = backend.playing.try_lock().map_err(|_| "A game is already running.")?;
 
     let session = call(&backend, "session_start", json!({"saveId": save_id})).await?;
     let folder = PathBuf::from(session["folder"].as_str().ok_or("The game session could not be prepared.")?);
     // mGBA keeps the save beside the game under the same name, so it gets its own copy of both.
     let rom = folder.join(format!("game.{extension}"));
+    if adapter.kind == EmulatorKind::MelonDs {
+        melonds_config(&folder)?;
+        let bundle = emulator.parent().and_then(Path::parent).and_then(Path::parent)
+            .filter(|p| p.extension().is_some_and(|e| e == "app"))
+            .ok_or("melonDS must be installed as a macOS application bundle.")?;
+        let isolated_bundle = folder.join("runtime/melonDS.app");
+        let copied = tokio::process::Command::new("/usr/bin/ditto")
+            .arg(bundle).arg(&isolated_bundle).status().await.map_err(|e| e.to_string())?;
+        if !copied.success() { return Err("Could not prepare the private melonDS runtime. Session retained for recovery.".into()); }
+        let mut command = tokio::process::Command::new(isolated_bundle.join("Contents/MacOS/melonDS"));
+        command.args(&prefix).args(adapter.args(&rom, &folder)).current_dir(&folder);
+        std::fs::copy(&source, &rom).map_err(|e| format!("The game file could not be copied: {e}"))?;
+        check_rom(&rom, &game)?;
+        let launched = command.status().await.map_err(|e| format!("melonDS could not be started: {e}"));
+        match launched {
+            Err(error) => return Err(error),
+            Ok(status) if !status.success() => return Err("melonDS exited unsuccessfully. The session save is retained for explicit recovery.".into()),
+            _ => {}
+        }
+        // melonDS writes game.sav beside game.nds using SaveFilePath. The Atlas
+        // session created that file before launch; finish_session validates it
+        // through PKForge and retains refused data for explicit recovery.
+        let result = call(&backend, "session_finish", json!({"saveId": save_id})).await;
+        return result;
+    }
     let launched = match std::fs::copy(&source, &rom) {
         Ok(_) => {
             let mut command = tokio::process::Command::new(&emulator);
@@ -175,11 +342,7 @@ pub async fn play(backend: tauri::State<'_, Backend>, save_id: String) -> Result
                 // The flatpak sandbox must be allowed to see the session folder.
                 command.arg(run).arg(format!("--filesystem={}", folder.display())).arg(app);
             }
-            command
-                .arg("-f")
-                .arg("-C")
-                .arg(format!("savegamePath={}", folder.display()))
-                .arg(&rom)
+            command.args(adapter.args(&rom, &folder))
                 .status()
                 .await
                 .map_err(|e| format!("mGBA could not be started: {e}"))
@@ -213,6 +376,15 @@ pub async fn discard_session(backend: tauri::State<'_, Backend>, save_id: String
 mod tests {
     use super::*;
 
+    fn checksum_nds(bytes: &mut [u8]) {
+        let mut crc = 0xffffu16;
+        for &byte in &bytes[..0x15e] {
+            crc ^= byte as u16;
+            for _ in 0..8 { crc = if crc & 1 != 0 { (crc >> 1) ^ 0xa001 } else { crc >> 1 }; }
+        }
+        bytes[0x15e..0x160].copy_from_slice(&crc.to_le_bytes());
+    }
+
     #[test]
     fn a_game_file_must_belong_to_the_save() {
         let root = std::env::temp_dir().join(format!("atlas-rom-test-{}", std::process::id()));
@@ -223,10 +395,58 @@ mod tests {
         std::fs::write(&rom, &bytes).unwrap();
         assert_eq!(check_rom(&rom, "FireRed").unwrap(), "gba");
         assert!(check_rom(&rom, "Emerald").unwrap_err().contains("not Emerald"));
-        assert!(check_rom(&rom, "Platinum").unwrap_err().contains("can’t play"));
+        assert!(check_rom(&rom, "Platinum").is_err());
         assert!(check_rom(&rom, "Red").is_err());
         assert_eq!(check_rom(&rom, "FireRed / LeafGreen").unwrap(), "gba");
         assert!(check_rom(&rom, "Ruby / Sapphire").is_err());
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn melon_ds_identifies_rom_from_header_not_filename() {
+        let root = std::env::temp_dir().join(format!("atlas-nds-test-{}", std::process::id()));
+        std::fs::create_dir_all(&root).unwrap();
+        let mut bytes = vec![0u8; 0x200];
+        bytes[0..12].copy_from_slice(b"POKEMON PLAT");
+        bytes[12..16].copy_from_slice(b"CPUE");
+        bytes[0x20..0x24].copy_from_slice(&0x160u32.to_le_bytes());
+        bytes[0x2c..0x30].copy_from_slice(&0x20u32.to_le_bytes());
+        bytes[0x30..0x34].copy_from_slice(&0x180u32.to_le_bytes());
+        bytes[0x3c..0x40].copy_from_slice(&0x20u32.to_le_bytes());
+        checksum_nds(&mut bytes);
+        let rom = root.join("anything.nds"); std::fs::write(&rom, &bytes).unwrap();
+        assert_eq!(check_rom(&rom, "Platinum").unwrap(), "nds");
+        assert!(check_rom(&rom, "Diamond").is_err());
+        assert!(MELONDS.extensions.contains(&"nds"));
+        bytes[0] ^= 1;
+        std::fs::write(&rom, &bytes).unwrap();
+        assert!(check_rom(&rom, "Platinum").unwrap_err().contains("checksum"));
+        checksum_nds(&mut bytes);
+        std::fs::write(&rom, &bytes[..0x180]).unwrap();
+        assert!(check_rom(&rom, "Platinum").unwrap_err().contains("truncated"));
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn adapters_preserve_paired_saves_and_mgba_arguments() {
+        assert_eq!(adapter_for("FireRed / LeafGreen").unwrap().kind, EmulatorKind::Mgba);
+        assert_eq!(adapter_for("HeartGold / SoulSilver").unwrap().kind, EmulatorKind::MelonDs);
+        assert!(adapter_for("Emerald / Platinum").is_none());
+        assert_eq!(MGBA.args(Path::new("/session/game.gba"), Path::new("/session")),
+            vec!["-f", "-C", "savegamePath=/session", "/session/game.gba"]);
+        assert_eq!(MELONDS.args(Path::new("/session/game.nds"), Path::new("/session")),
+            vec!["-f", "/session/game.nds"]);
+    }
+
+    #[test]
+    fn melon_ds_config_and_save_directory_are_session_local() {
+        let root = std::env::temp_dir().join(format!("atlas-melonds-config-{}", std::process::id()));
+        let first = melonds_config(&root.join("one")).unwrap();
+        let second = melonds_config(&root.join("two")).unwrap();
+        assert_ne!(first, second);
+        let text = std::fs::read_to_string(first.join("melonDS.toml")).unwrap();
+        assert!(text.contains("SaveFilePath"));
+        assert!(root.join("one/runtime/portable").is_dir());
         std::fs::remove_dir_all(root).unwrap();
     }
 }

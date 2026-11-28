@@ -9,6 +9,7 @@ use std::{
     time::Duration,
 };
 mod launcher;
+mod game_library;
 use tauri::Manager;
 use tokio::{io::AsyncWriteExt, process::Command, sync::Mutex};
 
@@ -123,6 +124,7 @@ async fn atlas_request(
 }
 // Read the selected file twice to detect changes without writing or retaining an open handle.
 fn read_stable(path: &Path) -> Result<Vec<u8>, String> {
+    reject_rom_as_save(path)?;
     use std::io::Read;
     fn read_once(path: &Path) -> Result<Vec<u8>, String> {
         let mut file =
@@ -132,7 +134,7 @@ fn read_stable(path: &Path) -> Result<Vec<u8>, String> {
             return Err("Choose one regular native save file".into());
         }
         if before.len() > 16_777_216 {
-            return Err("Save exceeds 16 MiB limit".into());
+            return Err("This file exceeds the 16 MiB native-save limit. Add Game currently imports saved progress, not a game ROM. Choose the game's in-game save file.".into());
         }
         let mut bytes = Vec::new();
         (&mut file)
@@ -157,6 +159,14 @@ fn read_stable(path: &Path) -> Result<Vec<u8>, String> {
         );
     }
     Ok(bytes)
+}
+fn reject_rom_as_save(path: &Path) -> Result<(), String> {
+    if path.extension().and_then(|e| e.to_str()).is_some_and(|e|
+        ["nds", "gba", "gb", "gbc", "3ds", "cci", "cxi", "cia", "iso", "gcm", "rvz", "nsp", "xci"]
+            .iter().any(|rom| e.eq_ignore_ascii_case(rom))) {
+        return Err("You selected a game ROM or package. Add Game currently imports native saved progress. For Nintendo DS, select the in-game .sav file first, then choose the matching .nds ROM on the game page. Starting a new playthrough from a ROM alone is not implemented yet.".into());
+    }
+    Ok(())
 }
 fn unchanged(expected: &[u8], current: &[u8]) -> Result<(), String> {
     if expected != current {
@@ -513,6 +523,8 @@ fn main() {
             game_icon,
             launcher::emulator_status,
             launcher::games,
+            game_library::add_game,
+            game_library::game_library,
             launcher::choose_rom,
             launcher::play,
             launcher::finish_session,
@@ -557,6 +569,16 @@ mod tests {
         assert!(read_stable(&path).is_err());
         std::fs::remove_file(&path).unwrap();
         assert!(read_stable(&path).is_err());
+    }
+    #[test]
+    fn rom_selection_explains_save_import_before_size_check() {
+        // No ROM contents are needed or read to reject this mistaken selection.
+        let error = read_stable(Path::new("selected-game.NDS")).unwrap_err();
+        assert!(error.contains("game ROM"));
+        assert!(error.contains(".sav"));
+        assert!(!error.contains("16 MiB"));
+        assert!(reject_rom_as_save(Path::new("main")).is_ok());
+        assert!(reject_rom_as_save(Path::new("progress.sav")).is_ok());
     }
     #[test]
     fn switch_sd_nax0_is_identified_before_native_save_parsing() {
