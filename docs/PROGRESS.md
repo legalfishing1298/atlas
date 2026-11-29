@@ -29,7 +29,9 @@ Verified: `npm run verify` (interface 36, host 49, iPhone host 29 with a Switch 
 
 JIT on TXM devices (2026-11-29): MeloNX's engine gets JIT memory through `BreakpointJIT.framework` (MeloNX's, now bundled and linked) and the debugger's script, and reads `HAS_TXM` and `DUAL_MAPPED_JIT` from the environment once. Atlas now sets them as MeloNX does (iOS 27: TXM on A13 and later), preloads MoltenVK by full path, and checks `CS_DEBUGGED` plus `init_dualmapping` before starting; without JIT the player explains and starts nothing. StikDebug must run MeloNX's script for Atlas's bundle ID.
 
-Next: with the phone, enable JIT for Atlas in StikDebug, add keys and firmware, and Start New Game with a Switch file; fix from the `[Atlas player]` log.
+Owner's phone (2026-11-29): StikDebug 3.2.2 is sideloaded under the owner's free Apple ID as `io.github.legalfishing1298.stikdebug` (re-signed from the GitHub release, checksum checked) and paired with iDevice Pair. SDL3 and FFmpeg from MeloNX are bundled (the engine aborted without SDL3 and without `SDL_SetMainReady`). Keys and firmware (a folder, read in place) are installed. JIT worked once the owner turned on Airplane Mode before enabling it in StikDebug. The JIT message now says which check failed.
+
+Next: Start New Game with a Switch file; fix from the `[Atlas player]` log and Ryujinx's own logs in Documents/Logs.
 
 ## iPhone: 3DS and GameCube cores, first install on the owner's phone (2026-11-28, not yet played)
 
