@@ -76,9 +76,9 @@ public abstract unsafe class LibretroCore : IGameCore
         return null;
     }
 
-    /// <summary>Persistent and private to the app; not shown in Files.</summary>
+    /// <summary>Persistent and private to the app (Library/Application Support), so not shown or editable in Files.</summary>
     protected static string Home(string name) =>
-        Path.Combine(System.Environment.GetFolderPath(System.Environment.SpecialFolder.LocalApplicationData), "Atlas", "cores", name);
+        Path.Combine(Foundation.NSFileManager.DefaultManager.GetUrls(Foundation.NSSearchPathDirectory.ApplicationSupportDirectory, Foundation.NSSearchPathDomain.User)[0].Path!, "Atlas", "cores", name);
 
     private nint Export(string name) => NativeLibrary.GetExport(library, name);
 
@@ -346,6 +346,14 @@ public sealed unsafe class AzaharCore : LibretroCore
         savePath = Path.Combine(root, "Nintendo 3DS", new string('0', 32), new string('0', 32), "title",
             (title >> 32).ToString("x8"), (title & 0xFFFF_FFFF).ToString("x8"), "data", "00000001", "main");
         Console.WriteLine($"[Atlas player] 3DS save at {savePath}");
+        // A new game needs no save at all for this title: moving only `main` aside leaves the game's format record behind,
+        // and the game then reports its save as corrupted. The whole title folder is set aside, never deleted.
+        var titleFolder = Path.GetDirectoryName(Path.GetDirectoryName(Path.GetDirectoryName(savePath)!)!)!;
+        if (save is null)
+        {
+            if (Directory.Exists(titleFolder)) Directory.Move(titleFolder, $"{titleFolder}.previous-{DateTime.UtcNow:yyyyMMddHHmmss}");
+            return;
+        }
         // A different save already there is kept beside it, never lost.
         if (System.IO.File.Exists(savePath))
         {
