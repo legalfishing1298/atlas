@@ -131,10 +131,35 @@ public sealed class AtlasViewController : UIViewController, IWKScriptMessageHand
     /// <summary>mGBA is compiled in for Game Boy, Game Boy Color and Game Boy Advance; melonDS for Nintendo DS;
     /// Azahar's and Dolphin's libretro cores are bundled in device builds for 3DS and GameCube.</summary>
     public bool CanPlay(string format) => format is "gba" or "gb" or "gbc" or "nds" || (format == "3ds" && AzaharCore.Available)
-        || (format is "iso" or "rvz" or "wia" && DolphinCore.Available);
+        || (format is "iso" or "rvz" or "wia" && DolphinCore.Available) || (format is "nsp" or "xci" && Ryujinx.Available);
+
+    public (bool Keys, string Firmware) SwitchStatus() =>
+        Ryujinx.Available ? (File.Exists(Path.Combine(Ryujinx.KeysFolder, "prod.keys")), Ryujinx.FirmwareVersion()) : (false, "");
+
+    public void ImportSwitchKeys(string path)
+    {
+        Directory.CreateDirectory(Ryujinx.KeysFolder);
+        var target = Path.Combine(Ryujinx.KeysFolder, "prod.keys");
+        File.Copy(path, target + ".tmp", true);
+        File.Move(target + ".tmp", target, true);
+        Ryujinx.LoadKeys();
+    }
+
+    public string? InstallSwitchFirmware(string path) => Ryujinx.InstallFirmware(path);
 
     public async Task<byte[]?> PlayAsync(string gamePath, string title, string checkpoint)
     {
+        if (Path.GetExtension(gamePath).ToLowerInvariant() is ".nsp" or ".xci")
+        {
+            var saveFile = GameLibrary.SwitchSaveFile(title) ?? throw new InvalidOperationException("Atlas doesn’t know where this Switch game saves.");
+            var started = new TaskCompletionSource<SwitchPlayerViewController>(TaskCreationOptions.RunContinuationsAsynchronously);
+            InvokeOnMainThread(() =>
+            {
+                var player = new SwitchPlayerViewController(gamePath, title, saveFile) { ModalPresentationStyle = UIModalPresentationStyle.FullScreen };
+                PresentViewController(player, true, () => started.TrySetResult(player));
+            });
+            return await (await started.Task).Finished.Task;
+        }
         var scratch = Path.Combine(Path.GetTempPath(), "mgba");
         var shown = new TaskCompletionSource<PlayerViewController>(TaskCreationOptions.RunContinuationsAsynchronously);
         InvokeOnMainThread(() =>

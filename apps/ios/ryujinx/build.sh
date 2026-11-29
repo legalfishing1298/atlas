@@ -18,5 +18,27 @@ if [ "$(git -C "$source" rev-parse HEAD 2>/dev/null || true)" != "$commit" ]; th
   git -C "$source" checkout -q --detach "$commit"
 fi
 sed -i '' 's/"latestFeature"/"latestMajor"/' "$source/global.json"
-dotnet publish "$source/src/Ryujinx.Library" -c Release -r ios-arm64 -o "$root/.local/build/ryujinx-ios-arm64"
-echo "$root/.local/build/ryujinx-ios-arm64/Ryujinx.Library.dylib"
+out="$root/.local/build/ryujinx-ios-arm64"
+dotnet publish "$source/src/Ryujinx.Library" -c Release -r ios-arm64 -o "$out"
+# The app bundles it as RyujinxLibrary.framework. The engine loads libMoltenVK.dylib by name from its own folder, so
+# MeloNX's iOS build of MoltenVK goes beside it (the published copy is for macOS) and is signed here, before the app
+# build signs the framework around it. CODESIGN_IDENTITY defaults to the Mac's Apple Development certificate.
+fw="$out/RyujinxLibrary.framework"
+rm -rf "$fw"; mkdir -p "$fw"
+cp "$out/Ryujinx.Library.dylib" "$fw/RyujinxLibrary"
+install_name_tool -id @rpath/RyujinxLibrary.framework/RyujinxLibrary "$fw/RyujinxLibrary"
+cp "$source/src/MeloNX/MeloNX/Dependencies/libMoltenVK.dylib" "$fw/libMoltenVK.dylib"
+codesign -f -s "${CODESIGN_IDENTITY:-Apple Development}" "$fw/libMoltenVK.dylib"
+cat > "$fw/Info.plist" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleExecutable</key><string>RyujinxLibrary</string>
+<key>CFBundleIdentifier</key><string>io.github.legalfishing1298.atlas.ryujinx</string>
+<key>CFBundlePackageType</key><string>FMWK</string>
+<key>CFBundleShortVersionString</key><string>1.0</string>
+<key>CFBundleVersion</key><string>1</string>
+<key>MinimumOSVersion</key><string>17.0</string>
+</dict></plist>
+PLIST
+echo "$fw"

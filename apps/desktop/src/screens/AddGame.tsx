@@ -13,8 +13,8 @@ export function AddGame({ emulator, busy, browse, importSave, openSetup, back }:
     ['Nintendo 3DS: X to Ultra Moon', '.3ds .cci .cxi, decrypted', 'Azahar', !!emulator.azahar],
     ['Nintendo Switch: Let’s Go to Z-A', '.nsp .xci, game name in the file name', 'Eden', !!emulator.eden],
   ] as const;
-  // The iPhone app plays only what is built into it: mGBA, melonDS and, in device builds, Azahar and Dolphin.
-  const offered = consoles.filter(c => !isNative() || c[2] === 'mGBA' || c[2] === 'melonDS' || ((c[2] === 'Azahar' || c[2] === 'Dolphin') && c[3]));
+  // The iPhone app plays only what is built into it: mGBA, melonDS and, in device builds, Azahar, Dolphin and Switch.
+  const offered = consoles.filter(c => !isNative() || c[2] === 'mGBA' || c[2] === 'melonDS' || c[3]);
   return <>
     <button className="link back" data-gamepad-back onClick={back}><ChevronLeft size={16} /> Games</button>
     <h1 className="page-title">Add Game</h1>

@@ -19,6 +19,12 @@ public interface IDevice
     /// While playing, the device keeps a safety copy at <c>checkpoint</c> (a private session file).
     /// </summary>
     Task<byte[]?> PlayAsync(string gamePath, string title, string checkpoint);
+    /// <summary>Switch engine setup: keys present and the installed firmware version ("" when none).</summary>
+    (bool Keys, string Firmware) SwitchStatus() => (false, "");
+    /// <summary>Copies the player's own prod.keys into the Switch engine's folder.</summary>
+    void ImportSwitchKeys(string path) => throw new InvalidOperationException("Switch is not available on this device.");
+    /// <summary>Installs the player's own firmware (.zip) into the Switch engine. Returns the engine's error, or null.</summary>
+    string? InstallSwitchFirmware(string path) => "Switch is not available on this device.";
 }
 
 /// <summary>
@@ -56,7 +62,13 @@ public sealed class MobileCommands(HostGateway host, ArtStore art, GameLibrary l
             // mGBA and melonDS are compiled into the app; the device says which formats it can play.
             case "emulator_status":
                 var mgba = device.CanPlay("gba");
-                return new { available = mgba, name = "mGBA", adapters = new object[] { new { name = "mGBA", available = mgba, path = mgba ? "Built in" : null }, new { name = "melonDS", available = device.CanPlay("nds"), path = (string?)null }, new { name = "Azahar", available = device.CanPlay("3ds"), path = (string?)null }, new { name = "Dolphin", available = device.CanPlay("iso"), path = (string?)null } } };
+                return new { available = mgba, name = "mGBA", adapters = new object[] { new { name = "mGBA", available = mgba, path = mgba ? "Built in" : null }, new { name = "melonDS", available = device.CanPlay("nds"), path = (string?)null }, new { name = "Azahar", available = device.CanPlay("3ds"), path = (string?)null }, new { name = "Dolphin", available = device.CanPlay("iso"), path = (string?)null }, new { name = "Eden", available = device.CanPlay("nsp"), path = (string?)null } } };
+            // The iPhone's Switch engine is MeloNX's Ryujinx; the page's Switch setup names it Eden, as on desktop.
+            case "eden_status":
+                var (keys, firmware) = device.SwitchStatus();
+                return new { keys, firmware = firmware.Length > 0 ? 1 : 0, firmwareVersion = firmware, profile = true };
+            case "import_eden_keys": return await ImportSwitchAsync("keys");
+            case "import_eden_firmware": return await ImportSwitchAsync("firmware");
             case "play_new": return await PlayNewAsync(Text("gameId"));
             // Desktop maps managed saves to game files for Play; nothing plays on iPhone yet.
             case "games": return new Dictionary<string, object>();
@@ -191,6 +203,29 @@ public sealed class MobileCommands(HostGateway host, ArtStore art, GameLibrary l
 
     /// <summary>Save memory the game never wrote: still erased flash (0xFF) or zeroed SRAM.</summary>
     public static bool IsBlank(byte[] save) => save.All(b => b == 0xFF) || save.All(b => b == 0);
+
+    /// <summary>The player's own keys or firmware, picked in Files; the system's copy is deleted afterwards.</summary>
+    private async Task<object?> ImportSwitchAsync(string what)
+    {
+        if (!device.CanPlay("nsp")) throw new InvalidOperationException(Unavailable);
+        var file = await device.PickFileAsync(what == "keys" ? "Switch keys" : "Switch firmware");
+        if (file is null) return false;
+        try
+        {
+            if (what == "keys")
+            {
+                if (!file.Name.Equals("prod.keys", StringComparison.OrdinalIgnoreCase)) throw new InvalidOperationException("Choose the prod.keys file from your own console.");
+                device.ImportSwitchKeys(file.Path);
+            }
+            else
+            {
+                if (!file.Name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)) throw new InvalidOperationException("Choose a .zip of the firmware from your own console.");
+                if (await Task.Run(() => device.InstallSwitchFirmware(file.Path)) is { } error) throw new InvalidOperationException(error);
+            }
+            return true;
+        }
+        finally { try { File.Delete(file.Path); } catch (IOException) { } }
+    }
 
     private async Task<object?> AddGameAsync()
     {

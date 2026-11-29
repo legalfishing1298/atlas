@@ -310,4 +310,22 @@ public sealed class MobileCommandTests : IDisposable
         File.WriteAllBytes(iso, disc);
         Assert.Contains("Colosseum and XD", Assert.Throws<InvalidOperationException>(() => library.Add(iso)).Message);
     }
+
+    /// <summary>A generated NSP header only: the game comes from the file name, as on desktop (eden.rs).</summary>
+    [Fact]
+    public void Recognises_a_Switch_game_by_its_file_name()
+    {
+        var library = new GameLibrary(Path.Combine(root, "switch"));
+        var nsp = new byte[0x400];
+        "PFS0"u8.CopyTo(nsp);
+        var file = Path.Combine(root, "Pokemon Shield [0100ABF008968000].nsp"); // Sword's title ID, Shield's name: ambiguous
+        File.WriteAllBytes(file, nsp);
+        Assert.Contains("one game only", Assert.Throws<InvalidOperationException>(() => library.Add(file)).Message);
+        file = Path.Combine(root, "Pokemon Shield.nsp");
+        File.WriteAllBytes(file, nsp);
+        var shield = library.Add(file);
+        Assert.Equal(("Nintendo Switch", "nsp", "Shield"), (shield.Console, shield.Format, GameLibrary.PokemonGame(shield)));
+        Assert.Equal("main", GameLibrary.SwitchSaveFile("Shield"));
+        Assert.Equal("SaveData.bin", GameLibrary.SwitchSaveFile("Brilliant Diamond"));
+    }
 }

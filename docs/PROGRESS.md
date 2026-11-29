@@ -1,12 +1,19 @@
 # Progress
 
-## iPhone Switch: engine builds (2026-11-28, not in the app yet)
+## iPhone Switch: built into the app, not yet run (2026-11-29)
 
-Branch `claude/ios-emulators`. Owner chose MeloNX (Ryujinx for iOS, GPL-3.0) for Switch; Eden has no iOS build. `apps/ios/ryujinx/build.sh` fetches MeloNX at commit `23e5e6e6` into `.local/vendor/MeloNX` and builds `Ryujinx.Library.dylib` (NativeAOT, ios-arm64, about 115 MB) with .NET 11 rolling forward from MeloNX's .NET 10 pin. Its C interface: `initialize`, `load_keyset`, `install_firmware`, `set_native_window` (a `CAMetalLayer`), `main_ryujinx_sdl(OptionsNative*)`, `attach_gamepad`/`set_gamepad_button_state`, `touch_*`, `stop_emulation`.
+Branch `claude/ios-emulators`. Owner chose MeloNX (Ryujinx for iOS, GPL-3.0) for Switch; Eden has no iOS build. Done without the phone, so **nothing Switch-related has run on a device.**
 
-Open: the engine loads `libMoltenVK.dylib` by name (MeloNX ships an iOS build in `src/MeloNX/MeloNX/Dependencies`; the published copy is macOS), so Atlas must bundle it where NativeAOT looks. It needs JIT (StikDebug and LocalDevVPN, with a pairing file) and the Increased Memory Limit entitlement. Saves (Ryujinx's `bis/user/save` layout) are not handled yet. Nothing has run on the phone.
+- `apps/ios/ryujinx/build.sh` fetches MeloNX at commit `23e5e6e6` into `.local/vendor/MeloNX`, builds `Ryujinx.Library` (NativeAOT, ios-arm64) with .NET 11 rolling forward from MeloNX's .NET 10 pin, and wraps it as `RyujinxLibrary.framework` with MeloNX's iOS `libMoltenVK.dylib` beside it (the engine loads it by name from its own folder). Run it once before a device build; the app build includes the framework only when it exists.
+- `apps/ios/Atlas.iOS/Emulation/SwitchPlayer.cs`: the engine's C interface, a field-for-field copy of its `OptionsNative` with MeloNX's defaults, a `CAMetalLayer` view, Atlas's touch controls as a Pro Controller (the D-pad also tilts the left stick), Done calls `stop_emulation`. Landscape only.
+- Switch setup on iPhone reuses the Settings section: Add keys (`prod.keys` into the engine's `Documents/system`) and Add firmware (a `.zip`, through the engine's `install_firmware`). The engine keeps its data in Documents, which Files shows.
+- Library: `.nsp`/`.xci` recognised by header and the game's name or title ID in the file name (as desktop). Start New Game only; afterwards Atlas takes the one save file named for the game (`main`, `savedata.bin`, `SaveData.bin`) written under `bis/user/save/*/0/` during the session, then the usual review.
+- Entitlement `com.apple.developer.kernel.increased-memory-limit` (`Atlas.iOS/Entitlements.plist`); the free profile accepted it (now valid to 2026-12-06).
+- Build fix: mGBA and melonDS libraries are now built when missing (the target also runs before `ResolveNativeReferences`).
 
-Next: owner sets up StikDebug; then an Atlas Switch player (Metal layer, options struct, controls) and the save round trip.
+Verified: `npm run verify` (interface 36, host 49, iPhone host 29 with a Switch file-name test, Rust 52); device build signed with the engine and entitlements; simulator build. **Not verified:** JIT through StikDebug on iOS 27; that the engine starts, finds MoltenVK, draws to the layer, takes input or plays sound; firmware `.zip` install; where saves land; in-game videos (MeloNX's FFmpeg libraries are not bundled).
+
+Next: with the phone, enable JIT for Atlas in StikDebug, add keys and firmware, and Start New Game with a Switch file; fix from the `[Atlas player]` log.
 
 ## iPhone: 3DS and GameCube cores, first install on the owner's phone (2026-11-28, not yet played)
 

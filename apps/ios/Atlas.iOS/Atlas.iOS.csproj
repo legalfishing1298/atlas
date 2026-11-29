@@ -24,6 +24,8 @@
     <AzaharLibrary>$(MSBuildThisFileDirectory)../../../.local/build/azahar-ios-arm64/AzaharLibretro.framework</AzaharLibrary>
     <!-- libretro's Dolphin core and Dolphin's Sys folder, fetched and checked by apps/ios/dolphin/fetch.sh. Device builds only. -->
     <DolphinBuild>$(MSBuildThisFileDirectory)../../../.local/build/dolphin-ios-arm64</DolphinBuild>
+    <CodesignEntitlements Condition="'$(RuntimeIdentifier)' == 'ios-arm64'">Entitlements.plist</CodesignEntitlements>
+    <RyujinxBuild>$(MSBuildThisFileDirectory)../../../.local/build/ryujinx-ios-arm64</RyujinxBuild>
     <MgbaLibrary>$(MSBuildThisFileDirectory)../../../.local/build/mgba-$(RuntimeIdentifier)/libatlas_mgba.a</MgbaLibrary>
     <WebDist>$(MSBuildThisFileDirectory)../../desktop/dist</WebDist>
     <ArtRoot>$(MSBuildThisFileDirectory)../../../art</ArtRoot>
@@ -46,6 +48,8 @@
     <!-- Embedded in Frameworks and signed with the app; AzaharCore opens it when a 3DS game starts. -->
     <NativeReference Include="$(AzaharLibrary)" Kind="Framework" />
     <NativeReference Include="$(DolphinBuild)/DolphinLibretro.framework" Kind="Framework" />
+    <!-- MeloNX's Ryujinx with MoltenVK beside it, built by apps/ios/ryujinx/build.sh; needs JIT (StikDebug) to run. -->
+    <NativeReference Include="$(RyujinxBuild)/RyujinxLibrary.framework" Kind="Framework" Condition="Exists('$(RyujinxBuild)/RyujinxLibrary.framework')" />
     <!-- Run apps/ios/dolphin/fetch.sh before the first device build: this list is read when the build starts. -->
     <BundleResource Include="$(DolphinBuild)/dolphin-emu/Sys/**/*" LogicalName="dolphin-emu/Sys/%(RecursiveDir)%(Filename)%(Extension)" />
   </ItemGroup>
@@ -55,10 +59,10 @@
   <Target Name="AtlasFetchAzahar" BeforeTargets="Build;_CompileToNative;ResolveNativeReferences" Condition="!Exists('$(AzaharLibrary)') And '$(RuntimeIdentifier)' == 'ios-arm64'">
     <Exec Command="&quot;$(MSBuildThisFileDirectory)../azahar/fetch.sh&quot;" />
   </Target>
-  <Target Name="AtlasBuildMgba" BeforeTargets="Build;_CompileToNative" Condition="!Exists('$(MgbaLibrary)') And '$(RuntimeIdentifier)' != ''">
+  <Target Name="AtlasBuildMgba" BeforeTargets="Build;_CompileToNative;ResolveNativeReferences" Condition="!Exists('$(MgbaLibrary)') And '$(RuntimeIdentifier)' != ''">
     <Exec Command="&quot;$(MSBuildThisFileDirectory)../mgba/build.sh&quot; $(RuntimeIdentifier)" />
   </Target>
-  <Target Name="AtlasBuildMelonDS" BeforeTargets="Build;_CompileToNative" Condition="!Exists('$(MelonLibrary)') And '$(RuntimeIdentifier)' != ''">
+  <Target Name="AtlasBuildMelonDS" BeforeTargets="Build;_CompileToNative;ResolveNativeReferences" Condition="!Exists('$(MelonLibrary)') And '$(RuntimeIdentifier)' != ''">
     <Exec Command="&quot;$(MSBuildThisFileDirectory)../melonds/build.sh&quot; $(RuntimeIdentifier)" />
   </Target>
   <Target Name="AtlasRequireWeb" BeforeTargets="Build" Condition="!Exists('$(WebDist)/index.html')">

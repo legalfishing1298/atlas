@@ -66,6 +66,34 @@ public sealed class GameLibrary(string dataDirectory)
         return ("Nintendo 3DS", "3ds", name, title.ToString("X16"), game[0x112]);
     }
 
+    /// <summary>Switch games by title ID, PKHeX's name and the save file the game keeps (eden.rs TITLES).</summary>
+    public static readonly (ulong Title, string Game, string File)[] SwitchTitles =
+    [
+        (0x0100_03F0_03A3_4000, "Let's Go, Pikachu!", "savedata.bin"), (0x0100_1870_03A3_6000, "Let's Go, Eevee!", "savedata.bin"),
+        (0x0100_ABF0_0896_8000, "Sword", "main"), (0x0100_8DB0_08C2_C000, "Shield", "main"),
+        (0x0100_0000_11D9_0000, "Brilliant Diamond", "SaveData.bin"), (0x0100_18E0_11D9_2000, "Shining Pearl", "SaveData.bin"),
+        (0x0100_1F50_10DF_A000, "Legends: Arceus", "main"), (0x0100_A3D0_08C5_C000, "Scarlet", "main"),
+        (0x0100_8F60_08C5_E000, "Violet", "main"), (0x0100_F430_08C4_4000, "Legends: Z-A", "main"),
+    ];
+    public const long MaxSwitch = 64L * 1024 * 1024 * 1024;
+    private static string Plain(string text) => new string(text.Where(char.IsAsciiLetterOrDigit).ToArray()).ToLowerInvariant();
+    public static string? SwitchSaveFile(string game) => SwitchTitles.Where(t => Plain(t.Game) == Plain(game)).Select(t => t.File).FirstOrDefault();
+
+    /// <summary>
+    /// An .nsp or .xci (eden.rs format_of and game_from_filename): Switch files cannot be read inside, so the game is the
+    /// one Pokémon title named, by name or title ID, in the file name.
+    /// </summary>
+    public static (string Console, string Format, string Title, string Code, int Revision)? IdentifySwitch(ReadOnlySpan<byte> header, long size, string fileName)
+    {
+        string? format = header[..4].SequenceEqual("PFS0"u8) ? "nsp" : header.Length >= 0x104 && header[0x100..0x104].SequenceEqual("HEAD"u8) ? "xci" : null;
+        if (format is null) return null;
+        if (size > MaxSwitch) throw new InvalidOperationException("A Switch game file is at most 64 GiB.");
+        var name = Plain(fileName);
+        var found = SwitchTitles.Where(t => name.Contains(t.Title.ToString("x16")) || name.Contains(Plain(t.Game))).ToList();
+        if (found.Count != 1) throw new InvalidOperationException("Switch game files can’t be read inside. Put the Pokémon game’s name (or title ID) in the file name, one game only.");
+        return ("Nintendo Switch", format, found[0].Game, found[0].Title.ToString("X16"), 0);
+    }
+
     /// <summary>A GameCube disc image is at most 2 GiB (dolphin.rs MAX_DISC).</summary>
     public const long MaxDisc = 2L * 1024 * 1024 * 1024;
 
@@ -107,6 +135,7 @@ public sealed class GameLibrary(string dataDirectory)
     public static string? PokemonGame(RegisteredGame game)
     {
         var code = game.GameCode.Length >= 3 ? game.GameCode[..3] : "";
+        if (game.Format is "nsp" or "xci") return SwitchTitles.Where(t => t.Title.ToString("X16") == game.GameCode).Select(t => t.Game).FirstOrDefault();
         if (game.Format is "iso" or "rvz" or "wia") return code == "GC6" ? "Colosseum" : code == "GXX" ? "XD: Gale of Darkness" : null;
         if (game.Format == "3ds") return ulong.TryParse(game.GameCode, System.Globalization.NumberStyles.HexNumber, null, out var t) && Titles3ds.TryGetValue(t, out var n) ? n : null;
         return (game.Format, code, game.Title) switch
@@ -158,7 +187,8 @@ public sealed class GameLibrary(string dataDirectory)
         {
             if (size < 0x160) throw new InvalidOperationException("Choose a regular GB/GBC/GBA/DS game file no larger than 512 MiB.");
             stream.ReadExactly(header);
-            found = Is3ds(header) ? Identify3ds(stream) : IdentifyDisc(header, size) ?? Identify(header, size);
+            found = Is3ds(header) ? Identify3ds(stream)
+                : IdentifySwitch(header, size, System.IO.Path.GetFileNameWithoutExtension(incoming)) ?? IdentifyDisc(header, size) ?? Identify(header, size);
             stream.Position = 0;
             id = Convert.ToHexStringLower(SHA256.HashData(stream));
         }
