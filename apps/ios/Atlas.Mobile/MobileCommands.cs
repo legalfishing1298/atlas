@@ -3,7 +3,8 @@ using System.Text.Json;
 namespace Atlas.Mobile;
 
 /// <summary>A file the system picker handed over: Atlas's own temporary copy (the original is never opened for writing).</summary>
-public sealed record PickedFile(string Path, string Name);
+/// <param name="Original">True for a folder iOS lets Atlas read in place: it is the player's own, never moved or deleted.</param>
+public sealed record PickedFile(string Path, string Name, bool Original = false);
 
 /// <summary>What only the device can do: show the system document picker and the export sheet.</summary>
 public interface IDevice
@@ -24,7 +25,7 @@ public interface IDevice
     (bool Keys, string Firmware) SwitchStatus() => (false, "");
     /// <summary>Copies the player's own prod.keys into the Switch engine's folder.</summary>
     void ImportSwitchKeys(string path) => throw new InvalidOperationException("Switch is not available on this device.");
-    /// <summary>Installs the player's own firmware (.zip) into the Switch engine. Returns the engine's error, or null.</summary>
+    /// <summary>Installs the player's own firmware (a folder of .nca files or a .zip) into the Switch engine. Returns the engine's error, or null.</summary>
     string? InstallSwitchFirmware(string path) => "Switch is not available on this device.";
 }
 
@@ -295,12 +296,13 @@ public sealed class MobileCommands(HostGateway host, ArtStore art, GameLibrary l
             }
             else
             {
-                if (!file.Name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)) throw new InvalidOperationException("Choose a .zip of the firmware from your own console.");
+                if (!Directory.Exists(file.Path) && !file.Name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidOperationException("Choose the folder of firmware files (.nca) from your own console, or a .zip of it.");
                 if (await Task.Run(() => device.InstallSwitchFirmware(file.Path)) is { } error) throw new InvalidOperationException(error);
             }
             return true;
         }
-        finally { try { File.Delete(file.Path); } catch (IOException) { } }
+        finally { if (!file.Original) try { File.Delete(file.Path); } catch (IOException) { } }
     }
 
     private async Task<object?> AddGameAsync()

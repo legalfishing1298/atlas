@@ -22,7 +22,7 @@ export function EdenSetup() {
       <li><span><strong>1. Keys</strong><small>{status?.keys ? 'Added' : 'Choose your prod.keys. A title.keys beside it comes too.'}</small></span>
         <button disabled={busy} onClick={() => run(importEdenKeys)}>Add keys…</button></li>
       <li><span><strong>2. Firmware</strong><small>{isNative()
-        ? (status?.firmwareVersion ? `Version ${status.firmwareVersion}` : 'Choose a .zip of your firmware.')
+        ? (status?.firmwareVersion ? `Version ${status.firmwareVersion}` : 'Choose the folder holding your .nca files, or a .zip of it.')
         : status?.firmware ? `Added (${status.firmware} files)` : 'Choose the folder holding your .nca files.'}</small></span>
         <button disabled={busy} onClick={() => run(importEdenFirmware)}>Add firmware…</button></li>
       {!isNative() && <li><span><strong>3. Open Eden once</strong><small>{status?.profile ? 'Done. Open it again to map a controller or install a game update.' : 'Eden makes its player profile; then quit it.'}</small></span>

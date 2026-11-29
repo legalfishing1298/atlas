@@ -91,6 +91,20 @@ public sealed class AtlasViewController : UIViewController, IWKScriptMessageHand
         var done = new TaskCompletionSource<PickedFile?>(TaskCreationOptions.RunContinuationsAsynchronously);
         InvokeOnMainThread(() =>
         {
+            if (purpose == "Switch firmware")
+            {
+                // Firmware is usually a folder of .nca files. iOS cannot hand over a copy of a folder, so Atlas reads the
+                // chosen one in place, only while installing, and never changes it.
+                var folderPicker = new UIDocumentPickerViewController([UTTypes.Folder, UTTypes.Zip], false) { AllowsMultipleSelection = false };
+                folderPicker.Delegate = new PickerDelegate(urls =>
+                {
+                    if (urls is not [{ Path: { } path } url, ..] || !url.StartAccessingSecurityScopedResource()) { done.TrySetResult(null); return; }
+                    scoped = url;
+                    done.TrySetResult(new PickedFile(path, url.LastPathComponent ?? Path.GetFileName(path), true));
+                });
+                PresentViewController(folderPicker, true, null);
+                return;
+            }
             // asCopy: iOS gives Atlas its own copy; the chosen original is never opened by Atlas.
             var picker = new UIDocumentPickerViewController([UTTypes.Data], true) { AllowsMultipleSelection = false };
             picker.Delegate = new PickerDelegate(urls =>
@@ -145,7 +159,14 @@ public sealed class AtlasViewController : UIViewController, IWKScriptMessageHand
         Ryujinx.LoadKeys();
     }
 
-    public string? InstallSwitchFirmware(string path) => Ryujinx.InstallFirmware(path);
+    /// <summary>The folder the player chose, readable until the install finishes.</summary>
+    private NSUrl? scoped;
+
+    public string? InstallSwitchFirmware(string path)
+    {
+        try { return Ryujinx.InstallFirmware(path); }
+        finally { scoped?.StopAccessingSecurityScopedResource(); scoped = null; }
+    }
 
     public async Task<byte[]?> PlayAsync(string gamePath, string title, string checkpoint, byte[]? save = null)
     {
