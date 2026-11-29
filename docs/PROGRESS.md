@@ -2,7 +2,9 @@
 
 ## iPhone 3DS crash (2026-11-29)
 
-The owner's first 3DS run on the phone crashed (report `Atlas.iOS-2026-11-28-212858.ips`, iOS 27.2.1, from the build without the memory entitlement). `SIGSEGV` at an address outside every mapped region, on several `SwRenderer workers` threads at once, inside Azahar's software rasterizer while the main thread waited in `retro_run`. So the game was running and Atlas's options worked (the software renderer was chosen); the fault is in the prebuilt core, which is stripped, so the function is unknown. The core offers only Software and Vulkan. Next: either a libretro Vulkan context over MoltenVK (the core's intended path on iOS), or building Azahar's libretro core from source with symbols to find the software-renderer fault. Retry first with the newer build (increased memory limit).
+The owner's first 3DS run on the phone crashed (report `Atlas.iOS-2026-11-28-212858.ips`, iOS 27.2.1, from the build without the memory entitlement). `SIGSEGV` at an address outside every mapped region, on several `SwRenderer workers` threads at once, inside Azahar's software rasterizer while the main thread waited in `retro_run`. So the game was running and Atlas's options worked (the software renderer was chosen); the fault is in the prebuilt core, which is stripped, so the function is unknown. The core offers only Software and Vulkan.
+
+Owner chose Vulkan. `apps/ios/Atlas.iOS/Emulation/LibretroVulkan.cs` is the frontend half of libretro's Vulkan rendering (hardware render callback, context negotiation versions 1 and 2, render interface version 5) over the MoltenVK that ships inside `RyujinxLibrary.framework`. Each frame Atlas submits the core's command buffers and waits, copies the image to a CPU buffer and shows it through the same two-screen split. Azahar now asks for Vulkan when MoltenVK is in the build, otherwise software. Builds and passes `npm run verify`; **not run on the phone** (it was not reachable over the cable). Not verified: that Azahar takes the Vulkan path, its image format and layout, speed of the per-frame read-back.
 
 ## iPhone Switch: built into the app, not yet run (2026-11-29)
 

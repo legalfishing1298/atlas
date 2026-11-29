@@ -4,9 +4,9 @@ using System.Text;
 namespace Atlas.iOS.Emulation;
 
 /// <summary>
-/// Atlas as a small libretro frontend for prebuilt cores bundled in the app (apps/ios/azahar, apps/ios/dolphin). Software
-/// rendering only: Atlas makes no GPU context, and iOS gives the app no JIT. The cores keep their own folders in the
-/// app's private Library; the save goes in before play and is read back from where the core keeps it.
+/// Atlas as a small libretro frontend for prebuilt cores bundled in the app (apps/ios/azahar, apps/ios/dolphin). Cores
+/// draw in software, or through Vulkan (LibretroVulkan) where the core opts in; iOS gives the app no JIT. The cores keep
+/// their own folders in the app's private Library; the save goes in before play and is read back from where the core keeps it.
 /// </summary>
 public abstract unsafe class LibretroCore : IGameCore
 {
@@ -29,6 +29,10 @@ public abstract unsafe class LibretroCore : IGameCore
     private nint systemDir, saveDir;
     private int pixelFormat; // 0 = 0RGB1555, 1 = XRGB8888, 2 = RGB565
     private bool loaded;
+    private LibretroVulkan? vulkan;
+    private LibretroVulkan.HwRenderCallback* hw;
+    /// <summary>Whether this core may draw through Vulkan (MoltenVK) instead of its software renderer.</summary>
+    protected virtual bool UsesVulkan => false;
     protected uint Buttons;
     protected bool Touching;
     protected int TouchX, TouchY, FrameWidth = 1, FrameHeight = 1;
@@ -109,6 +113,14 @@ public abstract unsafe class LibretroCore : IGameCore
         var info = new GameInfo { Path = (byte*)Utf8(gamePath) };
         if (loadGame(&info) == 0) { Unload(); throw new InvalidOperationException($"{Name} could not start this game."); }
         loaded = true;
+        if (hw != null)
+        {
+            // The core asked for Vulkan while loading: make the device, then let it set up its renderer.
+            vulkan ??= new LibretroVulkan();
+            vulkan.Create();
+            pixelFormat = 1; // read-back frames are 0xAARRGGBB
+            if (hw->ContextReset != 0) ((delegate* unmanaged<void>)hw->ContextReset)();
+        }
         AvInfo av;
         avInfo(&av);
         if (av.SampleRate > 8000) { SampleRate = (int)Math.Round(av.SampleRate); Audio = new AudioRing(SampleRate); }
@@ -132,7 +144,9 @@ public abstract unsafe class LibretroCore : IGameCore
         if (library != 0)
         {
             if (loaded) unloadGame();
+            if (hw != null && hw->ContextDestroy != 0 && vulkan is not null) ((delegate* unmanaged<void>)hw->ContextDestroy)();
             deinit();
+            vulkan?.Dispose(); vulkan = null; hw = null;
             NativeLibrary.Free(library);
             library = 0;
         }
@@ -197,7 +211,21 @@ public abstract unsafe class LibretroCore : IGameCore
                 var format = *(int*)data;
                 if (format is < 0 or > 2) return 0;
                 core.pixelFormat = format; return 1;
-            case 14: return 0; // SET_HW_RENDER: no GPU context; the core falls back to software
+            case 14: // SET_HW_RENDER: Vulkan only, and only for cores that use it; others fall back to software
+                var callback = (LibretroVulkan.HwRenderCallback*)data;
+                if (!core.UsesVulkan || callback->ContextType != 6) return 0;
+                core.hw = callback; return 1;
+            case 56: if (!core.UsesVulkan) return 0; *(uint*)data = 6; return 1; // GET_PREFERRED_HW_RENDER: Vulkan
+            case 73: // GET_HW_RENDER_CONTEXT_NEGOTIATION_INTERFACE_SUPPORT: Vulkan negotiation up to version 2
+                if (!core.UsesVulkan || ((int*)data)[0] != 0) return 0;
+                ((uint*)data)[1] = 2; return 1;
+            case 43: // SET_HW_RENDER_CONTEXT_NEGOTIATION_INTERFACE
+                if (!core.UsesVulkan || ((int*)data)[0] != 0) return 0;
+                core.vulkan ??= new LibretroVulkan();
+                core.vulkan.Negotiate((LibretroVulkan.Negotiation*)data); return 1;
+            case 41: // GET_HW_RENDER_INTERFACE
+                if (core.vulkan is null || core.vulkan.Interface == 0) return 0;
+                *(nint*)data = core.vulkan.Interface; return 1;
             case 52: *(uint*)data = 0; return 1; // GET_CORE_OPTIONS_VERSION: legacy variables only
             case 16: // SET_VARIABLES
                 for (var v = (Variable*)data; v->Key != null; v++)
@@ -220,6 +248,13 @@ public abstract unsafe class LibretroCore : IGameCore
         var core = current;
         if (core is null || data == null || width == 0 || height == 0) return; // null: the core repeated the last frame
         core.FrameWidth = (int)width; core.FrameHeight = (int)height;
+        if (data == (void*)-1) // RETRO_HW_FRAME_BUFFER_VALID: the frame is on the GPU
+        {
+            var frame = core.vulkan?.ReadBack((int)width, (int)height);
+            if (frame is null) return;
+            fixed (byte* f = frame) core.Present(f, (int)width, (int)height, (int)width * 4);
+            return;
+        }
         core.Present((byte*)data, (int)width, (int)height, (int)pitch);
     }
 
@@ -265,10 +300,12 @@ public sealed unsafe class AzaharCore : LibretroCore
     public override IReadOnlyList<GameScreen> Screens => [top, bottom];
     protected override string Binary => File;
     protected override string Name => "Azahar";
+    /// <summary>Vulkan through MoltenVK when the build has it: Azahar's software renderer crashed on the owner's phone.</summary>
+    protected override bool UsesVulkan => LibretroVulkan.Library is not null;
     protected override (string Key, string[] Prefer)[] Wanted =>
     [
-        ("citra_graphics_api", ["software"]),
-        ("citra_use_hw_shader", ["disabled"]),
+        ("citra_graphics_api", UsesVulkan ? ["vulkan"] : ["software"]),
+        ("citra_use_hw_shader", UsesVulkan ? ["enabled"] : ["disabled"]),
         ("citra_use_libretro_save_path", ["libretro", "enabled"]),
         ("citra_use_virtual_sd", ["enabled"]),
         ("citra_layout_option", ["default", "top"]),
