@@ -85,7 +85,7 @@ public sealed class MobileCommands(HostGateway host, ArtStore art, GameLibrary l
         }
     }
 
-    private static readonly string[] RomExtensions = ["nds", "gba", "gb", "gbc", "3ds", "cci", "cxi", "cia", "iso", "gcm", "rvz", "nsp", "xci"];
+    private static readonly string[] RomExtensions = ["nds", "gba", "gb", "gbc", "3ds", "cci", "cxi", "cia", "iso", "gcm", "rvz", "wia", "gcz", "ciso", "tgc", "nsp", "xci"];
 
     /// <summary>The checks main.rs makes before the host sees a chosen save (reject_rom_as_save, NAX0, 16 MiB).</summary>
     public static byte[] ReadSave(PickedFile file)

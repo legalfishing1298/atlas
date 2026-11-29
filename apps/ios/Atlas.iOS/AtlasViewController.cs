@@ -145,7 +145,7 @@ public sealed class AtlasViewController : UIViewController, IWKScriptMessageHand
     /// <summary>mGBA is compiled in for Game Boy, Game Boy Color and Game Boy Advance; melonDS for Nintendo DS;
     /// Azahar's and Dolphin's libretro cores are bundled in device builds for 3DS and GameCube.</summary>
     public bool CanPlay(string format) => format is "gba" or "gb" or "gbc" or "nds" || (format == "3ds" && AzaharCore.Available)
-        || (format is "iso" or "rvz" or "wia" && DolphinCore.Available) || (format is "nsp" or "xci" && Ryujinx.Available);
+        || (GameLibrary.DiscFormats.Contains(format) && DolphinCore.Available) || (format is "nsp" or "xci" && Ryujinx.Available);
 
     public (bool Keys, string Firmware) SwitchStatus() =>
         Ryujinx.Available ? (File.Exists(Path.Combine(Ryujinx.KeysFolder, "prod.keys")), Ryujinx.FirmwareVersion()) : (false, "");
@@ -185,7 +185,7 @@ public sealed class AtlasViewController : UIViewController, IWKScriptMessageHand
         var shown = new TaskCompletionSource<PlayerViewController>(TaskCreationOptions.RunContinuationsAsynchronously);
         InvokeOnMainThread(() =>
         {
-            IGameCore core = Path.GetExtension(gamePath).ToLowerInvariant() switch { ".nds" => new MelonCore(), ".3ds" => new AzaharCore(), ".iso" or ".rvz" or ".wia" => new DolphinCore(), _ => new MgbaCore() };
+            IGameCore core = Path.GetExtension(gamePath).ToLowerInvariant() switch { ".nds" => new MelonCore(), ".3ds" => new AzaharCore(), var e when GameLibrary.DiscFormats.Contains(e.TrimStart('.')) => new DolphinCore(), _ => new MgbaCore() };
             var player = new PlayerViewController(core, gamePath, save, title, scratch, checkpoint) { ModalPresentationStyle = UIModalPresentationStyle.FullScreen };
             PresentViewController(player, true, () => shown.TrySetResult(player));
         });

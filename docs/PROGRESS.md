@@ -1,5 +1,9 @@
 # Progress
 
+## Every GameCube disc format (2026-11-29)
+
+Owner request. Colosseum and XD are recognised in all formats Dolphin opens for GameCube: `.iso`, `.gcm` and `.nkit.iso` (plain), `.rvz` and `.wia` (header at 0x58), and now `.ciso` (block 0 at 0x8000), `.tgc` (after its own header) and `.gcz` (block 0 decompressed with zlib; `flate2` is now a direct dependency, already in the lock through tauri). On the Mac (`dolphin::disc_in`, used by the library, Play and setup's folder scan) and on iPhone (`GameLibrary.DiscHeader`, also used by the Dolphin core for the save's region). Verified with generated headers in each format: Rust 54, iPhone host 33. Not verified with real disc images in the new formats.
+
 ## One entry per game: imported saves join their game file; Play on iPhone (2026-11-29)
 
 Branch `claude/ios-emulators`. Owner request: an imported save should appear under its game, not as a second version of it. On the Mac (`launcher::link_unlinked`, run when the library is listed) and on iPhone (`GameLibrary.LinkUnlinked`, after imports and when listing), a save that plays from no game file is linked to the one library game for the same game (names compared loosely: "FireRed / LeafGreen", "XD" and "XD: Gale of Darkness"). Two files for that game, or none, leave it unlinked. iPhone keeps links in `device-config/save-games.json`; a new playthrough links to the game it started from.

@@ -457,14 +457,11 @@ public sealed unsafe class DolphinCore : LibretroCore
         foreach (var d in Directory.EnumerateDirectories(from)) CopyFolder(d, Path.Combine(to, Path.GetFileName(d)));
     }
 
-    /// <summary>The disc's game code (dolphin.rs disc): after a 0x58-byte RVZ or WIA header, else at the start.</summary>
+    /// <summary>The disc's game code, in any GameCube disc format (GameLibrary.DiscHeader).</summary>
     private static string ReadCode(string gamePath)
     {
         using var file = System.IO.File.OpenRead(gamePath);
-        var header = new byte[0xB8];
-        file.ReadExactly(header);
-        var start = header.AsSpan(0, 4).SequenceEqual("RVZ\x01"u8) || header.AsSpan(0, 4).SequenceEqual("WIA\x01"u8) ? 0x58 : 0;
-        return Encoding.ASCII.GetString(header, start, 4);
+        return Atlas.Mobile.GameLibrary.DiscHeader(file) is var (disc, _) ? Encoding.ASCII.GetString(disc, 0, 4) : "";
     }
 
     /// <summary>The one .gci on the card that belongs to this disc. Two or more is ambiguous and returns nothing.</summary>

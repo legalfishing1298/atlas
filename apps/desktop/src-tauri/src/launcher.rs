@@ -37,7 +37,7 @@ const MELONDS: EmulatorAdapter = EmulatorAdapter {
 
 const DOLPHIN: EmulatorAdapter = EmulatorAdapter {
     kind: EmulatorKind::Dolphin, name: "Dolphin", consoles: &["GameCube"],
-    extensions: &["iso", "gcm", "rvz", "wia"], save_extension: "gci",
+    extensions: &dolphin::EXTENSIONS, save_extension: "gci",
 };
 
 const AZAHAR: EmulatorAdapter = EmulatorAdapter {
@@ -358,8 +358,9 @@ fn check_rom(path: &Path, game: &str) -> Result<&'static str, String> {
 
 fn read_disc(path: &Path) -> Result<dolphin::Disc, String> {
     let mut header = [0u8; 0x160];
-    std::fs::File::open(path).and_then(|mut f| f.read_exact(&mut header)).map_err(|e| format!("Could not read the GameCube disc header: {e}"))?;
-    dolphin::disc(&header).ok_or_else(|| "That is not a Pokémon Colosseum or XD disc image.".into())
+    let mut file = std::fs::File::open(path).map_err(|e| format!("Could not read the GameCube disc header: {e}"))?;
+    file.read_exact(&mut header).map_err(|e| format!("Could not read the GameCube disc header: {e}"))?;
+    dolphin::disc_in(&mut file, &header).ok_or_else(|| "That is not a Pokémon Colosseum or XD disc image.".into())
 }
 
 /// Runs Dolphin on the disc where it is (a disc image is large and never written to), with the

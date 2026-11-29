@@ -375,6 +375,45 @@ public sealed class MobileCommandTests : IDisposable
         Assert.Contains("Colosseum and XD", Assert.Throws<InvalidOperationException>(() => library.Add(iso)).Message);
     }
 
+    /// <summary>Generated headers in each wrapped GameCube format (dolphin.rs disc_in); nothing else of a disc.</summary>
+    [Fact]
+    public void Colosseum_and_XD_are_found_in_every_GameCube_disc_format()
+    {
+        var inner = new byte[0x200];
+        "GC6E01"u8.CopyTo(inner);
+        new byte[] { 0xC2, 0x33, 0x9F, 0x3D }.CopyTo(inner, 0x1C);
+        "Pokemon Colosseum"u8.CopyTo(inner.AsSpan(0x20));
+        var ciso = new byte[0x8000];
+        "CISO"u8.CopyTo(ciso);
+        ciso[8] = 1;
+        var tgc = new byte[0x8000];
+        new byte[] { 0xAE, 0x0F, 0x38, 0xA2 }.CopyTo(tgc, 0);
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(tgc.AsSpan(8), 0x8000);
+        var packed = new MemoryStream();
+        using (var z = new System.IO.Compression.ZLibStream(packed, System.IO.Compression.CompressionLevel.Optimal, true)) z.Write(inner);
+        var block = packed.ToArray();
+        var gcz = new byte[32];
+        BitConverter.GetBytes(0xB10BC001u).CopyTo(gcz, 0);
+        BitConverter.GetBytes((ulong)block.Length).CopyTo(gcz, 8);
+        BitConverter.GetBytes((ulong)inner.Length).CopyTo(gcz, 16);
+        BitConverter.GetBytes(0x4000u).CopyTo(gcz, 24);
+        BitConverter.GetBytes(1u).CopyTo(gcz, 28);
+        var files = new (string Name, byte[] Bytes, string Format)[]
+        {
+            ("colosseum.ciso", [.. ciso, .. inner], "ciso"),
+            ("colosseum.tgc", [.. tgc, .. inner], "tgc"),
+            ("colosseum.gcz", [.. gcz, .. new byte[12], .. block, .. new byte[0x200]], "gcz"),
+        };
+        foreach (var (name, bytes, format) in files)
+        {
+            var library = new GameLibrary(Path.Combine(root, "gc-" + format));
+            var file = Path.Combine(root, name);
+            File.WriteAllBytes(file, bytes);
+            var game = library.Add(file);
+            Assert.Equal((format, "Colosseum"), (game.Format, GameLibrary.PokemonGame(game)));
+        }
+    }
+
     /// <summary>A generated NSP header only: the game comes from the file name, as on desktop (eden.rs).</summary>
     [Fact]
     public void Recognises_a_Switch_game_by_its_file_name()

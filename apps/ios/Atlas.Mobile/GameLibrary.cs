@@ -97,18 +97,61 @@ public sealed class GameLibrary(string dataDirectory)
     /// <summary>A GameCube disc image is at most 2 GiB (dolphin.rs MAX_DISC).</summary>
     public const long MaxDisc = 2L * 1024 * 1024 * 1024;
 
-    /// <summary>Colosseum or XD (dolphin.rs disc): the disc header follows a 0x58-byte RVZ or WIA header, or starts the file.</summary>
-    public static (string Console, string Format, string Title, string Code, int Revision)? IdentifyDisc(ReadOnlySpan<byte> header, long size)
+    /// <summary>Every disc image Dolphin opens for GameCube games (dolphin.rs EXTENSIONS).</summary>
+    public static readonly string[] DiscFormats = ["iso", "gcm", "rvz", "wia", "gcz", "ciso", "tgc"];
+
+    /// <summary>
+    /// The disc header of a GameCube image (dolphin.rs disc and disc_in): plain, or after a 0x58-byte RVZ or WIA header,
+    /// in CISO block 0 at 0x8000, after a TGC header, or in GCZ block 0 (zlib unless its pointer's top bit is set).
+    /// </summary>
+    public static (byte[] Disc, string Format)? DiscHeader(Stream file)
     {
-        if (header.Length < 0xB8) return null;
-        var (start, format) = header[..4].SequenceEqual("RVZ\x01"u8) ? (0x58, "rvz") : header[..4].SequenceEqual("WIA\x01"u8) ? (0x58, "wia") : (0, "iso");
-        var disc = header[start..(start + 0x60)];
-        if (!disc[0x1C..0x20].SequenceEqual(new byte[] { 0xC2, 0x33, 0x9F, 0x3D })) return null;
-        if (size > MaxDisc) throw new InvalidOperationException("A GameCube disc image is at most 2 GiB.");
-        var code = System.Text.Encoding.ASCII.GetString(disc[..4]);
+        byte[] Read(long offset, int length)
+        {
+            var bytes = new byte[length];
+            file.Position = offset;
+            file.ReadExactly(bytes);
+            return bytes;
+        }
+        if (file.Length < 0xB8) return null;
+        var header = Read(0, 0xB8);
+        var magic = header.AsSpan(0, 4);
+        if (magic.SequenceEqual("RVZ\x01"u8)) return (header[0x58..0xB8], "rvz");
+        if (magic.SequenceEqual("WIA\x01"u8)) return (header[0x58..0xB8], "wia");
+        if (header.AsSpan(0x1C, 4).SequenceEqual(new byte[] { 0xC2, 0x33, 0x9F, 0x3D })) return (header[..0x60], "iso");
+        if (magic.SequenceEqual("CISO"u8) && header[8] == 1 && file.Length >= 0x8060) return (Read(0x8000, 0x60), "ciso");
+        if (magic.SequenceEqual(new byte[] { 0xAE, 0x0F, 0x38, 0xA2 }))
+        {
+            long start = System.Buffers.Binary.BinaryPrimitives.ReadUInt32BigEndian(header.AsSpan(8));
+            return start + 0x60 <= file.Length ? (Read(start, 0x60), "tgc") : null;
+        }
+        if (BitConverter.ToUInt32(header, 0) == 0xB10BC001)
+        {
+            var (blockSize, blocks) = (BitConverter.ToUInt32(header, 24), (long)BitConverter.ToUInt32(header, 28));
+            if (blocks == 0 || blockSize < 0x60 || blockSize > 64 * 1024 * 1024) return null;
+            var pointers = Read(32, 16);
+            var first = BitConverter.ToUInt64(pointers, 0);
+            var offset = 32 + blocks * 12 + (long)(first & ~(1UL << 63));
+            if ((first & (1UL << 63)) != 0) return (Read(offset, 0x60), "gcz");
+            var next = blocks > 1 ? BitConverter.ToUInt64(pointers, 8) & ~(1UL << 63) : BitConverter.ToUInt64(header, 8);
+            var length = (int)Math.Min((long)(next - first), blockSize * 2L);
+            using var zlib = new System.IO.Compression.ZLibStream(new MemoryStream(Read(offset, length)), System.IO.Compression.CompressionMode.Decompress);
+            var disc = new byte[0x60];
+            zlib.ReadExactly(disc);
+            return (disc, "gcz");
+        }
+        return null;
+    }
+
+    /// <summary>Colosseum or XD in any GameCube disc format, or null when the file is not a GameCube disc.</summary>
+    public static (string Console, string Format, string Title, string Code, int Revision)? IdentifyDisc(Stream file)
+    {
+        if (DiscHeader(file) is not var (disc, format) || !disc.AsSpan(0x1C, 4).SequenceEqual(new byte[] { 0xC2, 0x33, 0x9F, 0x3D })) return null;
+        if (file.Length > MaxDisc) throw new InvalidOperationException("A GameCube disc image is at most 2 GiB.");
+        var code = System.Text.Encoding.ASCII.GetString(disc, 0, 4);
         if (code[3] is not ('E' or 'P' or 'J') || !(code.StartsWith("GC6") || code.StartsWith("GXX")))
             throw new InvalidOperationException("Atlas only knows Pokémon Colosseum and XD among GameCube discs.");
-        return ("GameCube", format, Printable(disc[0x20..]), code, disc[7]);
+        return ("GameCube", format, Printable(disc.AsSpan(0x20)), code, disc[7]);
     }
 
     /// <summary>Identifies a game from its header, or explains why it is not one Atlas can register.</summary>
@@ -136,7 +179,7 @@ public sealed class GameLibrary(string dataDirectory)
     {
         var code = game.GameCode.Length >= 3 ? game.GameCode[..3] : "";
         if (game.Format is "nsp" or "xci") return SwitchTitles.Where(t => t.Title.ToString("X16") == game.GameCode).Select(t => t.Game).FirstOrDefault();
-        if (game.Format is "iso" or "rvz" or "wia") return code == "GC6" ? "Colosseum" : code == "GXX" ? "XD: Gale of Darkness" : null;
+        if (DiscFormats.Contains(game.Format)) return code == "GC6" ? "Colosseum" : code == "GXX" ? "XD: Gale of Darkness" : null;
         if (game.Format == "3ds") return ulong.TryParse(game.GameCode, System.Globalization.NumberStyles.HexNumber, null, out var t) && Titles3ds.TryGetValue(t, out var n) ? n : null;
         return (game.Format, code, game.Title) switch
         {
@@ -232,7 +275,7 @@ public sealed class GameLibrary(string dataDirectory)
             if (size < 0x160) throw new InvalidOperationException("Choose a regular GB/GBC/GBA/DS game file no larger than 512 MiB.");
             stream.ReadExactly(header);
             found = Is3ds(header) ? Identify3ds(stream)
-                : IdentifySwitch(header, size, System.IO.Path.GetFileNameWithoutExtension(incoming)) ?? IdentifyDisc(header, size) ?? Identify(header, size);
+                : IdentifySwitch(header, size, System.IO.Path.GetFileNameWithoutExtension(incoming)) ?? IdentifyDisc(stream) ?? Identify(header, size);
             stream.Position = 0;
             id = Convert.ToHexStringLower(SHA256.HashData(stream));
         }

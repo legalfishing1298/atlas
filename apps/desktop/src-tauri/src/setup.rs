@@ -9,7 +9,7 @@ use std::{fs, path::{Path, PathBuf}};
 const MAX_DEPTH: usize = 6;
 const MAX_ENTRIES: usize = 20_000;
 const MAX_CANDIDATES: usize = 200;
-const GAME_EXTENSIONS: [&str; 13] = ["gb", "gbc", "gba", "nds", "iso", "gcm", "rvz", "wia", "3ds", "cci", "cxi", "nsp", "xci"];
+const GAME_EXTENSIONS: [&str; 16] = ["gb", "gbc", "gba", "nds", "iso", "gcm", "rvz", "wia", "gcz", "ciso", "tgc", "3ds", "cci", "cxi", "nsp", "xci"];
 /// Native save files emulators write. Content is only read when the user asks to review one.
 const SAVE_EXTENSIONS: [&str; 4] = ["sav", "srm", "dsv", "gci"];
 /// Smallest Pokémon save (Game Boy, 32 KiB) to the largest DS save (512 KiB) plus emulator footers.
