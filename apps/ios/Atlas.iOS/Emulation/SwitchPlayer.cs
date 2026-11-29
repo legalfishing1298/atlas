@@ -110,13 +110,20 @@ public static unsafe class Ryujinx
     /// Whether the debugger has given Atlas JIT (CS_DEBUGGED, as JITChecker.swift checks) and, on TXM devices, whether the
     /// engine could map its JIT memory through the debugger's script.
     /// </summary>
-    public static bool JitEnabled()
+    public static bool JitEnabled() => JitProblem() is null;
+
+    /// <summary>Null when JIT works; otherwise which check failed, for the player to see.</summary>
+    public static string? JitProblem()
     {
         ulong flags = 0;
-        if (csops(getpid(), 0, &flags, sizeof(ulong)) != 0 || (flags & 0x10000000) == 0) return false;
+        if (csops(getpid(), 0, &flags, sizeof(ulong)) != 0 || (flags & 0x10000000) == 0)
+            return "No debugger is attached, so Atlas has no JIT. Turn on LocalDevVPN, then open Atlas from StikDebug (not from the Home Screen).";
         Initialise();
-        if (System.Environment.GetEnvironmentVariable("HAS_TXM") != "1") return true;
-        return ((delegate* unmanaged<byte>)Export("init_dualmapping"))() != 0;
+        var txm = System.Environment.GetEnvironmentVariable("HAS_TXM") == "1";
+        Console.WriteLine($"[Atlas player] JIT: debugger attached, TXM {txm}");
+        if (!txm) return null;
+        if (((delegate* unmanaged<byte>)Export("init_dualmapping"))() != 0) return null;
+        return "StikDebug is attached, but it did not give Atlas JIT memory. On this iPhone StikDebug has to run a script for Atlas: in StikDebug, set Atlas's script to universal.js (or MeloNX's), then open Atlas from StikDebug again.";
     }
 
     public static void LoadKeys() { Initialise(); ((delegate* unmanaged<void>)Export("load_keyset"))(); }
@@ -357,12 +364,11 @@ public sealed unsafe class SwitchPlayerViewController(string gamePath, string ti
         base.ViewDidAppear(animated);
         if (engine is not null) return;
         Ryujinx.Initialise();
-        if (!Ryujinx.JitEnabled())
+        if (Ryujinx.JitProblem() is { } problem)
         {
             // Without JIT the engine cannot run at all; nothing is started and nothing is saved.
-            var alert = UIAlertController.Create("JIT is off",
-                "Switch games need JIT. Open LocalDevVPN, then StikDebug, and enable JIT for Atlas (on this iPhone StikDebug also needs MeloNX's script assigned to Atlas). Atlas reopens; then start the game again.",
-                UIAlertControllerStyle.Alert);
+            Console.WriteLine($"[Atlas player] JIT is off: {problem}");
+            var alert = UIAlertController.Create("JIT is off", problem, UIAlertControllerStyle.Alert);
             alert.AddAction(UIAlertAction.Create("OK", UIAlertActionStyle.Default, _ => DismissViewController(true, () => Finished.TrySetResult(null))));
             PresentViewController(alert, true, null);
             return;
