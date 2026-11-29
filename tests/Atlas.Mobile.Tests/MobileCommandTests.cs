@@ -200,6 +200,31 @@ public sealed class MobileCommandTests : IDisposable
     }
 
     [Fact]
+    public async Task ASaveIsLinkedBeforeThePageAsksWhichFilesItHas()
+    {
+        Pick("emerald.gba", EmeraldHeader());
+        await Run("add_game");
+        var saveId = await ImportEmerald();
+        File.Delete(Path.Combine(root, "data", "device-config", "save-games.json")); // as on an install before links existed
+        Assert.True((await Run("games")).GetProperty(saveId).GetProperty("found").GetBoolean());
+    }
+
+    [Fact]
+    public async Task ChoosingAGameFileLinksOnlyTheSameGame()
+    {
+        Pick("emerald.gba", EmeraldHeader());
+        await Run("add_game");
+        Pick("emerald rev1.gba", EmeraldHeader(1));
+        await Run("add_game");
+        var saveId = await ImportEmerald(); // two copies: not linked by itself
+        Pick("firered.gba", Fixtures.FireRedHeader());
+        Assert.Contains("FireRed", (await Assert.ThrowsAsync<InvalidOperationException>(() => Run("choose_rom", new { saveId }))).Message);
+        Pick("emerald.gba", EmeraldHeader());
+        Assert.True((await Run("choose_rom", new { saveId })).GetBoolean());
+        Assert.True((await Run("games")).GetProperty(saveId).GetProperty("found").GetBoolean());
+    }
+
+    [Fact]
     public async Task WithoutABuiltInEmulatorNothingPlays()
     {
         var gameId = await AddFireRed();

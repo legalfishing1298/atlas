@@ -74,7 +74,9 @@ public sealed class MobileCommands(HostGateway host, ArtStore art, GameLibrary l
             case "import_eden_keys": return await ImportSwitchAsync("keys");
             case "import_eden_firmware": return await ImportSwitchAsync("firmware");
             case "play_new": return await PlayNewAsync(Text("gameId"));
-            case "games": return Games();
+            // The page asks for these before the library, so saves are linked here too.
+            case "games": await LinkSavesAsync(); return Games();
+            case "choose_rom": return await ChooseGameAsync(Text("saveId"));
             case "play": return await PlaySaveAsync(Text("saveId"));
             case "finish_session": return await host.CallAsync("session_finish", new { saveId = Text("saveId") });
             case "discard_session": return await host.CallAsync("session_discard", new { saveId = Text("saveId") });
@@ -134,6 +136,28 @@ public sealed class MobileCommands(HostGateway host, ArtStore art, GameLibrary l
         if (state.ValueKind != JsonValueKind.Object || !state.TryGetProperty("saves", out var saves)) return;
         library.LinkUnlinked(saves.EnumerateArray().Select(s => (s.GetProperty("id").GetString()!,
             s.TryGetProperty("game", out var g) && g.ValueKind == JsonValueKind.String ? g.GetString() : null)));
+    }
+
+    /// <summary>
+    /// Desktop's choose_rom: the player picks the game file for a save in Files. It is added to the library like Add Game and
+    /// linked only when it is the same game as the save.
+    /// </summary>
+    private async Task<object?> ChooseGameAsync(string saveId)
+    {
+        var state = await host.CallAsync("state", new { });
+        var save = state.GetProperty("saves").EnumerateArray().FirstOrDefault(s => s.GetProperty("id").GetString() == saveId);
+        if (save.ValueKind != JsonValueKind.Object) throw new InvalidOperationException("That save no longer exists.");
+        var file = await device.PickFileAsync("game");
+        if (file is null) return false;
+        RegisteredGame game;
+        try { game = await Task.Run(() => library.Add(file.Path)); }
+        finally { try { File.Delete(file.Path); } catch (IOException) { } }
+        var saveGame = save.TryGetProperty("game", out var g) && g.ValueKind == JsonValueKind.String ? g.GetString() : null;
+        var name = GameLibrary.PokemonGame(game);
+        if (saveGame is null || name is null || !GameLibrary.SameGame(saveGame, name))
+            throw new InvalidOperationException($"That file is {name ?? game.Title}, but this save is {saveGame ?? "another game"}. It was added to your games; choose the matching file for this save.");
+        library.Link(saveId, game.Id);
+        return true;
     }
 
     /// <summary>Desktop's games command: the game file each linked save plays from.</summary>

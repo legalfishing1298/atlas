@@ -171,7 +171,7 @@ export function App() {
       {state && screen === 'game' && game && <Game save={game} state={state} setState={setState} rom={rom(game)} file={files[game.id]} emulator={emulator} busy={busy}
         startNew={startNew} reviewWaiting={reviewWaiting} openSave={openGame} back={() => go('games')} notify={setNotice}
         play={() => play(game)} openBoxes={() => openBoxes(game.id)}
-        chooseFile={() => run(async () => { if (await chooseRom(game.id)) setFiles(await gameFiles()); })}
+        chooseFile={() => run(async () => { if (await chooseRom(game.id)) await refresh(); })}
         finish={() => run(async () => settle(await finishSession(game.id)))}
         discard={() => run(async () => { setState(await discardSession(game.id)); })} />}
       {state && screen === 'pokemon' && <Collection state={state} setState={setState} move={bank => { go('transfer'); setTarget({ bank }); }} openProfile={openProfile} refresh={() => void refresh()} />}
