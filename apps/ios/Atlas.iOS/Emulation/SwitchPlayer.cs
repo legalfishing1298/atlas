@@ -392,7 +392,7 @@ public sealed unsafe class SwitchPlayerViewController(string gamePath, string ti
         options->SystemLanguage = 1; // American English
         options->SystemRegion = 1; // USA
         options->SystemTimeZone = Ryujinx.Text(TimeZoneInfo.Local.Id);
-        options->MemoryManagerMode = 2; // host mapped, unsafe
+        options->MemoryManagerMode = 2; // host mapped, unsafe (MeloNX); software page table (0) only returned at once
         options->AudioVolume = 1;
         options->LoggingEnableError = true; // MeloNX leaves errors off; Atlas needs them to find what failed
         options->MultiplayerLanInterfaceId = Ryujinx.Text("0");

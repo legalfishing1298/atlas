@@ -33,7 +33,9 @@ Owner's phone (2026-11-29): StikDebug 3.2.2 is sideloaded under the owner's free
 
 First Switch runs (Legends: Z-A, 2026-11-29): the owner's first `prod.keys` lacked `key_area_key_application_16` (older than the firmware; redumped). StikDebug runs `universal.js` for an app only when it is assigned (long-press the app, Assign Script); without it the engine hung at the JIT allocation. With it, JIT memory, Vulkan on the A20 Pro GPU (MoltenVK 1.4) and the swapchain all start, then the first guest thread faults: `SIGBUS`, instruction abort (translation fault) executing JIT code in a 128 MiB shared region whose pages are `---/rwx`; reported by Atlas's CoreCLR handler. Unknown whether Ryujinx's own fault handler should have taken it (two runtimes in one process) or the page was never prepared. Done before the game window exists crashes inside the engine (`WindowBase.Exit`, `Device` is null). Atlas's console is kept in `Library/Caches/console.log`.
 
-Next: run the official MeloNX with the same game to tell an Atlas problem from an iOS 27 / A20 one.
+Comparison (2026-11-29): the official MeloNX 2.5 (codeberg.org/Altrew/MeloNX release, re-signed as `io.github.legalfishing1298.melonx` with the increased memory limit only) also fails on the owner's phone: it aborts on an engine exception about 11 s after opening, before the game starts, and writes no log. MeloNX's last source is from July, before iOS 27. Atlas with the software page table (memory mode 0) did not fault but returned at once with no engine log; reverted to host mapped (2).
+
+**Switch on iPhone is paused.** Everything Atlas-side is built (engine, player, JIT setup, SDL, keys and firmware, library, saves). Resume when MeloNX or StikDebug ships support for iOS 27 on A20; first check whether the official MeloNX runs a game.
 
 ## iPhone: 3DS and GameCube cores, first install on the owner's phone (2026-11-28, not yet played)
 
