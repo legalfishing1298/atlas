@@ -56,12 +56,38 @@ public static unsafe class Ryujinx
             setenv("HAS_TXM", UIKit.UIDevice.CurrentDevice.CheckSystemVersion(27, 0) || Txm ? "1" : "0", 1);
             setenv("DUAL_MAPPED_JIT", "1", 1);
         }
+        setenv("MVK_CONFIG_MAX_ACTIVE_METAL_COMMAND_BUFFERS_PER_QUEUE", "128", 1);
         if (Metal.MTLDevice.SystemDefault?.ArgumentBuffersSupport == Metal.MTLArgumentBuffersTier.Two)
             setenv("MVK_CONFIG_USE_METAL_ARGUMENT_BUFFERS", "0", 1);
+        StartSdl();
         // The engine asks for libMoltenVK.dylib by name; loading it from its full path first means it is already there.
         if (moltenVK == 0 && LibretroVulkan.Library is { } vk) moltenVK = NativeLibrary.Load(vk);
         ((delegate* unmanaged<void>)Export("initialize"))();
         initialised = true;
+    }
+
+    /// <summary>
+    /// SDL3 on iOS starts only after the app says its main is ready (MeloNXApp.swift init): ready, iOS event pump, audio
+    /// session for playback, then events and audio. The engine's own SDL_Init fails without this.
+    /// </summary>
+    private static void StartSdl()
+    {
+        var folder = NSBundle.MainBundle.PrivateFrameworksPath;
+        var path = folder is null ? null : Path.Combine(folder, "SDL3.framework", "SDL3");
+        if (path is null || !System.IO.File.Exists(path)) throw new InvalidOperationException("This Atlas build has no SDL3.");
+        var sdl = NativeLibrary.Load(path);
+        ((delegate* unmanaged<void>)NativeLibrary.GetExport(sdl, "SDL_SetMainReady"))();
+        ((delegate* unmanaged<byte, void>)NativeLibrary.GetExport(sdl, "SDL_SetiOSEventPump"))(1);
+        var session = AVFoundation.AVAudioSession.SharedInstance();
+        session.SetCategory(AVFoundation.AVAudioSessionCategory.Playback, AVFoundation.AVAudioSessionCategoryOptions.MixWithOthers);
+        session.SetPreferredSampleRate(48000, out _);
+        session.SetPreferredIOBufferDuration(0.005, out _);
+        session.SetActive(true);
+        if (((delegate* unmanaged<uint, byte>)NativeLibrary.GetExport(sdl, "SDL_Init"))(0x4000 | 0x10) == 0) // events, audio
+        {
+            var error = Marshal.PtrToStringUTF8(((delegate* unmanaged<nint>)NativeLibrary.GetExport(sdl, "SDL_GetError"))());
+            Console.WriteLine($"[Atlas player] SDL3 could not start: {error}");
+        }
     }
 
     [DllImport("libc")] private static extern int sysctlbyname(string name, byte* value, nuint* length, nint newValue, nuint newLength);
