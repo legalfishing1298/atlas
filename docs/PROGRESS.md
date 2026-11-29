@@ -31,7 +31,9 @@ JIT on TXM devices (2026-11-29): MeloNX's engine gets JIT memory through `Breakp
 
 Owner's phone (2026-11-29): StikDebug 3.2.2 is sideloaded under the owner's free Apple ID as `io.github.legalfishing1298.stikdebug` (re-signed from the GitHub release, checksum checked) and paired with iDevice Pair. SDL3 and FFmpeg from MeloNX are bundled (the engine aborted without SDL3 and without `SDL_SetMainReady`). Keys and firmware (a folder, read in place) are installed. JIT worked once the owner turned on Airplane Mode before enabling it in StikDebug. The JIT message now says which check failed.
 
-Next: Start New Game with a Switch file; fix from the `[Atlas player]` log and Ryujinx's own logs in Documents/Logs.
+First Switch runs (Legends: Z-A, 2026-11-29): the owner's first `prod.keys` lacked `key_area_key_application_16` (older than the firmware; redumped). StikDebug runs `universal.js` for an app only when it is assigned (long-press the app, Assign Script); without it the engine hung at the JIT allocation. With it, JIT memory, Vulkan on the A20 Pro GPU (MoltenVK 1.4) and the swapchain all start, then the first guest thread faults: `SIGBUS`, instruction abort (translation fault) executing JIT code in a 128 MiB shared region whose pages are `---/rwx`; reported by Atlas's CoreCLR handler. Unknown whether Ryujinx's own fault handler should have taken it (two runtimes in one process) or the page was never prepared. Done before the game window exists crashes inside the engine (`WindowBase.Exit`, `Device` is null). Atlas's console is kept in `Library/Caches/console.log`.
+
+Next: run the official MeloNX with the same game to tell an Atlas problem from an iOS 27 / A20 one.
 
 ## iPhone: 3DS and GameCube cores, first install on the owner's phone (2026-11-28, not yet played)
 
