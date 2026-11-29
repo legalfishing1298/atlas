@@ -52,6 +52,11 @@
     <NativeReference Include="$(RyujinxBuild)/RyujinxLibrary.framework" Kind="Framework" Condition="Exists('$(RyujinxBuild)/RyujinxLibrary.framework')" />
     <!-- Linked, so it is loaded when the engine asks for BreakpointJIT.framework/BreakpointJIT. -->
     <NativeReference Include="$(RyujinxBuild)/BreakpointJIT.framework" Kind="Framework" Condition="Exists('$(RyujinxBuild)/BreakpointJIT.framework')" />
+    <!-- MeloNX's iOS builds of SDL3 (input) and FFmpeg (in-game video), loaded by the engine at run time. -->
+    <NativeReference Include="$(RyujinxBuild)/SDL3.framework" Kind="Framework" Condition="Exists('$(RyujinxBuild)/SDL3.framework')" />
+    <NativeReference Include="$(RyujinxBuild)/libavutil.framework" Kind="Framework" Condition="Exists('$(RyujinxBuild)/libavutil.framework')" />
+    <NativeReference Include="$(RyujinxBuild)/libswresample.framework" Kind="Framework" Condition="Exists('$(RyujinxBuild)/libswresample.framework')" />
+    <NativeReference Include="$(RyujinxBuild)/libavcodec.framework" Kind="Framework" Condition="Exists('$(RyujinxBuild)/libavcodec.framework')" />
     <!-- Run apps/ios/dolphin/fetch.sh before the first device build: this list is read when the build starts. -->
     <BundleResource Include="$(DolphinBuild)/dolphin-emu/Sys/**/*" LogicalName="dolphin-emu/Sys/%(RecursiveDir)%(Filename)%(Extension)" />
   </ItemGroup>

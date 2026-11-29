@@ -45,4 +45,10 @@ PLIST
 rm -rf "$out/BreakpointJIT.framework"
 cp -R "$source/src/MeloNX/MeloNX/Dependencies/BreakpointJIT.framework" "$out/BreakpointJIT.framework"
 rm -rf "$out/BreakpointJIT.framework/Headers"
+# The engine loads SDL3 as @rpath/SDL3.framework/SDL3, and FFmpeg for in-game video; MeloNX ships iOS builds of them.
+for name in SDL3 libavcodec libavutil libswresample; do
+  rm -rf "${out:?}/${name:?}.framework"
+  cp -R "$source/src/MeloNX/MeloNX/Dependencies/$name.xcframework/ios-arm64/$name.framework" "$out/$name.framework"
+  rm -rf "${out:?}/${name:?}.framework/Headers" "${out:?}/${name:?}.framework/Modules"
+done
 echo "$fw"
