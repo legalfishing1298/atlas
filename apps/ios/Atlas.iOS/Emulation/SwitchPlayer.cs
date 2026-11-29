@@ -38,12 +38,59 @@ public static unsafe class Ryujinx
         return NativeLibrary.GetExport(library, name);
     }
 
-    /// <summary>Once per launch: the engine sets up its folders and file system.</summary>
+    [DllImport("libc")] private static extern int setenv(string name, string value, int overwrite);
+    [DllImport("libc")] private static extern int csops(int pid, uint ops, ulong* flags, nuint size);
+    [DllImport("libc")] private static extern int getpid();
+    private static nint moltenVK;
+
+    /// <summary>
+    /// Once per launch: the settings MeloNX sets before the engine starts (MeloNXApp.swift initEnvironmentVariables), then
+    /// the engine sets up its folders. The engine reads its environment once, when it first runs. On iOS 27 every A13 or
+    /// later chip has TXM, so JIT memory comes through BreakpointJIT and the debugger (StikDebug) rather than mmap.
+    /// </summary>
     public static void Initialise()
     {
         if (initialised) return;
+        if (OperatingSystem.IsIOSVersionAtLeast(26))
+        {
+            setenv("HAS_TXM", UIKit.UIDevice.CurrentDevice.CheckSystemVersion(27, 0) || Txm ? "1" : "0", 1);
+            setenv("DUAL_MAPPED_JIT", "1", 1);
+        }
+        if (Metal.MTLDevice.SystemDefault?.ArgumentBuffersSupport == Metal.MTLArgumentBuffersTier.Two)
+            setenv("MVK_CONFIG_USE_METAL_ARGUMENT_BUFFERS", "0", 1);
+        // The engine asks for libMoltenVK.dylib by name; loading it from its full path first means it is already there.
+        if (moltenVK == 0 && LibretroVulkan.Library is { } vk) moltenVK = NativeLibrary.Load(vk);
         ((delegate* unmanaged<void>)Export("initialize"))();
         initialised = true;
+    }
+
+    [DllImport("libc")] private static extern int sysctlbyname(string name, byte* value, nuint* length, nint newValue, nuint newLength);
+
+    /// <summary>iOS 26: TXM from A15 (JITChecker.swift), that is from iPhone14,x; iPads from the M2 are not told apart here.</summary>
+    private static bool Txm
+    {
+        get
+        {
+            var buffer = stackalloc byte[64];
+            nuint length = 64;
+            if (sysctlbyname("hw.machine", buffer, &length, 0, 0) != 0) return true;
+            var machine = Marshal.PtrToStringUTF8((nint)buffer) ?? "";
+            if (!machine.StartsWith("iPhone")) return true;
+            return int.TryParse(machine[6..].Split(',')[0], out var major) && major >= 14;
+        }
+    }
+
+    /// <summary>
+    /// Whether the debugger has given Atlas JIT (CS_DEBUGGED, as JITChecker.swift checks) and, on TXM devices, whether the
+    /// engine could map its JIT memory through the debugger's script.
+    /// </summary>
+    public static bool JitEnabled()
+    {
+        ulong flags = 0;
+        if (csops(getpid(), 0, &flags, sizeof(ulong)) != 0 || (flags & 0x10000000) == 0) return false;
+        Initialise();
+        if (System.Environment.GetEnvironmentVariable("HAS_TXM") != "1") return true;
+        return ((delegate* unmanaged<byte>)Export("init_dualmapping"))() != 0;
     }
 
     public static void LoadKeys() { Initialise(); ((delegate* unmanaged<void>)Export("load_keyset"))(); }
@@ -284,6 +331,16 @@ public sealed unsafe class SwitchPlayerViewController(string gamePath, string ti
         base.ViewDidAppear(animated);
         if (engine is not null) return;
         Ryujinx.Initialise();
+        if (!Ryujinx.JitEnabled())
+        {
+            // Without JIT the engine cannot run at all; nothing is started and nothing is saved.
+            var alert = UIAlertController.Create("JIT is off",
+                "Switch games need JIT. Open LocalDevVPN, then StikDebug, and enable JIT for Atlas (on this iPhone StikDebug also needs MeloNX's script assigned to Atlas). Atlas reopens; then start the game again.",
+                UIAlertControllerStyle.Alert);
+            alert.AddAction(UIAlertAction.Create("OK", UIAlertActionStyle.Default, _ => DismissViewController(true, () => Finished.TrySetResult(null))));
+            PresentViewController(alert, true, null);
+            return;
+        }
         Ryujinx.LoadKeys();
         Ryujinx.SetWindow(screen.Layer.Handle);
         Ryujinx.Attach("Atlas", pad.Id, 0, 1); // player 1, Pro Controller

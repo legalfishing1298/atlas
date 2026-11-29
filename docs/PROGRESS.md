@@ -27,6 +27,8 @@ Branch `claude/ios-emulators`. Owner chose MeloNX (Ryujinx for iOS, GPL-3.0) for
 
 Verified: `npm run verify` (interface 36, host 49, iPhone host 29 with a Switch file-name test, Rust 52); device build signed with the engine and entitlements; simulator build. **Not verified:** JIT through StikDebug on iOS 27; that the engine starts, finds MoltenVK, draws to the layer, takes input or plays sound; firmware `.zip` install; where saves land; in-game videos (MeloNX's FFmpeg libraries are not bundled).
 
+JIT on TXM devices (2026-11-29): MeloNX's engine gets JIT memory through `BreakpointJIT.framework` (MeloNX's, now bundled and linked) and the debugger's script, and reads `HAS_TXM` and `DUAL_MAPPED_JIT` from the environment once. Atlas now sets them as MeloNX does (iOS 27: TXM on A13 and later), preloads MoltenVK by full path, and checks `CS_DEBUGGED` plus `init_dualmapping` before starting; without JIT the player explains and starts nothing. StikDebug must run MeloNX's script for Atlas's bundle ID.
+
 Next: with the phone, enable JIT for Atlas in StikDebug, add keys and firmware, and Start New Game with a Switch file; fix from the `[Atlas player]` log.
 
 ## iPhone: 3DS and GameCube cores, first install on the owner's phone (2026-11-28, not yet played)

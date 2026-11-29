@@ -41,4 +41,8 @@ cat > "$fw/Info.plist" <<PLIST
 <key>MinimumOSVersion</key><string>17.0</string>
 </dict></plist>
 PLIST
+# MeloNX's BreakpointJIT asks the debugger (StikDebug) for JIT memory on TXM devices; the engine loads it by name.
+rm -rf "$out/BreakpointJIT.framework"
+cp -R "$source/src/MeloNX/MeloNX/Dependencies/BreakpointJIT.framework" "$out/BreakpointJIT.framework"
+rm -rf "$out/BreakpointJIT.framework/Headers"
 echo "$fw"

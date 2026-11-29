@@ -50,6 +50,8 @@
     <NativeReference Include="$(DolphinBuild)/DolphinLibretro.framework" Kind="Framework" />
     <!-- MeloNX's Ryujinx with MoltenVK beside it, built by apps/ios/ryujinx/build.sh; needs JIT (StikDebug) to run. -->
     <NativeReference Include="$(RyujinxBuild)/RyujinxLibrary.framework" Kind="Framework" Condition="Exists('$(RyujinxBuild)/RyujinxLibrary.framework')" />
+    <!-- Linked, so it is loaded when the engine asks for BreakpointJIT.framework/BreakpointJIT. -->
+    <NativeReference Include="$(RyujinxBuild)/BreakpointJIT.framework" Kind="Framework" Condition="Exists('$(RyujinxBuild)/BreakpointJIT.framework')" />
     <!-- Run apps/ios/dolphin/fetch.sh before the first device build: this list is read when the build starts. -->
     <BundleResource Include="$(DolphinBuild)/dolphin-emu/Sys/**/*" LogicalName="dolphin-emu/Sys/%(RecursiveDir)%(Filename)%(Extension)" />
   </ItemGroup>
