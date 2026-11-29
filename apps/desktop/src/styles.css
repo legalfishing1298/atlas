@@ -136,7 +136,8 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:0}dt{color:va
 .hero .mascot .sprite-name{display:none}
 .hero-text{position:relative;z-index:2;display:grid;gap:6px;padding:clamp(20px,3.5vw,36px);max-width:560px}
 .hero h1,.hero h2{font-size:clamp(26px,3vw,36px);font-weight:750;letter-spacing:-.025em;line-height:1.08;text-shadow:0 2px 12px #0004}
-.hero p{color:#ffffffde;font-weight:500}.hero .actions{margin-top:12px}
+.hero p{color:#ffffffde;font-weight:500}
+.jit-tag{display:inline-flex;align-items:center;gap:4px;margin-left:6px;padding:2px 9px;border-radius:999px;background:#0006;color:#fff;font-size:12px;font-weight:650;vertical-align:middle}.hero .actions{margin-top:12px}
 .hero-main{background:#fff;color:#1a1720;min-height:42px;padding:9px 22px;border-radius:999px;font-weight:700}
 .hero-main:hover:not(:disabled){background:#f1eef0}
 .hero-main:disabled{opacity:1;background:#ffffff26;color:#ffffffb0}

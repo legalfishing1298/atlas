@@ -4,6 +4,7 @@ import { Cover } from '../art';
 import { emulatorFor, newGameStatus, runnable, type Emulators } from '../games';
 import { gameLine } from './Game';
 import { Hero } from './Home';
+import { JitNotice, JitTag } from './JitRequired';
 import { WaitingSaves } from './WaitingSaves';
 
 /** A game file with no save yet: start a new adventure from it. */
@@ -18,12 +19,13 @@ export function NewGame({ rom, emulator, busy, start, importSave, reviewWaiting,
     <button className="link back" data-gamepad-back onClick={back}><ChevronLeft size={16} /> Games</button>
     <Hero game={name} label={name}>
       <h1>{name}</h1>
-      <p>{gameLine(name) || rom.console}</p>
+      <p>{gameLine(name) || rom.console} <JitTag game={name} /></p>
       <div className="actions">
         <button className="hero-main" disabled={busy || !ready} onClick={start}><Play size={15} fill="currentColor" /> Start New Game</button>
         <button className="hero-alt" disabled={busy} onClick={importSave}>Import a Save</button>
       </div>
     </Hero>
+    <JitNotice game={name} />
     <div className="overview">
       <Cover game={name} />
       <div className="panel wide">
