@@ -164,12 +164,56 @@ public sealed class GameLibrary(string dataDirectory)
         return stored.Select(g => g with { Path = System.IO.Path.Combine(Games, System.IO.Path.GetFileName(g.Path)) }).ToList();
     }
 
-    /// <summary>The page's LibraryGame list. No save plays from a game on iPhone until in-app gameplay exists.</summary>
-    public IEnumerable<object> List() => Read().Select(g => new
+    /// <summary>The page's LibraryGame list, with the managed saves that play from each game.</summary>
+    public IEnumerable<object> List()
     {
-        g.Id, g.Title, g.Console, g.Format, g.GameCode, g.Revision, g.Bytes, path = System.IO.Path.GetFileName(g.Path),
-        game = PokemonGame(g), found = File.Exists(g.Path), saves = Array.Empty<string>(),
-    });
+        var links = Links();
+        return Read().Select(g => new
+        {
+            g.Id, g.Title, g.Console, g.Format, g.GameCode, g.Revision, g.Bytes, path = System.IO.Path.GetFileName(g.Path),
+            game = PokemonGame(g), found = File.Exists(g.Path), saves = links.Where(l => l.Value == g.Id).Select(l => l.Key).ToArray(),
+        });
+    }
+
+    private string LinkFile => System.IO.Path.Combine(dataDirectory, "device-config", "save-games.json");
+
+    /// <summary>Which library game each managed save plays from (save id → game id), as desktop's games.json does by path.</summary>
+    public Dictionary<string, string> Links() =>
+        File.Exists(LinkFile) ? JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllBytes(LinkFile)) ?? [] : [];
+
+    public void Link(string saveId, string gameId)
+    {
+        var links = Links();
+        links[saveId] = gameId;
+        System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(LinkFile)!);
+        File.WriteAllBytes(LinkFile + ".tmp", JsonSerializer.SerializeToUtf8Bytes(links));
+        File.Move(LinkFile + ".tmp", LinkFile, true);
+    }
+
+    /// <summary>Whether a save named for <paramref name="saveGame"/> ("X", or "FireRed / LeafGreen") is for <paramref name="game"/> (launcher.rs same_game).</summary>
+    public static bool SameGame(string saveGame, string game)
+    {
+        var g = Plain(game);
+        return saveGame.Split('/').Select(Plain).Any(s => s.Length > 0 && (s == g || g.StartsWith(s) || s.StartsWith(g)));
+    }
+
+    /// <summary>
+    /// Links each save that plays from no game yet to the one library game for the same game (launcher.rs link_unlinked).
+    /// Two files for that game, or none, leave it for the player.
+    /// </summary>
+    public int LinkUnlinked(IEnumerable<(string Id, string? Game)> saves)
+    {
+        var links = Links();
+        var games = Read();
+        var count = 0;
+        foreach (var (id, game) in saves)
+        {
+            if (links.ContainsKey(id) || game is null) continue;
+            var matching = games.Where(g => PokemonGame(g) is { } name && SameGame(game, name)).ToList();
+            if (matching.Count == 1) { Link(id, matching[0].Id); count++; }
+        }
+        return count;
+    }
 
     /// <summary>
     /// Checks and keeps a picked game file. <paramref name="incoming"/> is the system's private copy; it is moved into

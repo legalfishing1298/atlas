@@ -18,7 +18,8 @@ public interface IDevice
     /// Plays a game until the player stops; returns the final in-game save memory, or null when the game has none.
     /// While playing, the device keeps a safety copy at <c>checkpoint</c> (a private session file).
     /// </summary>
-    Task<byte[]?> PlayAsync(string gamePath, string title, string checkpoint);
+    /// <param name="save">The save to play from, or null for a new game.</param>
+    Task<byte[]?> PlayAsync(string gamePath, string title, string checkpoint, byte[]? save = null);
     /// <summary>Switch engine setup: keys present and the installed firmware version ("" when none).</summary>
     (bool Keys, string Firmware) SwitchStatus() => (false, "");
     /// <summary>Copies the player's own prod.keys into the Switch engine's folder.</summary>
@@ -33,7 +34,10 @@ public interface IDevice
 /// </summary>
 public sealed class MobileCommands(HostGateway host, ArtStore art, GameLibrary library, IDevice device)
 {
-    private sealed record Pending(string Token, string Filename, byte[] Bytes, string? UpdateSaveId, string? ExpectedHash);
+    private sealed record Pending(string Token, string Filename, byte[] Bytes, string? UpdateSaveId, string? ExpectedHash, string? GameId = null);
+
+    private static List<string> SaveIds(JsonElement state) => state.ValueKind == JsonValueKind.Object && state.TryGetProperty("saves", out var saves)
+        ? saves.EnumerateArray().Select(s => s.GetProperty("id").GetString()!).ToList() : [];
     private Pending? pending;
     private int nextToken;
     public const string Unavailable = "This isn’t available on iPhone yet.";
@@ -57,7 +61,7 @@ public sealed class MobileCommands(HostGateway host, ArtStore art, GameLibrary l
             case "pokemon_sprite": return art.PokemonSprite(Number("species"), Number("form"), Flag("shiny"), Number("gender"));
             case "pokesprite_icon": return art.PokeSpriteIcon(Text("kind"), Text("key"));
             case "game_icon": return art.GameIcon(Text("game"));
-            case "game_library": return library.List();
+            case "game_library": await LinkSavesAsync(); return library.List();
             case "add_game": return await AddGameAsync();
             // mGBA and melonDS are compiled into the app; the device says which formats it can play.
             case "emulator_status":
@@ -70,8 +74,10 @@ public sealed class MobileCommands(HostGateway host, ArtStore art, GameLibrary l
             case "import_eden_keys": return await ImportSwitchAsync("keys");
             case "import_eden_firmware": return await ImportSwitchAsync("firmware");
             case "play_new": return await PlayNewAsync(Text("gameId"));
-            // Desktop maps managed saves to game files for Play; nothing plays on iPhone yet.
-            case "games": return new Dictionary<string, object>();
+            case "games": return Games();
+            case "play": return await PlaySaveAsync(Text("saveId"));
+            case "finish_session": return await host.CallAsync("session_finish", new { saveId = Text("saveId") });
+            case "discard_session": return await host.CallAsync("session_discard", new { saveId = Text("saveId") });
             default: throw new InvalidOperationException(Unavailable);
         }
     }
@@ -121,13 +127,59 @@ public sealed class MobileCommands(HostGateway host, ArtStore art, GameLibrary l
     /// Imports exactly the bytes that were reviewed. iOS gives Atlas a snapshot copy, so (unlike the desktop) there is no
     /// original to re-read here; the reviewed snapshot is what the host receives.
     /// </summary>
+    /// <summary>Saves imported from elsewhere join the game file they belong to, instead of the game appearing twice.</summary>
+    private async Task LinkSavesAsync()
+    {
+        var state = await host.CallAsync("state", new { });
+        if (state.ValueKind != JsonValueKind.Object || !state.TryGetProperty("saves", out var saves)) return;
+        library.LinkUnlinked(saves.EnumerateArray().Select(s => (s.GetProperty("id").GetString()!,
+            s.TryGetProperty("game", out var g) && g.ValueKind == JsonValueKind.String ? g.GetString() : null)));
+    }
+
+    /// <summary>Desktop's games command: the game file each linked save plays from.</summary>
+    private Dictionary<string, object> Games()
+    {
+        var games = library.Read().ToDictionary(g => g.Id);
+        return library.Links().Where(l => games.ContainsKey(l.Value)).ToDictionary(l => l.Key, l => (object)new
+        {
+            file = Path.GetFileName(games[l.Value].Path), found = File.Exists(games[l.Value].Path), lastPlayed = (long?)null,
+        });
+    }
+
+    /// <summary>
+    /// Desktop's play: the host opens a session holding a copy of the save, the game runs from it, and whatever the game
+    /// saved comes back through session_finish's checks. A save the checks refuse stays in the session until the player
+    /// decides (finish_session or discard_session).
+    /// </summary>
+    private async Task<object?> PlaySaveAsync(string saveId)
+    {
+        var gameId = library.Links().GetValueOrDefault(saveId) ?? throw new InvalidOperationException("Choose the game file first.");
+        var game = library.Read().FirstOrDefault(g => g.Id == gameId) ?? throw new InvalidOperationException("That game is no longer in the library.");
+        if (!File.Exists(game.Path)) throw new InvalidOperationException("This game's file is missing. Add it again.");
+        if (!device.CanPlay(game.Format)) throw new InvalidOperationException(Unavailable);
+        if (game.Format is "nsp" or "xci") throw new InvalidOperationException("On iPhone, Switch games can only start a new game for now.");
+        var session = await host.CallAsync("session_start", new { saveId });
+        var savePath = session.GetProperty("savePath").GetString()!;
+        var played = await device.PlayAsync(game.Path, GameLibrary.PokemonGame(game) ?? game.Title, savePath, await File.ReadAllBytesAsync(savePath));
+        if (played is not null && !IsBlank(played))
+        {
+            await File.WriteAllBytesAsync(savePath + ".tmp", played);
+            File.Move(savePath + ".tmp", savePath, true);
+        }
+        return await host.CallAsync("session_finish", new { saveId });
+    }
+
     private async Task<object?> ConfirmImportAsync(string token, string name)
     {
         if (name.Length > 240) throw new InvalidOperationException("Use a playthrough name of 1–60 characters.");
         var prepared = pending is { } p && p.Token == token && p.UpdateSaveId is null ? p
             : throw new InvalidOperationException("This import review expired. Choose the save again.");
+        var before = SaveIds(await host.CallAsync("state", new { }));
         var state = await host.CallAsync("import_save", new { name, filename = prepared.Filename, bytes = Convert.ToBase64String(prepared.Bytes) });
+        // A new playthrough plays from the game it started from; another save joins its game if the library has one.
+        if (prepared.GameId is { } gameId && SaveIds(state).Except(before).ToList() is [var added]) library.Link(added, gameId);
         pending = null;
+        await LinkSavesAsync();
         return state;
     }
 
@@ -197,7 +249,7 @@ public sealed class MobileCommands(HostGateway host, ArtStore art, GameLibrary l
         var preview = await host.CallAsync("inspect_save", new { bytes = Convert.ToBase64String(played) });
         var filename = CleanName($"{GameLibrary.PokemonGame(game) ?? game.Title}.sav");
         var token = Token();
-        pending = new Pending(token, filename, played, null, null);
+        pending = new Pending(token, filename, played, null, null, game.Id);
         return new { outcome = "saved", import = new { token, filename, review = preview.GetProperty("review"), duplicate = preview.GetProperty("duplicate") } };
     }
 

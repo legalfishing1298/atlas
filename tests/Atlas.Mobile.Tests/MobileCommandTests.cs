@@ -31,7 +31,8 @@ public sealed class MobileCommandTests : IDisposable
         public string? Checkpoint { get; private set; }
         public bool DsBuiltIn { get; set; } = true;
         public bool CanPlay(string format) => Emulator && (format is "gba" or "gb" or "gbc" || (format == "nds" && DsBuiltIn));
-        public Task<byte[]?> PlayAsync(string gamePath, string title, string checkpoint) { Checkpoint = checkpoint; return Task.FromResult(PlayedSave); }
+        public byte[]? StartedWith { get; private set; }
+        public Task<byte[]?> PlayAsync(string gamePath, string title, string checkpoint, byte[]? save = null) { Checkpoint = checkpoint; StartedWith = save; return Task.FromResult(PlayedSave); }
     }
 
     /// <summary>Like the system picker: a private copy of the chosen file.</summary>
@@ -126,7 +127,7 @@ public sealed class MobileCommandTests : IDisposable
         await Assert.ThrowsAsync<InvalidOperationException>(() => Page("pokemon_notes", new { atlasId = new string('a', 5000) }));
 
     [Theory]
-    [InlineData("play")] [InlineData("configure_sprite_pack")] [InlineData("scan_folder")] [InlineData("download_emulator")]
+    [InlineData("configure_sprite_pack")] [InlineData("scan_folder")] [InlineData("download_emulator")]
     public async Task DesktopOnlyCommandsAreRefusedNotSimulated(string command) =>
         Assert.Equal(MobileCommands.Unavailable, (await Assert.ThrowsAsync<InvalidOperationException>(() => Run(command))).Message);
 
@@ -158,6 +159,44 @@ public sealed class MobileCommandTests : IDisposable
         var token = result.GetProperty("import").GetProperty("token").GetString();
         var state = await Run("confirm_save_import", new { token, name = "New FireRed" });
         Assert.Single(state.GetProperty("saves").EnumerateArray());
+    }
+
+    private static byte[] EmeraldHeader(byte revision = 0)
+    {
+        var rom = new byte[0x400];
+        "POKEMON EMER"u8.CopyTo(rom.AsSpan(0xa0));
+        "BPEE"u8.CopyTo(rom.AsSpan(0xac));
+        rom[0xb2] = 0x96;
+        rom[0xbc] = revision;
+        byte sum = 0; foreach (var b in rom.AsSpan(0xa0, 0x1d)) sum -= b;
+        rom[0xbd] = (byte)(sum - 0x19);
+        return rom;
+    }
+
+    [Fact]
+    public async Task AnImportedSaveJoinsItsGameAndPlaysFromIt()
+    {
+        Pick("emerald.gba", EmeraldHeader());
+        var gameId = (await Run("add_game")).GetProperty("id").GetString();
+        var saveId = await ImportEmerald();
+        var game = Assert.Single((await Run("game_library")).EnumerateArray());
+        Assert.Equal(saveId, Assert.Single(game.GetProperty("saves").EnumerateArray()).GetString()); // one entry, not two
+        Assert.True((await Run("games")).GetProperty(saveId).GetProperty("found").GetBoolean());
+        device.PlayedSave = null; // the game was quit without saving
+        var result = await Run("play", new { saveId });
+        Assert.Equal(Fixtures.Emerald(true), device.StartedWith); // it played from the save, not a new game
+        Assert.Equal("unchanged", result.GetProperty("outcome").GetString());
+    }
+
+    [Fact]
+    public async Task ASaveIsNotGuessedOntoOneOfTwoCopiesOfItsGame()
+    {
+        Pick("emerald.gba", EmeraldHeader());
+        await Run("add_game");
+        Pick("emerald rev1.gba", EmeraldHeader(1));
+        await Run("add_game");
+        await ImportEmerald();
+        Assert.All((await Run("game_library")).EnumerateArray(), g => Assert.Empty(g.GetProperty("saves").EnumerateArray()));
     }
 
     [Fact]

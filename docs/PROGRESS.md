@@ -1,5 +1,13 @@
 # Progress
 
+## One entry per game: imported saves join their game file; Play on iPhone (2026-11-29)
+
+Branch `claude/ios-emulators`. Owner request: an imported save should appear under its game, not as a second version of it. On the Mac (`launcher::link_unlinked`, run when the library is listed) and on iPhone (`GameLibrary.LinkUnlinked`, after imports and when listing), a save that plays from no game file is linked to the one library game for the same game (names compared loosely: "FireRed / LeafGreen", "XD" and "XD: Gale of Darkness"). Two files for that game, or none, leave it unlinked. iPhone keeps links in `device-config/save-games.json`; a new playthrough links to the game it started from.
+
+iPhone now plays a linked save (`play`): the host opens a session with a copy of the save, the game runs from it, and the result returns through `session_finish` (refused results stay open for `finish_session`/`discard_session`). Switch saves still only start new games on iPhone. Sideways two-screen layouts (Screens button: side by side, large top, large touch screen) and a touch-mapping fix for letterboxed lower screens are in the same build.
+
+Verified: `npm run verify` (interface 36, host 49, iPhone host 30 with two new linking tests, Rust 53). Not verified on the phone: the layouts, touch, Play of a linked 3DS save (an imported 3DS save from elsewhere may lack the game's format record).
+
 ## iPhone 3DS crash (2026-11-29)
 
 The owner's first 3DS run on the phone crashed (report `Atlas.iOS-2026-11-28-212858.ips`, iOS 27.2.1, from the build without the memory entitlement). `SIGSEGV` at an address outside every mapped region, on several `SwRenderer workers` threads at once, inside Azahar's software rasterizer while the main thread waited in `retro_run`. So the game was running and Atlas's options worked (the software renderer was chosen); the fault is in the prebuilt core, which is stripped, so the function is unknown. The core offers only Software and Vulkan.

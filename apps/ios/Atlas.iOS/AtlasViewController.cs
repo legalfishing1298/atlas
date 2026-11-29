@@ -147,7 +147,7 @@ public sealed class AtlasViewController : UIViewController, IWKScriptMessageHand
 
     public string? InstallSwitchFirmware(string path) => Ryujinx.InstallFirmware(path);
 
-    public async Task<byte[]?> PlayAsync(string gamePath, string title, string checkpoint)
+    public async Task<byte[]?> PlayAsync(string gamePath, string title, string checkpoint, byte[]? save = null)
     {
         if (Path.GetExtension(gamePath).ToLowerInvariant() is ".nsp" or ".xci")
         {
@@ -165,7 +165,7 @@ public sealed class AtlasViewController : UIViewController, IWKScriptMessageHand
         InvokeOnMainThread(() =>
         {
             IGameCore core = Path.GetExtension(gamePath).ToLowerInvariant() switch { ".nds" => new MelonCore(), ".3ds" => new AzaharCore(), ".iso" or ".rvz" or ".wia" => new DolphinCore(), _ => new MgbaCore() };
-            var player = new PlayerViewController(core, gamePath, null, title, scratch, checkpoint) { ModalPresentationStyle = UIModalPresentationStyle.FullScreen };
+            var player = new PlayerViewController(core, gamePath, save, title, scratch, checkpoint) { ModalPresentationStyle = UIModalPresentationStyle.FullScreen };
             PresentViewController(player, true, () => shown.TrySetResult(player));
         });
         return await (await shown.Task).Finished.Task;

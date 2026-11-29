@@ -186,6 +186,10 @@ pub async fn add_game(backend: tauri::State<'_, Backend>) -> Result<Option<Regis
 }
 #[tauri::command]
 pub async fn game_library(backend: tauri::State<'_, Backend>) -> Result<Vec<serde_json::Value>, String> {
+    // A save imported from elsewhere joins the game file it belongs to, instead of the game appearing twice.
+    if let Ok(state) = crate::call(&backend, "state", serde_json::json!({})).await {
+        crate::launcher::link_unlinked(&backend.directory, &state)?;
+    }
     let _guard = backend.gate.lock().await;
     let games = read(&backend.directory)?;
     // Each game names what it is and which managed saves already play from this file.
