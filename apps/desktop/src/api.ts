@@ -123,7 +123,7 @@ export const pokemonProfile = (atlasId: string) => request<PokemonProfile>('poke
 export const locateEmulator = (name: SetupEmulator['name']) => invoke<boolean>('locate_emulator', { name });
 
 /** Atlas's own Eden. The host opens the pickers; the page never sees a key or a path. */
-export type EdenStatus = { keys: boolean; firmware: number; profile: boolean; firmwareVersion?: string };
+export type EdenStatus = { keys: boolean; firmware: number; profile: boolean; firmwareVersion?: string; appleSilicon?: boolean };
 export const edenStatus = () => invoke<EdenStatus>('eden_status');
 export const importEdenKeys = () => invoke<boolean>('import_eden_keys');
 /** `zip` picks a .zip instead of a folder (desktop; the iPhone picker offers both at once). */

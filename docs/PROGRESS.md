@@ -1,5 +1,11 @@
 # Progress
 
+## Eden multicore tip on Apple Silicon (2026-11-29)
+
+Branch `claude/eden-multicore-tip`. The owner's Eden v0.2.1 crashed loading Legends: Z-A on an M2 Mac: `assert !is_executing`, then SIGSEGV in dynarmic's translator, matching eden-emulator/Issue-Reports#636 (open). Turning off Multicore CPU Emulation fixed it (owner confirmed). Settings > Emulation > Switch setup now says so on Apple Silicon Macs; Atlas does not change the setting. Remove or revisit the tip when the pinned Eden version changes.
+
+Verified: `npm run verify` (interface 41, host 49, iPhone host 33, Rust 55). The tip was not looked at on screen.
+
 ## Desktop parity with iPhone, and Codex's interface checks (2026-11-29)
 
 Branch `claude/desktop-parity` (from `claude/ios-emulators`). Owner request: everything on iPhone also on desktop, except what only makes sense on a phone, then merge all pull requests.
