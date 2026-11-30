@@ -1,5 +1,21 @@
 # Progress
 
+## Backup restore without duplication (2026-11-29)
+
+Branch `claude/backup-restore` (from `main`). Roadmap item 2. A save's Saves tab now lists each backup with Restore…. The host previews it first (`preview_restore`, writes nothing), then `restore_backup` writes the backup's bytes as a journaled `backup-restore` operation through PKForge's whole-file path, which backs up the current copy first, so a restore can itself be undone. PKForge's backup store checks the hash when the backup is read.
+
+A restore is refused when: the backup belongs to another save; the save is in a game session or the journal has a conflict; the save already matches; a Pokémon in the backup is now in the Bank, Released, released for good, or recorded in another save that still holds it (it would be owned twice); or a Pokémon Atlas placed in this save after the backup is not in it (it would be lost; move it to the Bank first). A retry after a lost response is a no-op. Interrupted restores settle from the file on disk, like updates.
+
+Fixed in passing: updating from a played file that still holds a Pokémon you released in Atlas now gives a clear refusal (before, it failed looking up a save that does not exist).
+
+Files: `services/Atlas.Sidecar/AtlasHost.cs`, allowlists in `apps/desktop/src-tauri/src/main.rs` and `apps/ios/Atlas.Mobile/HostGateway.cs`, `apps/desktop/src/{api.ts,screens/Game.tsx,App.test.tsx}`, tests `tests/Atlas.Sidecar.Tests/RestoreTests.cs`.
+
+Verified: `npm run verify` (interface 49, host 65, iPhone host 33, Rust 55), generated saves only.
+
+**Not verified:** not looked at on screen or in the native app; no real save; no iPhone screen for it (the iPhone host allows the commands). Pokémon caught in game after a backup, which Atlas never recorded, are replaced without a per-Pokémon warning (the dialog shows the boxed counts). Restoring a backup from before an event does not clear the event's history, so the event still cannot be activated again.
+
+Next: decide the backward-transfer rule (owner's call), then the visual check of import and withdrawal.
+
 ## Steam Deck build on GitHub Actions (2026-11-29)
 
 Branch `claude/steamdeck-build` (from `main`, PR #22). The owner asked for a Steam Deck version and chose GitHub Actions to build it, since `npm run build:steamos` needs a Linux x64 host. `.github/workflows/steam-deck.yml` runs on Ubuntu 22.04 (Tauri's AppImage baseline) for pull requests, pushes to `main` and on demand: `npm run verify`, then `npm run build:steamos`, keeping `Atlas_0.1.0_amd64.AppImage` (150 MB, includes the sidecar and `art/`) as a 14-day private workflow artifact, never a public release. `docs/STEAMOS.md` now explains downloading, installing, Add to Steam and 14 test steps on the Deck.
@@ -46,7 +62,7 @@ Verified: `npm run verify` (interface 43, host 58, iPhone host 33, Rust 55); the
 
 **Not verified:** no game has been played with an activated event, no real save, not in the native app or on iPhone, light mode and small windows. Generated host coverage is Emerald, Platinum, Black, Omega Ruby and Crystal; Ruby/Sapphire, FireRed/LeafGreen, Diamond/Pearl and HeartGold/SoulSilver rely on PKForge's tests. The wording about how and where each event was originally distributed was written from general knowledge and needs checking against a source. Region and revision are not checked beyond the save type. Diamond/Pearl Oak's Letter writes one variable fewer than Platinum (upstream could not source it).
 
-Limits: no undo (backup restore is still not built), no Mystery Gift cards, no Gen 7+ events.
+Limits: undo is a backup restore (Saves tab), no Mystery Gift cards, no Gen 7+ events.
 
 Next: owner plays one activated event on a copy of a save; then Mystery Gift cards (PKForge `MysteryGiftSlotService`) if wanted.
 

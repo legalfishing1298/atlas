@@ -1,6 +1,6 @@
-import { ArrowLeftRight, ChevronLeft, Download, Play, RefreshCw, Sparkles } from 'lucide-react';
+import { ArrowLeftRight, ChevronLeft, Download, History, Play, RefreshCw, Sparkles } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { cancelImport, confirmUpdate, exportSave, prepareUpdate, request, type Backup, type GameFile, type LibraryGame, type Save, type State, type UpdatePreview } from '../api';
+import { cancelImport, confirmUpdate, exportSave, prepareUpdate, request, type Backup, type GameFile, type LibraryGame, type RestorePreview, type Save, type State, type UpdatePreview } from '../api';
 import { Cover } from '../art';
 import { Dialog, Sprite, Tabs } from '../components';
 import { CONSOLE_NAMES, consoleOf, emulatorFor, knownLook, runnable, status, type Emulators } from '../games';
@@ -49,6 +49,7 @@ export function Game({ save, state, setState, file, rom, emulator, busy, play, c
   const [discarding, setDiscarding] = useState(false);
   const [update, setUpdate] = useState<UpdatePreview>();
   const [backups, setBackups] = useState<Backup[]>();
+  const [restoring, setRestoring] = useState<RestorePreview>();
   const [working, setWorking] = useState(false);
   const [error, setError] = useState('');
   const runs = emulatorFor(save.game, emulator);
@@ -88,7 +89,7 @@ export function Game({ save, state, setState, file, rom, emulator, busy, play, c
     </section>}
 
     <Tabs label="Game sections" tabs={TABS} value={tab} onChange={t => { setTab(t); setError(''); }} />
-    {error && !update && <p role="alert" className="error">{error}</p>}
+    {error && !update && !restoring && <p role="alert" className="error">{error}</p>}
 
     {tab === 'overview' && <div className="overview">
       <Cover game={save.game} />
@@ -134,7 +135,10 @@ export function Game({ save, state, setState, file, rom, emulator, busy, play, c
       <section>
         <h2>Backups</h2>
         {!backups ? <p className="muted">Reading…</p> : backups.length === 0 ? <p className="muted">Atlas makes a backup before it changes this save.</p>
-          : <ul className="list">{backups.map(b => <li key={b.backupId}><span>{b.changeDescription ?? 'Backup'}</span><time dateTime={b.createdUtc}>{new Date(b.createdUtc).toLocaleString()}</time></li>)}</ul>}
+          : <ul className="list">{backups.map(b => <li key={b.backupId}><span><strong>{b.changeDescription ?? 'Backup'}</strong>
+            <small><time dateTime={b.createdUtc}>{new Date(b.createdUtc).toLocaleString()}</time></small></span>
+            <button disabled={locked} aria-label={`Restore backup from ${new Date(b.createdUtc).toLocaleString()}`}
+              onClick={() => run(async () => setRestoring(await request<RestorePreview>('preview_restore', { saveId: save.id, backupId: b.backupId })))}><History size={15} /> Restore…</button></li>)}</ul>}
       </section>
     </>}
 
@@ -153,6 +157,18 @@ export function Game({ save, state, setState, file, rom, emulator, busy, play, c
       <p>Replace Atlas’s copy with “{update.filename}”. Boxed Pokémon: {update.boxedBefore} now, {update.boxedAfter} in the new file.</p>
       {update.missing.length > 0 && <p><strong>Not found in this file:</strong> {update.missing.join(', ')}. Atlas moved {update.missing.length === 1 ? 'it' : 'them'} into this save earlier. If you didn’t release or trade {update.missing.length === 1 ? 'it' : 'them'}, this may be the wrong file.</p>}
       <p className="muted">The current copy is backed up first. The file you chose is not changed.</p>
+      {error && <p role="alert" className="error">{error}</p>}
+    </Dialog>}
+
+    {restoring && <Dialog title="Restore backup" busy={working} confirm="Restore" onClose={() => { setRestoring(undefined); setError(''); }}
+      onConfirm={() => run(async () => {
+        setState(await request<State>('restore_backup', { saveId: save.id, backupId: restoring.backupId, expectedHash: restoring.expectedHash }));
+        setRestoring(undefined);
+        notify('Backup restored.');
+        await loadBackups();
+      })}>
+      <p>Put Atlas’s copy back to how it was on {new Date(restoring.createdUtc).toLocaleString()}{restoring.changeDescription ? ` (${restoring.changeDescription.toLowerCase()})` : ''}. Boxed Pokémon: {restoring.boxedBefore} now, {restoring.boxedAfter} in the backup.</p>
+      <p className="muted">Progress made after this backup is replaced. The current copy is backed up first, so this can be undone. Atlas checked that no Pokémon would end up in two places or be lost.</p>
       {error && <p role="alert" className="error">{error}</p>}
     </Dialog>}
 

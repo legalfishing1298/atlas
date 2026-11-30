@@ -8,7 +8,7 @@ Paths are under `upstream/PKForge/src`. "Wired" means reachable in Atlas and tes
 | Bank | `Infrastructure/FileBankService.cs`, `Engine/BankTransfers.cs` | Wired (deposit, withdraw) |
 | Forward/backward conversion and preview | `Engine/CrossFormatConverter.cs`, `TransferPreviewService.cs`, `TransferCompatibility.cs` | Wired; only Gen 3↔3/4 tested |
 | Attribute preservation | `Engine/PokemonHistoryService.cs`, `Infrastructure/FilePokemonHistoryStore.cs` | Wired; exact field restoration not yet asserted |
-| Safe writes and backups | `Infrastructure/SafeSaveWriter.cs`, `FileBackupService.cs` | Wired; restore/pin not exposed |
+| Safe writes and backups | `Infrastructure/SafeSaveWriter.cs`, `FileBackupService.cs` | Wired; restore exposed with Atlas's identity checks (PKForge's own restore has none); pin not exposed |
 | ROM hacks | `Engine/{RadicalRed,Unbound,Expansion,...}` | Present, untested; the four named targets need verification |
 | LivingDex Autopilot | `Engine/LivingDexAutopilotEngine.cs`, `Domain/LivingDexAutopilot.cs` | Not wired (contains generation; review restrictions) |
 | Item Bank | `Engine/ItemBankService.cs`, `Infrastructure/ItemBankStore.cs` | Not wired |

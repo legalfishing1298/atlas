@@ -167,6 +167,25 @@ it('replaces a save only after the review is confirmed', async () => {
   expect(confirmUpdate).toHaveBeenNthCalledWith(2, 't1');
 });
 
+it('restores a backup only after the host review is confirmed', async () => {
+  const backup = { backupId: 'k1', createdUtc: '2026-11-28T10:00:00Z', changeDescription: 'Before event' };
+  const base = vi.mocked(request).getMockImplementation()!;
+  vi.mocked(request).mockImplementation((async (method: string, payload?: object) => {
+    if (method === 'backups') return [backup];
+    if (method === 'preview_restore') return { ...backup, saveId: 's1', expectedHash: 'abc', boxedBefore: 1, boxedAfter: 2 };
+    return base(method, payload);
+  }) as typeof request);
+  render(<App />);
+  fireEvent.click(await screen.findByRole('button', { name: 'View Game' }));
+  fireEvent.click(screen.getByRole('tab', { name: 'Saves' }));
+  fireEvent.click(await screen.findByRole('button', { name: /^Restore backup from/ }));
+  expect(await screen.findByText(/Boxed Pokémon: 1 now, 2 in the backup/)).toBeInTheDocument();
+  expect(calls('restore_backup')).toHaveLength(0);
+  fireEvent.click(screen.getByRole('button', { name: 'Restore' }));
+  expect(await screen.findByText('Backup restored.')).toBeInTheDocument();
+  expect(calls('restore_backup')).toEqual([['restore_backup', { saveId: 's1', backupId: 'k1', expectedHash: 'abc' }]]);
+});
+
 it('asks for a game file before offering Play', async () => {
   render(<App />);
   expect(await screen.findByRole('button', { name: 'Emerald, Hoenn, Needs your game file' })).toBeInTheDocument();
