@@ -17,6 +17,8 @@ mod pokesprite;
 mod game_library;
 mod setup;
 mod emulator_install;
+mod host_env;
+mod gamepad_native;
 use tauri::Manager;
 use tokio::{io::AsyncWriteExt, process::Command, sync::Mutex};
 
@@ -558,6 +560,7 @@ fn main() {
                 app.path().resource_dir()?.join("art")
             };
             let _ = BUNDLED_ART.set(art);
+            gamepad_native::start(app.handle().clone());
             app.manage(Backend {
                 playing: Mutex::new(()),
                 scan: Mutex::new(Vec::new()),

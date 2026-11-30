@@ -150,7 +150,7 @@ pub async fn finish_setup(backend: tauri::State<'_, Backend>) -> Result<(), Stri
 pub fn open_download_page(name: String) -> Result<(), String> {
     let url = launcher::download_page(&name).ok_or("Atlas has no download page for that.")?;
     let opener = if cfg!(target_os = "macos") { "open" } else if cfg!(windows) { "explorer" } else { "xdg-open" };
-    std::process::Command::new(opener).arg(url).spawn().map(|_| ()).map_err(|e| format!("Could not open {url}: {e}"))
+    crate::host_env::command(opener).arg(url).spawn().map(|_| ()).map_err(|e| format!("Could not open {url}: {e}"))
 }
 
 /// The user picks a folder; Atlas lists what it recognises there and adds nothing yet.

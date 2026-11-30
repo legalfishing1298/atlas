@@ -85,7 +85,7 @@ fn destination(release: &Release, home: &Path) -> PathBuf {
 fn plan_for(name: &str, os: &str, flatpak: bool, home: &Path) -> Result<Value, String> {
     if let Some(id) = flathub_id(name).filter(|_| os == "linux" && flatpak) {
         return Ok(json!({"name": name, "method": "flatpak", "file": id, "source": format!("Flathub ({id})"),
-            "command": format!("flatpak install -y --noninteractive flathub {id}"), "bytes": null, "check": "Flathub's own signature checks"}));
+            "command": format!("flatpak install --user -y --noninteractive flathub {id}"), "bytes": null, "check": "Flathub's own signature checks"}));
     }
     let release = RELEASES.iter().find(|r| r.emulator == name && r.os == os).ok_or("Atlas has no download for this emulator on this system.")?;
     Ok(json!({"name": name, "method": "download", "file": release.file, "version": release.version, "source": release.url,
@@ -111,13 +111,28 @@ fn verify(file: &Path, release: &Release) -> Result<(), String> {
 }
 
 fn run(command: &mut Command, what: &str) -> Result<(), String> {
-    let status = command.status().map_err(|e| format!("{what} could not run: {e}"))?;
-    if status.success() { Ok(()) } else { Err(format!("{what} failed.")) }
+    let output = command.stdin(std::process::Stdio::null()).output().map_err(|e| format!("{what} could not run: {e}"))?;
+    if output.status.success() { Ok(()) } else { Err(failure(what, &output.stderr)) }
+}
+/// The program's own last error line, so the user sees why (for example "curl: (6) Could not resolve host").
+fn failure(what: &str, stderr: &[u8]) -> String {
+    let text = String::from_utf8_lossy(stderr);
+    match text.lines().map(str::trim).filter(|l| !l.is_empty()).last() {
+        Some(line) => format!("{what} failed: {}", line.chars().take(300).collect::<String>()),
+        None => format!("{what} failed."),
+    }
+}
+/// Flathub for the current user only: a system-wide install needs an administrator password,
+/// which a non-interactive install cannot ask for (SteamOS's `deck` user has none by default).
+const FLATHUB_REPO: &str = "https://dl.flathub.org/repo/flathub.flatpakrepo";
+fn flatpak_install(flatpak: &Path, id: &str) -> Result<(), String> {
+    run(crate::host_env::command(flatpak).args(["remote-add", "--user", "--if-not-exists", "flathub", FLATHUB_REPO]), "Adding Flathub")?;
+    run(crate::host_env::command(flatpak).args(["install", "--user", "-y", "--noninteractive", "flathub", id]), "Installing from Flathub")
 }
 /// Marks a file as downloaded from the internet, as a browser would, so Gatekeeper checks it on first open.
 fn quarantine(path: &Path) -> Result<(), String> {
     let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
-    run(Command::new("/usr/bin/xattr").arg("-w").arg("com.apple.quarantine").arg(format!("0081;{stamp:x};Atlas;")).arg(path), "Marking the download")
+    run(crate::host_env::command("/usr/bin/xattr").arg("-w").arg("com.apple.quarantine").arg(format!("0081;{stamp:x};Atlas;")).arg(path), "Marking the download")
 }
 /// The first entry inside `root` (searching a few levels down) that `wanted` accepts.
 fn find_inside(root: &Path, wanted: &dyn Fn(&Path) -> bool) -> Option<PathBuf> {
@@ -134,9 +149,9 @@ fn find_inside(root: &Path, wanted: &dyn Fn(&Path) -> bool) -> Option<PathBuf> {
 
 /// Unpacks a .zip with the system's own tool.
 pub(crate) fn unzip(file: &Path, into: &Path) -> Result<(), String> {
-    if cfg!(target_os = "macos") { run(Command::new("/usr/bin/ditto").args(["-x", "-k"]).arg(file).arg(into), "Unpacking") }
-    else if cfg!(windows) { run(Command::new("tar").arg("-xf").arg(file).arg("-C").arg(into), "Unpacking") }
-    else { run(Command::new("unzip").arg("-q").arg(file).arg("-d").arg(into), "Unpacking") }
+    if cfg!(target_os = "macos") { run(crate::host_env::command("/usr/bin/ditto").args(["-x", "-k"]).arg(file).arg(into), "Unpacking") }
+    else if cfg!(windows) { run(crate::host_env::command("tar").arg("-xf").arg(file).arg("-C").arg(into), "Unpacking") }
+    else { run(crate::host_env::command("unzip").arg("-q").arg(file).arg("-d").arg(into), "Unpacking") }
 }
 
 /// Unpacks a verified download into its destination and returns what to record as the emulator's location.
@@ -149,13 +164,13 @@ fn install(release: &Release, file: &Path, work: &Path, target: &Path) -> Result
             quarantine(file)?;
             let mount = work.join("mount");
             fs::create_dir_all(&mount).map_err(|e| e.to_string())?;
-            run(Command::new("/usr/bin/hdiutil").args(["attach", "-nobrowse", "-readonly", "-noautoopen", "-mountpoint"]).arg(&mount).arg(file), "Opening the disk image")?;
+            run(crate::host_env::command("/usr/bin/hdiutil").args(["attach", "-nobrowse", "-readonly", "-noautoopen", "-mountpoint"]).arg(&mount).arg(file), "Opening the disk image")?;
             let app = find_inside(&mount, &|p| p.extension().is_some_and(|e| e == "app"));
             let copied = app.ok_or("The disk image has no app in it.".to_string()).and_then(|app| {
                 fs::create_dir_all(target.parent().unwrap()).map_err(|e| e.to_string())?;
-                run(Command::new("/usr/bin/ditto").arg(&app).arg(target), "Copying the app")
+                run(crate::host_env::command("/usr/bin/ditto").arg(&app).arg(target), "Copying the app")
             });
-            let _ = Command::new("/usr/bin/hdiutil").args(["detach", "-quiet"]).arg(&mount).status();
+            let _ = crate::host_env::command("/usr/bin/hdiutil").args(["detach", "-quiet"]).arg(&mount).status();
             copied?;
             quarantine(target)?;
             Ok(Some(target.to_path_buf()))
@@ -170,7 +185,7 @@ fn install(release: &Release, file: &Path, work: &Path, target: &Path) -> Result
             let found = exact.or_else(|| find_inside(&unpacked, &|p| lower(p).contains(&name) && kind(p, &lower(p)))).ok_or("The download does not contain the expected program.")?;
             if release.os == "macos" {
                 fs::create_dir_all(target.parent().unwrap()).map_err(|e| e.to_string())?;
-                run(Command::new("/usr/bin/ditto").arg(&found).arg(target), "Copying the app")?;
+                run(crate::host_env::command("/usr/bin/ditto").arg(&found).arg(target), "Copying the app")?;
                 quarantine(target)?;
                 return Ok(Some(target.to_path_buf()));
             }
@@ -193,7 +208,7 @@ fn install(release: &Release, file: &Path, work: &Path, target: &Path) -> Result
         Package::Installer => {
             let keep = work.parent().unwrap().join(release.file);
             fs::rename(file, &keep).map_err(|e| e.to_string())?;
-            Command::new(&keep).spawn().map_err(|e| format!("The installer could not be opened: {e}"))?;
+            crate::host_env::command(&keep).spawn().map_err(|e| format!("The installer could not be opened: {e}"))?;
             Ok(None)
         }
     }
@@ -213,14 +228,14 @@ pub async fn download_emulator(backend: tauri::State<'_, Backend>, name: String)
     let directory = backend.directory.clone();
     tauri::async_runtime::spawn_blocking(move || -> Result<Value, String> {
         if let (Some(id), Some(flatpak)) = (flathub_id(&name), flatpak()) {
-            run(Command::new(flatpak).args(["install", "-y", "--noninteractive", "flathub", id]), "Installing from Flathub")?;
+            flatpak_install(&flatpak, id)?;
         } else {
             let release = *RELEASES.iter().find(|r| r.emulator == name && r.os == os()).ok_or("Atlas has no download for this emulator on this system.")?;
             let work = directory.join("downloads").join(format!("{}-{}", release.emulator, std::process::id()));
             let _ = fs::remove_dir_all(&work);
             fs::create_dir_all(&work).map_err(|e| e.to_string())?;
             let file = work.join(release.file);
-            let fetched = run(Command::new(if cfg!(windows) { "curl.exe" } else { "curl" })
+            let fetched = run(crate::host_env::command(if cfg!(windows) { "curl.exe" } else { "curl" })
                 .args(["-fsSL", "--proto", "=https", "--proto-redir", "=https", "--max-filesize"]).arg((release.bytes + 1).to_string())
                 .arg("-o").arg(&file).arg(release.url), "Downloading")
                 .and_then(|_| verify(&file, &release))
@@ -244,6 +259,13 @@ pub async fn download_emulator(backend: tauri::State<'_, Backend>, name: String)
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn failures_carry_the_programs_last_error_line() {
+        assert_eq!(super::failure("Downloading", b"progress\ncurl: (6) Could not resolve host: example.test\n\n"),
+            "Downloading failed: curl: (6) Could not resolve host: example.test");
+        assert_eq!(super::failure("Unpacking", b""), "Unpacking failed.");
+    }
+
     use super::*;
 
     #[test]
@@ -298,20 +320,20 @@ mod tests {
         fs::create_dir_all(source.join("mGBA.app/Contents/MacOS")).unwrap();
         fs::write(source.join("mGBA.app/Contents/MacOS/mGBA"), b"x").unwrap();
         let dmg = root.join("mGBA.dmg");
-        assert!(Command::new("/usr/bin/hdiutil").args(["create", "-quiet", "-fs", "HFS+", "-srcfolder"]).arg(&source).arg(&dmg).status().unwrap().success());
+        assert!(crate::host_env::command("/usr/bin/hdiutil").args(["create", "-quiet", "-fs", "HFS+", "-srcfolder"]).arg(&source).arg(&dmg).status().unwrap().success());
         let target = root.join("Applications/mGBA.app");
         let work = root.join("work");
         let release = RELEASES[0];
         assert_eq!(install(&release, &dmg, &work, &target).unwrap(), Some(target.clone()));
         assert!(target.join("Contents/MacOS/mGBA").is_file());
-        let attr = Command::new("/usr/bin/xattr").arg("-p").arg("com.apple.quarantine").arg(&target).output().unwrap();
+        let attr = crate::host_env::command("/usr/bin/xattr").arg("-p").arg("com.apple.quarantine").arg(&target).output().unwrap();
         assert!(String::from_utf8_lossy(&attr.stdout).contains("Atlas"));
         assert!(install(&release, &dmg, &root.join("work2"), &target).unwrap_err().contains("never overwrites"));
 
         fs::create_dir_all(source.join("melon/melonDS.app/Contents/MacOS")).unwrap();
         fs::write(source.join("melon/melonDS.app/Contents/MacOS/melonDS"), b"x").unwrap();
         let zip = root.join("melonDS.zip");
-        assert!(Command::new("/usr/bin/ditto").args(["-c", "-k"]).arg(source.join("melon")).arg(&zip).status().unwrap().success());
+        assert!(crate::host_env::command("/usr/bin/ditto").args(["-c", "-k"]).arg(source.join("melon")).arg(&zip).status().unwrap().success());
         let melon = root.join("Applications/melonDS.app");
         assert_eq!(install(&RELEASES[3], &zip, &root.join("work3"), &melon).unwrap(), Some(melon.clone()));
         assert!(melon.join("Contents/MacOS/melonDS").is_file());

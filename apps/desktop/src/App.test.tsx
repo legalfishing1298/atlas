@@ -11,7 +11,7 @@ vi.mock('./api', () => ({
   addGame: vi.fn(), gameLibrary: vi.fn(), pokemonNotes: vi.fn(() => new Promise(() => {})), setPokemonNotes: vi.fn(), pokemonProfile: vi.fn(), playNew: vi.fn(), locateEmulator: vi.fn(),
   newGameSaves: vi.fn(), reviewNewGameSave: vi.fn(),
   setupStatus: vi.fn(), finishSetup: vi.fn(), openDownloadPage: vi.fn(), scanFolder: vi.fn(), addScannedGames: vi.fn(), reviewScannedSave: vi.fn(), emulatorDownloadPlan: vi.fn(), downloadEmulator: vi.fn(),
-  isNative: vi.fn(() => false), onGamesAdded: vi.fn(() => Promise.resolve(() => {})), onDropHover: vi.fn(() => Promise.resolve(() => {})),
+  isNative: vi.fn(() => false), onGamesAdded: vi.fn(() => Promise.resolve(() => {})), onDropHover: vi.fn(() => Promise.resolve(() => {})), onNativeGamepad: vi.fn(() => Promise.resolve(() => {})),
 }));
 
 const mon = { slot: 0, species: 133, form: 0, gender: 0, speciesName: 'Eevee', nickname: 'EEVEE', level: 20, shiny: false };
@@ -293,7 +293,7 @@ it('first run guides setup and adds nothing until the user confirms each game an
   await screen.findByRole('heading', { name: 'Emulators for Steam Deck' });
   fireEvent.click(screen.getByRole('button', { name: /melonDS/ }));
   expect(screen.getByText('Not yet tested in play on any platform.')).toBeTruthy();
-  expect(screen.getByText(/flatpak install flathub net\.kuribo64\.melonDS/)).toBeTruthy();
+  expect(screen.getByText(/flatpak install --user flathub net\.kuribo64\.melonDS/)).toBeTruthy();
   // Download shows the file, source and size first; nothing is fetched until the user confirms.
   vi.mocked(emulatorDownloadPlan).mockResolvedValue({ name: 'melonDS', method: 'download', file: 'melonDS-1.1-macOS-universal.zip', version: '1.1',
     source: 'https://github.com/melonDS-emu/melonDS/releases/download/1.1/melonDS-1.1-macOS-universal.zip', bytes: 24378474,

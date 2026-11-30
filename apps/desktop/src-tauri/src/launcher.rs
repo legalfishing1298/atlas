@@ -367,7 +367,7 @@ fn read_disc(path: &Path) -> Result<dolphin::Disc, String> {
 /// session's own memory card.
 async fn launch_dolphin(emulator: &Path, prefix: &[String], source: &Path, folder: &Path, data: &Path) -> Result<(), String> {
     let user = dolphin::user_folder(data)?;
-    let mut command = tokio::process::Command::new(emulator);
+    let mut command = crate::host_env::tokio_command(emulator);
     if let [run, app] = prefix {
         // The flatpak sandbox must be allowed to see the session, Atlas's Dolphin folder and the disc.
         command.arg(run).arg(format!("--filesystem={}", folder.display())).arg(format!("--filesystem={}", user.display()));
@@ -394,7 +394,7 @@ async fn launch_azahar(emulator: &Path, prefix: &[String], source: &Path, card: 
     let (program, home) = tauri::async_runtime::spawn_blocking(move || azahar::runtime(&data_folder, &installed))
         .await.map_err(|e| e.to_string())??;
     azahar::point_at(&home, card)?;
-    let mut command = tokio::process::Command::new(program);
+    let mut command = crate::host_env::tokio_command(program);
     if let [run, app] = prefix {
         // The flatpak sandbox must see Atlas's Azahar folder, the card and the game, and start in the folder.
         command.arg(run).arg(format!("--cwd={}", home.display())).arg(format!("--filesystem={}", home.display()))
@@ -416,7 +416,7 @@ async fn launch_eden(emulator: &Path, source: Option<&Path>, card: &Path, data: 
     let (program, home) = tauri::async_runtime::spawn_blocking(move || eden::runtime(&data_folder, &installed))
         .await.map_err(|e| e.to_string())??;
     eden::point_at(data, card)?;
-    let mut command = tokio::process::Command::new(program);
+    let mut command = crate::host_env::tokio_command(program);
     if let Some(source) = source { command.args(EDEN.args(source, card)); }
     match command.current_dir(&home).status().await {
         Err(error) => Err(format!("Eden could not be started: {error}")),
@@ -690,10 +690,10 @@ async fn launch(adapter: EmulatorAdapter, emulator: &Path, prefix: &[String], so
                 .filter(|p| p.extension().is_some_and(|e| e == "app"))
                 .ok_or("melonDS must be installed as a macOS application bundle.")?;
             let isolated_bundle = runtime.join("melonDS.app");
-            let copied = tokio::process::Command::new("/usr/bin/ditto")
+            let copied = crate::host_env::tokio_command("/usr/bin/ditto")
                 .arg(bundle).arg(&isolated_bundle).status().await.map_err(|e| e.to_string())?;
             if !copied.success() { return Err("Could not prepare the private melonDS runtime. Session retained for recovery.".into()); }
-            tokio::process::Command::new(isolated_bundle.join("Contents/MacOS/melonDS"))
+            crate::host_env::tokio_command(isolated_bundle.join("Contents/MacOS/melonDS"))
         } else if cfg!(windows) {
             // A private copy of the program with a portable folder beside it. Portable builds read the
             // program's own folder instead, so the configuration is written to both.
@@ -701,12 +701,12 @@ async fn launch(adapter: EmulatorAdapter, emulator: &Path, prefix: &[String], so
             melonds_config_in(folder, &runtime)?;
             let private = runtime.join("melonDS.exe");
             std::fs::copy(emulator, &private).map_err(|e| format!("Could not prepare the private melonDS runtime: {e}"))?;
-            tokio::process::Command::new(private)
+            crate::host_env::tokio_command(private)
         } else {
             // Linux and Steam Deck: melonDS keeps its settings in XDG_CONFIG_HOME/melonDS.
             let config_home = runtime.join("config");
             melonds_config_in(folder, &config_home.join("melonDS"))?;
-            let mut command = tokio::process::Command::new(emulator);
+            let mut command = crate::host_env::tokio_command(emulator);
             if let [run, app] = prefix {
                 command.arg(run).arg(format!("--filesystem={}", folder.display()))
                     .arg(format!("--env=XDG_CONFIG_HOME={}", config_home.display())).arg(app);
@@ -726,7 +726,7 @@ async fn launch(adapter: EmulatorAdapter, emulator: &Path, prefix: &[String], so
     }
     let launched = match std::fs::copy(source, &rom) {
         Ok(_) => {
-            let mut command = tokio::process::Command::new(emulator);
+            let mut command = crate::host_env::tokio_command(emulator);
             if let [run, app] = prefix {
                 // The flatpak sandbox must be allowed to see the session folder.
                 command.arg(run).arg(format!("--filesystem={}", folder.display())).arg(app);

@@ -102,6 +102,10 @@ export const reviewNewGameSave = (gameId: string, id: string) => invoke<ImportPr
 /** Game files dropped on the window are registered by the host, which reports here. */
 export const onGamesAdded = (handle: (result: { added: { title: string }[]; errors: string[] }) => void) =>
   isTauri() ? listen<{ added: { title: string }[]; errors: string[] }>('atlas:games-added', e => handle(e.payload)) : Promise.resolve(() => {});
+/** Controller state read by the host on Linux, where the webview may have no Gamepad API. */
+export type NativePad = { buttons: boolean[]; axes: [number, number] };
+export const onNativeGamepad = (handle: (pad: NativePad) => void) =>
+  isTauri() ? listen<NativePad>('atlas:gamepad', e => handle(e.payload)) : Promise.resolve(() => {});
 export const onDropHover = (handle: (over: boolean) => void) =>
   isTauri() ? listen<boolean>('atlas:drop-hover', e => handle(e.payload)) : Promise.resolve(() => {});
 

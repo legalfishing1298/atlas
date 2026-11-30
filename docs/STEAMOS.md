@@ -59,6 +59,9 @@ Expected artifact: `apps/desktop/src-tauri/target/release/bundle/appimage/Atlas_
 
 - A dedicated 1280×800/short-window layout collapses primary navigation to icons, keeps 6×5 storage usable, increases coarse-pointer targets and opens selected Pokémon details as a dismissible overlay.
 - Standard Gamepad API mapping supports D-pad or left stick spatial focus, A/primary select and B/secondary back. Controller hints appear only after controller input.
+- On Linux the host also reads controllers itself (gilrs, `gamepad_native.rs`) and uses that only when the webview reports no controller and Atlas has focus, since WebKitGTK may lack the Gamepad API. Arrow keys move focus and Escape goes back, which covers Steam's Desktop Mode layout (D-pad as arrow keys, A as Enter, B as Escape).
+- Programs Atlas starts (flatpak, curl, unzip, xdg-open, emulators) get the AppImage's own library and data paths removed from their environment (`host_env.rs`), so they run with the system's libraries.
+- Flathub emulators install for the current user (`flatpak install --user`, after `flatpak remote-add --user --if-not-exists flathub`): a system-wide install needs an administrator password that Atlas cannot ask for. Install errors now include the program's own last error line.
 - Keyboard, mouse and touchscreen behavior remain available. Reduced-motion preferences remain honored.
 - Settings offers Balanced and Battery Saver 3D modes. Battery Saver pauses animation, removes dynamic model shadows and lazy-loads GLBs; every mode pauses rendering when the viewer is hidden or off-screen.
 - The AppImage includes the self-contained .NET sidecar; an ordinary user should not need a separate .NET installation.

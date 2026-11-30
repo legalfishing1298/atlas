@@ -24,6 +24,12 @@ Record exact revision, license, relevant source locations, tests, integration me
 - Libretro facts used: `need_fullpath` false (game passed in memory); save memory via `retro_get_memory_data(RETRO_MEMORY_SAVE_RAM)`, filled with 0xFF until the game writes; size is 128 KiB while the save type is autodetecting; audio 32768 Hz stereo.
 - No official mGBA iOS app exists. iOS forbids downloading or executing emulator code, so an emulator has to be compiled into the app.
 
+### gilrs (controller input on Linux)
+
+- `gilrs` 0.11.2 from crates.io (`gilrs-core` 0.6.8), Apache-2.0 or MIT; Linux-only dependency of `apps/desktop/src-tauri`.
+- Why: the owner's first Steam Deck run (2026-11-29) had no controller navigation. WebKitGTK may be built without the Gamepad API, so the host reads evdev controllers (including Steam Input's virtual pad) and sends Standard Gamepad layout state to the page (`gamepad_native.rs`). Needs `libudev` at build time (`libudev-dev`).
+- Not verified on a Deck yet.
+
 ## iPhone shell decision (2026-11-28)
 
 - Chosen: **.NET for iOS (UIKit) with a WKWebView.** Atlas's host and PKForge (net10.0 libraries) are referenced directly, on the same runtime and trimming approach PKForge.App uses for Android (`linker.xml` keeps PKHeX.Core whole; `UseInterpreter` for code AOT cannot pre-compile). The React interface is served from the bundle through an `atlas://` scheme handler; commands use a `WKScriptMessageHandlerWithReply`.
