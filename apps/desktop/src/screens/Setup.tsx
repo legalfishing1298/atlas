@@ -17,7 +17,7 @@ const STEPS = ['Device', 'Emulators', 'Games and saves', 'Done'];
 /** How to install an emulator on the chosen device. */
 function installHint(device: Device, e: SetupEmulator) {
   if (e.downloadable === false) return 'Install it yourself, then use Locate….';
-  if ((device === 'deck' || device === 'linux') && e.flatpak) return `Press Download: Atlas runs flatpak install flathub ${e.flatpak}.`;
+  if ((device === 'deck' || device === 'linux') && e.flatpak) return `Press Download: Atlas runs flatpak install --user flathub ${e.flatpak} (for your user, no password needed).`;
   if (device === 'mac') return 'Press Download, then open it once from Finder and allow it if macOS asks.';
   return 'Press Download and Atlas puts it in place.';
 }

@@ -24,3 +24,18 @@ describe("Steam Input navigation", () => {
     expect(gamepadDirection(Array(16).fill(false), [0, 0])).toBeNull();
   });
 });
+
+describe("Steam Desktop Mode keys", () => {
+  it("moves with arrow keys but leaves text fields and lists their own", async () => {
+    const { keyDirection } = await import("./gamepad");
+    const button = document.createElement("button");
+    const search = document.createElement("input");
+    const box = document.createElement("input");
+    box.type = "checkbox";
+    expect(keyDirection("ArrowDown", button)).toBe("down");
+    expect(keyDirection("ArrowLeft", box)).toBe("left");
+    expect(keyDirection("ArrowLeft", search)).toBeNull();
+    expect(keyDirection("ArrowUp", document.createElement("select"))).toBeNull();
+    expect(keyDirection("a", button)).toBeNull();
+  });
+});

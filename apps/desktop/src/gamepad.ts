@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { onNativeGamepad, type NativePad } from "./api";
 
 export type Direction = "up" | "down" | "left" | "right";
 export type NavigationRect = {
@@ -101,10 +102,35 @@ function goBack() {
   target?.click();
 }
 
+/** Steam's Desktop Mode layout sends the D-pad as arrow keys (and A as Enter, B as Escape). */
+export function keyDirection(key: string, target: EventTarget | null): Direction | null {
+  const direction = ({ ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right" } as const)[key as "ArrowUp"];
+  if (!direction) return null;
+  // Text fields, lists and sliders keep their own arrow keys.
+  const element = target instanceof HTMLElement ? target : null;
+  if (element && (element.isContentEditable || element.matches("textarea, select, input:not([type=button]):not([type=checkbox]):not([type=radio]):not([type=submit])"))) return null;
+  return direction;
+}
+
 export function useGamepadNavigation() {
   useEffect(() => {
-    if (!("getGamepads" in navigator)) return;
     let frame = 0;
+    let native: NativePad | null = null;
+    let stopNative: (() => void) | null = null;
+    let stopped = false;
+    void onNativeGamepad((pad) => { native = pad; }).then((stop) => { if (stopped) stop(); else stopNative = stop; });
+    const onKey = (event: KeyboardEvent) => {
+      if (document.documentElement.dataset.playing || event.altKey || event.ctrlKey || event.metaKey) return;
+      const direction = keyDirection(event.key, event.target);
+      if (direction) {
+        event.preventDefault();
+        moveFocus(direction);
+      } else if (event.key === "Escape" && !document.querySelector("dialog[open]")) {
+        // An open dialog closes itself on Escape.
+        goBack();
+      }
+    };
+    window.addEventListener("keydown", onKey);
     let priorDirection: Direction | null = null;
     let priorAccept = false;
     let priorBack = false;
@@ -115,7 +141,11 @@ export function useGamepadNavigation() {
     };
     window.addEventListener("pointerdown", resetInput);
     const poll = (time: number) => {
-      const pad = [...navigator.getGamepads()].find(Boolean);
+      const web = "getGamepads" in navigator ? [...navigator.getGamepads()].find(Boolean) : undefined;
+      // The host's reading is used only when the webview sees no controller, and only while Atlas has focus.
+      const pad = web ?? (native && document.hasFocus()
+        ? { buttons: native.buttons.map((pressed) => ({ pressed })), axes: native.axes }
+        : undefined);
       // While a game runs, its controller input must not also drive Atlas.
       if (pad && !document.documentElement.dataset.playing) {
         // Shoulder buttons move between the top tabs.
@@ -159,6 +189,9 @@ export function useGamepadNavigation() {
     frame = requestAnimationFrame(poll);
     return () => {
       cancelAnimationFrame(frame);
+      stopped = true;
+      stopNative?.();
+      window.removeEventListener("keydown", onKey);
       window.removeEventListener("pointerdown", resetInput);
       delete document.documentElement.dataset.input;
     };

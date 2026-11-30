@@ -1,5 +1,17 @@
 # Progress
 
+## Steam Deck fixes: emulator installs and controller (2026-11-29)
+
+Branch `claude/deck-fixes` (from `main`). The owner's first run of the AppImage on a Deck: Flathub installs said "Installing from Flathub failed", the Eden download said "Downloading failed", and the controller did not move around the interface.
+
+Causes found by reading the code (not observed on the Deck): Flathub installs were system-wide and non-interactive, which needs an administrator password; every program Atlas starts inherited the AppImage's bundled library/GTK/GIO paths, which can break system programs such as curl and flatpak (the Eden link itself answers 200 with the expected size); errors dropped the program's own message; and controller input came only from the webview's Gamepad API, which WebKitGTK may not provide, with no arrow-key fallback for Steam's Desktop Mode layout.
+
+Done: `host_env.rs` removes `$APPDIR` entries and AppImage-only variables from every child process (launcher, installer, download page opener); Flathub installs use `--user` after adding the user Flathub remote; install errors carry the program's last error line; `gamepad_native.rs` reads controllers with gilrs on Linux (`docs/UPSTREAM.md`) and `gamepad.ts` uses it when the webview sees no pad and Atlas has focus; arrow keys move focus and Escape goes back outside text fields and dialogs. The GitHub build installs `libudev-dev`.
+
+Verified on this Mac: interface 49 (new: arrow keys), Rust 58 (new: environment cleaning, error text). The Linux-only controller code compiles only on GitHub's Linux build. **Not verified:** anything on the Deck: Flathub installs, Eden download, emulator launches, and controller in Desktop and Gaming Mode.
+
+Next: the owner downloads the new AppImage from this branch's GitHub build and repeats the Deck test steps.
+
 ## Steam Deck build on GitHub Actions (2026-11-29)
 
 Branch `claude/steamdeck-build` (from `main`, PR #22). The owner asked for a Steam Deck version and chose GitHub Actions to build it, since `npm run build:steamos` needs a Linux x64 host. `.github/workflows/steam-deck.yml` runs on Ubuntu 22.04 (Tauri's AppImage baseline) for pull requests, pushes to `main` and on demand: `npm run verify`, then `npm run build:steamos`, keeping `Atlas_0.1.0_amd64.AppImage` (150 MB, includes the sidecar and `art/`) as a 14-day private workflow artifact, never a public release. `docs/STEAMOS.md` now explains downloading, installing, Add to Steam and 14 test steps on the Deck.
