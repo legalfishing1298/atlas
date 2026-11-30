@@ -1,5 +1,17 @@
 # Progress
 
+## Desktop parity with iPhone, and Codex's interface checks (2026-11-29)
+
+Branch `claude/desktop-parity` (from `claude/ios-emulators`). Owner request: everything on iPhone also on desktop, except what only makes sense on a phone, then merge all pull requests.
+
+Added to desktop: Switch firmware from a `.zip` (a second button, since system dialogs cannot offer a folder or a file at once; unpacked into a scratch folder that is removed, links refused); a new game whose save memory was never written (all `0xFF` or zero) reports no save; a game file chosen for a save also joins the library, unless it already holds another file of that game.
+
+Left on iPhone only: touch controls, the sideways Screens layouts (melonDS and Azahar have their own on desktop), JIT/StikDebug notices, reading the installed Switch firmware version (desktop shows the file count), and the Files picker and export sheet.
+
+Brought in `codex/interface-checks` (was uncommitted; copied, that worktree is untouched): setup shows loading and a Retry action and holds Next until its check succeeds; narrow and short windows wrap and scroll. Where its text and tests predated one-click install, the newer wording was kept.
+
+Verified: `npm run verify` (interface 39, host 49, iPhone host 33, Rust 55, IPC and platform tests), generated stand-ins only. **Not verified:** nothing was checked on screen or in the native app; no real firmware `.zip`; `.zip` unpacking on Windows and Linux; the iPhone app was not rebuilt.
+
 ## Every GameCube disc format (2026-11-29)
 
 Owner request. Colosseum and XD are recognised in all formats Dolphin opens for GameCube: `.iso`, `.gcm` and `.nkit.iso` (plain), `.rvz` and `.wia` (header at 0x58), and now `.ciso` (block 0 at 0x8000), `.tgc` (after its own header) and `.gcz` (block 0 decompressed with zlib; `flate2` is now a direct dependency, already in the lock through tauri). On the Mac (`dolphin::disc_in`, used by the library, Play and setup's folder scan) and on iPhone (`GameLibrary.DiscHeader`, also used by the Dolphin core for the save's region). Verified with generated headers in each format: Rust 54, iPhone host 33. Not verified with real disc images in the new formats.

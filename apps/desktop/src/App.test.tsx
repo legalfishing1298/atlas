@@ -437,15 +437,17 @@ it('reviews a release from a save and applies exactly that reviewed request', as
   expect(await screen.findByText(/Eevee was released/)).toBeInTheDocument();
 });
 
-it('an emulator Atlas has no download for offers its official site only', async () => {
-  const dolphin = { name: 'Dolphin' as const, downloadable: false, purpose: 'GameCube', consoles: ['GameCube'], available: false, path: null, located: false,
-    downloadUrl: 'https://dolphin-emu.org/download/', flatpak: 'org.DolphinEmu.dolphin-emu', fullscreen: true,
+it.each(['Dolphin', 'Azahar'] as const)('%s without an Atlas download offers its official site only', async name => {
+  const consoleName = name === 'Dolphin' ? 'GameCube' : 'Nintendo 3DS';
+  const emulator = { name, downloadable: false, purpose: consoleName, consoles: [consoleName], available: false, path: null, located: false,
+    downloadUrl: 'https://example.invalid/download/', flatpak: 'test.emulator', fullscreen: true,
     controller: 'Defaults.', isolation: 'Its own settings folder.', gameplayVerifiedOn: [] };
-  vi.mocked(setupStatus).mockResolvedValue({ completed: false, platform: 'macos', steamDeck: false, emulators: [dolphin] });
+  vi.mocked(setupStatus).mockResolvedValue({ completed: false, platform: 'macos', steamDeck: false, emulators: [emulator] });
   render(<App />);
   await screen.findByRole('heading', { name: 'Set up Atlas' });
+  await waitFor(() => expect(screen.getByRole('button', { name: /Next/ })).toBeEnabled());
   fireEvent.click(screen.getByRole('button', { name: /Next/ }));
-  fireEvent.click(await screen.findByRole('button', { name: /Dolphin/ }));
+  fireEvent.click(await screen.findByRole('button', { name: new RegExp(name) }));
   expect(screen.getByText('Not yet tested in play on any platform.')).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Official site' })).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Download' })).toBeNull();
@@ -457,6 +459,7 @@ it('Eden asks for the player’s own keys and firmware, and Atlas links to neith
   vi.mocked(setupStatus).mockResolvedValue({ completed: false, platform: 'macos', steamDeck: false, emulators: [eden] });
   render(<App />);
   await screen.findByRole('heading', { name: 'Set up Atlas' });
+  await waitFor(() => expect(screen.getByRole('button', { name: /Next/ })).toBeEnabled());
   fireEvent.click(screen.getByRole('button', { name: /Next/ }));
   fireEvent.click(await screen.findByRole('button', { name: /Eden/ }));
   expect(screen.getByText(/your own console/)).toBeTruthy();

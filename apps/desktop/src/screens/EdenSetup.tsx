@@ -20,6 +20,8 @@ export function EdenSetup() {
       if (result !== false && result !== null && done) setNotice(done(next));
     } catch (e) { setError(String(e)); } finally { setBusy(false); setWorking(''); }
   };
+  const firmware = (zip: boolean) => run(() => importEdenFirmware(zip), 'Installing firmware… this can take a minute.',
+    s => s?.firmwareVersion ? `Firmware ${s.firmwareVersion} installed.` : 'Firmware installed.');
   return <section>
     <h2>Switch setup</h2>
     <p className="muted">{isNative()
@@ -33,9 +35,9 @@ export function EdenSetup() {
         <button disabled={busy} onClick={() => run(importEdenKeys, 'Adding keys…', () => 'Keys added.')}>Add keys…</button></li>
       <li><span><strong>2. Firmware</strong><small>{isNative()
         ? (status?.firmwareVersion ? `Version ${status.firmwareVersion}` : 'Choose the folder holding your .nca files, or a .zip of it.')
-        : status?.firmware ? `Added (${status.firmware} files)` : 'Choose the folder holding your .nca files.'}</small></span>
-        <button disabled={busy} onClick={() => run(importEdenFirmware, 'Installing firmware… this can take a minute.',
-          s => s?.firmwareVersion ? `Firmware ${s.firmwareVersion} installed.` : 'Firmware installed.')}>Add firmware…</button></li>
+        : status?.firmware ? `Added (${status.firmware} files)` : 'Choose the folder holding your .nca files, or a .zip of it.'}</small></span>
+        <span className="actions"><button disabled={busy} onClick={() => firmware(false)}>Add firmware…</button>
+          {!isNative() && <button disabled={busy} onClick={() => firmware(true)}>From .zip…</button>}</span></li>
       {!isNative() && <li><span><strong>3. Open Eden once</strong><small>{status?.profile ? 'Done. Open it again to map a controller or install a game update.' : 'Eden makes its player profile; then quit it.'}</small></span>
         <button disabled={busy} onClick={() => run(openEden)}>Open Eden</button></li>}
     </ul>

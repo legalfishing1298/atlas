@@ -130,6 +130,37 @@ pub(crate) fn import_firmware(data: &Path, chosen: &Path) -> Result<usize, Strin
     Ok(files.len())
 }
 
+/// The same from a .zip of that folder: unpacked into a scratch folder that is removed afterwards.
+pub(crate) fn import_firmware_zip(data: &Path, chosen: &Path) -> Result<usize, String> {
+    let work = base(data).join("firmware-unpack");
+    let failed = |e: std::io::Error| format!("The firmware could not be unpacked: {e}");
+    if work.exists() { fs::remove_dir_all(&work).map_err(failed)?; }
+    fs::create_dir_all(&work).map_err(failed)?;
+    let result = crate::emulator_install::unzip(chosen, &work).and_then(|()| {
+        let folder = firmware_inside(&work, 3)?.ok_or("That .zip holds no firmware (.nca) files.")?;
+        import_firmware(data, &folder)
+    });
+    let _ = fs::remove_dir_all(&work);
+    result
+}
+
+/// The folder in an unpacked .zip that holds the `.nca` files. Links are refused: they could point anywhere.
+fn firmware_inside(folder: &Path, depth: usize) -> Result<Option<PathBuf>, String> {
+    let mut entries = Vec::new();
+    for entry in fs::read_dir(folder).map_err(|e| e.to_string())?.flatten() {
+        let kind = entry.file_type().map_err(|e| e.to_string())?;
+        if kind.is_symlink() { return Err("That .zip holds links, not just firmware files.".into()); }
+        entries.push((entry.path(), kind.is_dir()));
+    }
+    if entries.iter().any(|(p, dir)| !dir && p.extension().is_some_and(|x| x.eq_ignore_ascii_case("nca"))) { return Ok(Some(folder.to_path_buf())); }
+    if depth > 0 {
+        for (path, _) in entries.iter().filter(|(_, dir)| *dir) {
+            if let Some(found) = firmware_inside(path, depth - 1)? { return Ok(Some(found)); }
+        }
+    }
+    Ok(None)
+}
+
 /// The private program and the folder to run it in.
 pub(crate) fn runtime(data: &Path, installed: &Path) -> Result<(PathBuf, PathBuf), String> {
     private_runtime(home(data), installed, "Eden", "eden")
@@ -309,6 +340,19 @@ pub(crate) mod tests {
         assert_eq!(import_firmware(&data, &chosen.join("firmware")).unwrap(), 1);
         assert_eq!(import_firmware(&data, &chosen.join("firmware")).unwrap(), 1);
         assert!(ready(&data).unwrap_err().contains("Open Eden once"));
+        #[cfg(target_os = "macos")]
+        {
+            let zip = chosen.join("firmware.zip");
+            let pack = |zip: &Path| assert!(std::process::Command::new("/usr/bin/ditto")
+                .args(["-c", "-k", "--keepParent"]).arg(chosen.join("firmware")).arg(zip).status().unwrap().success());
+            pack(&zip);
+            assert_eq!(import_firmware_zip(&data, &zip).unwrap(), 1);
+            assert!(!base(&data).join("firmware-unpack").exists());
+            std::os::unix::fs::symlink("/etc/hosts", chosen.join("firmware/link.nca")).unwrap();
+            let linked = chosen.join("linked.zip");
+            pack(&linked);
+            assert!(import_firmware_zip(&data, &linked).unwrap_err().contains("links"));
+        }
         set_up(&data);
         ready(&data).unwrap();
         assert_eq!(profile(&data).as_deref(), Some(PROFILE));

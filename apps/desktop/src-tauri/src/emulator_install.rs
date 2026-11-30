@@ -132,6 +132,13 @@ fn find_inside(root: &Path, wanted: &dyn Fn(&Path) -> bool) -> Option<PathBuf> {
     None
 }
 
+/// Unpacks a .zip with the system's own tool.
+pub(crate) fn unzip(file: &Path, into: &Path) -> Result<(), String> {
+    if cfg!(target_os = "macos") { run(Command::new("/usr/bin/ditto").args(["-x", "-k"]).arg(file).arg(into), "Unpacking") }
+    else if cfg!(windows) { run(Command::new("tar").arg("-xf").arg(file).arg("-C").arg(into), "Unpacking") }
+    else { run(Command::new("unzip").arg("-q").arg(file).arg("-d").arg(into), "Unpacking") }
+}
+
 /// Unpacks a verified download into its destination and returns what to record as the emulator's location.
 fn install(release: &Release, file: &Path, work: &Path, target: &Path) -> Result<Option<PathBuf>, String> {
     if target.exists() { return Err(format!("{} already exists. Atlas never overwrites it; use Locate… instead.", target.display())); }
@@ -154,14 +161,8 @@ fn install(release: &Release, file: &Path, work: &Path, target: &Path) -> Result
             Ok(Some(target.to_path_buf()))
         }
         Package::Zip => {
-            if cfg!(target_os = "macos") {
-                quarantine(file)?;
-                run(Command::new("/usr/bin/ditto").args(["-x", "-k"]).arg(file).arg(&unpacked), "Unpacking")?;
-            } else if cfg!(windows) {
-                run(Command::new("tar").arg("-xf").arg(file).arg("-C").arg(&unpacked), "Unpacking")?;
-            } else {
-                run(Command::new("unzip").arg("-q").arg(file).arg("-d").arg(&unpacked), "Unpacking")?;
-            }
+            if cfg!(target_os = "macos") { quarantine(file)?; }
+            unzip(file, &unpacked)?;
             let name = release.emulator.to_ascii_lowercase();
             let kind = |p: &Path, file: &str| match release.os { "macos" => file.ends_with(".app"), "windows" => file.ends_with(".exe"), _ => p.is_file() };
             let lower = |p: &Path| p.file_name().and_then(|n| n.to_str()).unwrap_or("").to_ascii_lowercase();
