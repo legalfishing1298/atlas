@@ -7,6 +7,20 @@ import { loadGameIcon } from './api';
 import { Sprite } from './components';
 import { lookFor } from './games';
 
+// Official artwork of each game's cover Pokémon (art/banners, from PokeAPI's sprites; see docs/ASSET_SOURCES.md).
+const BANNERS = import.meta.glob('../../../art/banners/*.png', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
+/** The cover form where it differs from the species' default artwork (PokeAPI Pokémon ids). */
+const COVER_FORMS: Record<string, number> = {
+  platinum: 10007, black2: 10022, white2: 10023, omegaruby: 10078, alphasapphire: 10077,
+  ultrasun: 10155, ultramoon: 10156, sword: 10188, shield: 10189,
+};
+/** The game's cover Pokémon as official artwork, or undefined when Atlas has none for it. */
+export const bannerArt = (game: string | null | undefined) => {
+  if (!game) return undefined;
+  const id = COVER_FORMS[(game.split('/')[0] ?? '').toLowerCase().replace(/[^a-z0-9]/g, '')] ?? lookFor(game).mascot;
+  return id ? BANNERS[`../../../art/banners/${id}.png`] : undefined;
+};
+
 /** rock: working · catch: a confirmed success clicking shut · idle: still */
 export function PokeBall({ size = 24, mood = 'idle' }: { size?: number; mood?: 'idle' | 'rock' | 'catch' }) {
   return <span className={`ball ${mood}`} style={{ width: size, height: size }} aria-hidden="true">

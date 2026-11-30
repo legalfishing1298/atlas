@@ -157,7 +157,7 @@ export function App() {
   const rom = (save: Save) => library.find(g => g.saves.includes(save.id));
 
   return <SpriteVersion.Provider value={sprites}>
-    <div className="app">
+    <div className="app" data-section={current}>
     <Sidebar current={current} go={go} />
     <main data-gamepad-screen={screen}>
       {!['home', 'game', 'newgame', 'addgame', 'profile'].includes(screen) && <button className="sr-back" data-gamepad-back onClick={() => go(PARENT[screen] && PARENT[screen] !== screen ? PARENT[screen]! : 'home')}>Back</button>}

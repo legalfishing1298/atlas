@@ -14,6 +14,8 @@ This file is a working compliance index, not legal advice and not yet a distribu
 | mGBA (iPhone app only) | GB/GBC/GBA core compiled into the iOS app | submodule `upstream/mgba` 0.10.5 | MPL-2.0; source files unmodified; provide source and license with any build given to others. |
 | melonDS (iPhone app only) | Nintendo DS core compiled into the iOS app | submodule `upstream/melonDS` 1.1 | GPL-3.0; source files unmodified; Atlas's front end is `apps/ios/melonds`. Builds given to others must come with source. |
 | Lucide React | Interface icons | `package-lock.json` | Preserve package license/attribution. |
+| Pixelify Sans (`@fontsource/pixelify-sans`) | Pixel typeface for labels, bundled with the app | 5.3.0 | SIL Open Font License 1.1; keep the license with the font. |
+| Nunito (`@fontsource-variable/nunito`) | Interface typeface, bundled with the app | 5.3.0 | SIL Open Font License 1.1; redistribution allowed, keep the license with the font. |
 
 ## Candidate upstream projects
 
