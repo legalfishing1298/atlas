@@ -4,6 +4,8 @@
 
 Branch `claude/steamdeck-build` (from `main`, PR #22). The owner asked for a Steam Deck version and chose GitHub Actions to build it, since `npm run build:steamos` needs a Linux x64 host. `.github/workflows/steam-deck.yml` runs on Ubuntu 22.04 (Tauri's AppImage baseline) for pull requests, pushes to `main` and on demand: `npm run verify`, then `npm run build:steamos`, keeping `Atlas_0.1.0_amd64.AppImage` (150 MB, includes the sidecar and `art/`) as a 14-day private workflow artifact, never a public release. `docs/STEAMOS.md` now explains downloading, installing, Add to Steam and 14 test steps on the Deck.
 
+Two setup tests in `App.test.tsx` failed on later GitHub runs: the emulator install test clicked Next before the emulator list loaded (Next is disabled until then), and its leftover one-time "Offline" mock leaked into the first-run test. The test now waits for Next to be enabled and the first-run test resets the mock (reproduced by delaying the list: old test fails, new passes). This is likely the "melonDS setup test flake" noted earlier.
+
 Verified: first GitHub run passed in 13 minutes (interface 48, platform and IPC tests, host 58, iPhone host 33, Rust 54, AppImage built). **Not verified:** the AppImage has not been downloaded or started anywhere; nothing has run on a Deck. Rust file dialogs use GTK (`rfd` default), which may not open in Gaming Mode; switching to the XDG portal is the likely fix if step 10 fails.
 
 Next: the owner runs the test steps in `docs/STEAMOS.md` on their Deck and reports results.
