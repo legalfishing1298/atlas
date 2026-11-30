@@ -10,15 +10,22 @@ export const SECTIONS: readonly (readonly [Section, string, ReactNode, string?])
   ['events', 'Events', <Gift key="i" />], ['activity', 'Activity', <History key="i" />], ['settings', 'Settings', <Settings key="i" />],
 ];
 
-/** A power light, like a handheld's: awake while Atlas is in front, slowly breathing when it's in the background. */
-function PowerLed() {
-  const [awake, setAwake] = useState(() => document.hasFocus?.() ?? true);
+/** A little sparkle wherever the pointer taps, like a stylus on a touch screen. Purely decorative. */
+function TapSparkles() {
   useEffect(() => {
-    const on = () => setAwake(true), off = () => setAwake(false);
-    window.addEventListener('focus', on); window.addEventListener('blur', off);
-    return () => { window.removeEventListener('focus', on); window.removeEventListener('blur', off); };
+    const tap = (e: PointerEvent) => {
+      if (e.button !== 0) return;
+      const spark = document.createElement('span');
+      spark.className = 'tap';
+      spark.setAttribute('aria-hidden', 'true');
+      spark.style.left = `${e.clientX}px`; spark.style.top = `${e.clientY}px`;
+      document.body.append(spark);
+      setTimeout(() => spark.remove(), 520);
+    };
+    window.addEventListener('pointerdown', tap);
+    return () => window.removeEventListener('pointerdown', tap);
   }, []);
-  return <span className={awake ? 'led' : 'led asleep'} title={awake ? 'Power' : 'Sleeping'} aria-hidden="true" />;
+  return null;
 }
 
 const step = (by: number) => window.dispatchEvent(new CustomEvent('atlas:tab', { detail: by }));
@@ -26,7 +33,10 @@ const step = (by: number) => window.dispatchEvent(new CustomEvent('atlas:tab', {
 function Clock() {
   const [now, setNow] = useState(() => new Date());
   useEffect(() => { const t = setInterval(() => setNow(new Date()), 15_000); return () => clearInterval(t); }, []);
-  return <time className="clock" dateTime={now.toISOString()}>{now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</time>;
+  return <time className="clock" dateTime={now.toISOString()}>
+    <span className="date">{now.toLocaleDateString([], { month: 'numeric', day: 'numeric' })}</span>
+    {now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
+  </time>;
 }
 
 /** The console shell: a status bar along the top and a dock of section bubbles along the bottom. */
@@ -34,6 +44,7 @@ export function Sidebar({ current, go }: { current: Section | undefined; go: (s:
   const [cloud, setCloud] = useState(false);
   const title = SECTIONS.find(([id]) => id === current)?.[1];
   return <>
+    <TapSparkles />
     <header className="statusbar">
       <button className="brand" aria-label="Atlas home" onClick={() => go('home')}><img src="/atlas-logo.png" alt="" /><span>Atlas</span></button>
       {title && current !== 'home' && <span className="where" aria-hidden="true">{title}</span>}
@@ -43,16 +54,15 @@ export function Sidebar({ current, go }: { current: Section | undefined; go: (s:
         {cloud && <p className="popover" role="status">Saved on this device only. Google Drive sync isn’t available yet.</p>}
       </div>
       <Clock />
-      <PowerLed />
     </header>
     <nav className="dock" aria-label="Sections">
-      <button className="shoulder l" aria-label="Previous section" title="Previous section" onClick={() => step(-1)}>L</button>
+      <button className="shoulder l" aria-label="L, previous section" title="Previous section (L)" onClick={() => step(-1)}>L</button>
       {SECTIONS.map(([id, label, icon, note]) =>
       <button key={id} className={`nav-${id}`} title={note ? `${label} (${note.toLowerCase()})` : label} aria-label={label}
         aria-current={current === id ? 'page' : undefined} onClick={() => go(id)}>
         <span className="bubble">{icon}</span><span className="label">{label}</span>
       </button>)}
-      <button className="shoulder r" aria-label="Next section" title="Next section" onClick={() => step(1)}>R</button>
+      <button className="shoulder r" aria-label="R, following section" title="Following section (R)" onClick={() => step(1)}>R</button>
     </nav>
   </>;
 }

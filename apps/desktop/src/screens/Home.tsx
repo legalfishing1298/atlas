@@ -22,7 +22,7 @@ const TIPS = [
 function Tip() {
   const [at, setAt] = useState(() => Math.floor(Math.random() * TIPS.length));
   useEffect(() => { const t = setInterval(() => setAt(i => (i + 1) % TIPS.length), 9000); return () => clearInterval(t); }, []);
-  return <p className="tip" aria-live="off"><span className="tip-tag">Tip</span><span key={at} className="tip-text">{TIPS[at]}</span></p>;
+  return <p className="tip" aria-live="off"><span className="tip-tag">Tip</span><span className="caret" aria-hidden="true">▼</span><span key={at} className="tip-text">{TIPS[at]}</span></p>;
 }
 
 const GREETINGS = { dawn: 'Good morning', day: 'Good afternoon', dusk: 'Good evening', night: 'Up late' };
@@ -103,8 +103,6 @@ export function Home({ state, files, newGames, emulator, play, openGame, openNew
   const spot = featured?.game ?? fresh?.game ?? fresh?.title;
   const look = lookFor(spot);
   return <div className="home" style={gameVars(spot)}>
-    <div className="top-screen">
-    <span className="grille left" aria-hidden="true" /><span className="grille right" aria-hidden="true" />
     {featured ? <Hero game={featured.game} label="Featured">
       <p className="hero-greeting">{GREETINGS[daytime()]}, {trainer || 'Trainer'}</p>
       <h1 key={featured.id} className="pop-in">{featured.game}</h1>
@@ -121,10 +119,7 @@ export function Home({ state, files, newGames, emulator, play, openGame, openNew
       <p>{fresh!.console} · {newGameStatus(fresh!, emulator)}</p>
       <div className="actions"><button className="hero-main" onClick={() => openNewGame(fresh!.id)}>View Game</button></div>
     </Hero>}
-    </div>
-    <div className="hinge" aria-hidden="true"><i /><i /></div>
 
-    <div className="bottom-screen">
     <section className="carousel" aria-labelledby="library-title">
       <div className="section-head"><h2 id="library-title">Your Library</h2><button className="link" onClick={openGames}>See all <ChevronRight size={15} /></button></div>
       <div className="shelf">
@@ -151,6 +146,5 @@ export function Home({ state, files, newGames, emulator, play, openGame, openNew
       </section>
     </div>
     <Tip />
-    </div>
   </div>;
 }

@@ -621,29 +621,62 @@ input,select,textarea{border-radius:var(--r-s);box-shadow:none}
 :root[data-platform=ios] body{background:var(--bg)}
 :root[data-platform=ios] main{padding-top:10px;padding-bottom:32px}
 
-/* ——— Handheld details: two screens and a hinge, speaker grilles, a power light, shoulder buttons ——— */
-.top-screen{position:relative;padding:14px 58px;border-radius:40px;
-  background:linear-gradient(180deg,color-mix(in srgb,var(--game-deep,#2a2838) 62%,#3a3d55),color-mix(in srgb,var(--game-deep,#2a2838) 80%,#000));
-  box-shadow:inset 0 2px 0 #ffffff2e,inset 0 -3px 0 #0003,0 6px 0 #00000026,0 22px 44px #1f214233}
-.top-screen .hero{border-radius:18px;box-shadow:inset 0 0 0 3px #0006,0 0 0 2px #ffffff14}
-.top-screen::after{content:"";position:absolute;inset:14px 58px;border-radius:18px;pointer-events:none;z-index:3;
-  background:repeating-linear-gradient(0deg,#0000 0 2px,#00000010 2px 3px),linear-gradient(160deg,#ffffff1f,#fff0 38%)}
-.grille{position:absolute;top:50%;width:24px;height:68px;margin-top:-34px;border-radius:8px;background:radial-gradient(circle,#0009 1.5px,transparent 2px) 0 0/8px 8px}
-.grille.left{left:17px}.grille.right{right:17px}
-.hinge{position:relative;z-index:2;display:flex;justify-content:space-between;height:16px;margin:-12px 40px}
-.hinge i{width:24%;border-radius:8px;background:linear-gradient(180deg,var(--fill-2),color-mix(in srgb,var(--fill-2) 72%,#000));box-shadow:inset 0 2px 0 #ffffff70,0 2px 0 var(--press)}
-.bottom-screen{display:flex;flex-direction:column;gap:14px;margin:0 18px;padding:16px 22px 14px;border-radius:32px;
-  background:color-mix(in srgb,var(--surface) 55%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
-  box-shadow:inset 0 0 0 3px color-mix(in srgb,var(--game) 26%,var(--surface)),var(--shadow-1)}
-.tip{display:flex;align-items:center;gap:10px;min-height:24px;font-size:13px;font-weight:700;color:var(--muted);overflow:hidden}
-.tip-tag{flex:none;padding:2px 9px;border-radius:999px;background:var(--game,var(--section));color:#fff;font-size:10.5px;font-weight:900;letter-spacing:.08em;text-transform:uppercase}
-.tip-text{animation:tip-in 420ms var(--spring) both}@keyframes tip-in{from{opacity:0;transform:translateX(18px)}}
-.led{width:9px;height:9px;border-radius:50%;flex:none;background:#36d27a;box-shadow:0 0 0 2px #36d27a33,0 0 10px #36d27a;transition:background var(--t-slow)}
-.led.asleep{background:#ffa22b;box-shadow:0 0 0 2px #ffa22b33,0 0 10px #ffa22b;animation:led-breathe 3.2s ease-in-out infinite}
-@keyframes led-breathe{50%{opacity:.25;box-shadow:none}}
-.dock .shoulder{flex-direction:row;align-self:center;width:44px;min-height:30px;margin:0 6px;padding:0;border-radius:10px;
-  background:var(--fill)!important;color:var(--muted);font-size:13px;font-weight:900;box-shadow:0 2px 0 var(--press)!important}
-.dock .shoulder.l{border-top-left-radius:22px}.dock .shoulder.r{border-top-right-radius:22px}
-.dock .shoulder:hover{color:var(--text);background:var(--fill-2)!important}
-.dock .shoulder:active{transform:translateY(2px)!important;box-shadow:none!important}
-@media (max-width:900px){.top-screen{padding:10px 14px}.top-screen::after{inset:10px 14px}.grille{display:none}.bottom-screen{margin:0;padding:14px}.hinge{margin:-12px 26px}.dock .shoulder{display:none}}
+/* ——— Handheld software details: pixel type, a moving grid, blinking cursors, stylus taps, text boxes ——— */
+:root{--pixel:"Pixelify Sans",ui-monospace,monospace}
+.app{background:
+    linear-gradient(color-mix(in srgb,var(--section) 11%,transparent) 1.5px,transparent 1.5px) 0 0/32px 32px,
+    linear-gradient(90deg,color-mix(in srgb,var(--section) 11%,transparent) 1.5px,transparent 1.5px) 0 0/32px 32px,
+    linear-gradient(165deg,color-mix(in srgb,var(--section) 15%,var(--bg)),var(--bg) 60%) fixed}
+:root[data-scenery=on] .app{animation:grid-drift 6s linear infinite}
+@keyframes grid-drift{to{background-position:32px 32px,32px 32px,0 0}}
+.home::before{background:
+    linear-gradient(color-mix(in srgb,var(--game) 14%,transparent) 1.5px,transparent 1.5px) 0 0/32px 32px,
+    linear-gradient(90deg,color-mix(in srgb,var(--game) 14%,transparent) 1.5px,transparent 1.5px) 0 0/32px 32px,
+    linear-gradient(170deg,color-mix(in srgb,var(--game) 34%,var(--bg)),var(--bg) 72%)}
+:root[data-scenery=on] .home::before{animation:grid-drift 6s linear infinite}
+
+.statusbar{height:46px;border-bottom:3px solid var(--section);background:color-mix(in srgb,var(--surface) 82%,transparent)}
+.brand span,.clock,.where,.dock .label,.section-head h2,.page-title,.pager h2,.tip,.tip-tag,.sync button,.hero-greeting,.tabs button,.steps li{font-family:var(--pixel)}
+.brand{font-size:19px;font-weight:700}.brand img{width:26px;height:26px}
+.clock{font-size:17px;font-weight:700;display:inline-flex;gap:10px;align-items:baseline}.clock .date{color:var(--muted);font-size:14px;font-weight:500}
+.where{border-radius:6px;font-weight:700;font-size:14px;letter-spacing:.04em;padding:2px 10px}
+.page-title{font-size:30px;font-weight:700;letter-spacing:0}
+.page-title::before{border-radius:3px;width:12px;height:12px;box-shadow:none;animation:blink-step 1.2s steps(1) infinite}
+@keyframes blink-step{50%{opacity:.2}}
+.section-head h2{font-size:17px;font-weight:700;letter-spacing:.01em}
+.section-head h2::before{content:"▶";display:inline-block;margin-right:8px;font-size:.7em;color:var(--game,var(--section));vertical-align:.12em}
+.dock .label{font-size:12px;font-weight:500;letter-spacing:.02em}
+.dock [aria-current] .label{font-weight:700}
+.hero-greeting{text-transform:none!important;letter-spacing:.02em!important;font-size:15px!important;font-weight:500!important}
+.tabs button{font-weight:500;font-size:15px}
+
+/* A blinking corner cursor marks what is chosen, the way handheld menus do. */
+.tile-game{position:relative}
+.tile-game.selected::after,.grid button.selected::after{content:"";position:absolute;pointer-events:none;--k:var(--game,var(--section));
+  background:linear-gradient(var(--k) 0 0) 0 0/16px 4px,linear-gradient(var(--k) 0 0) 0 0/4px 16px,
+    linear-gradient(var(--k) 0 0) 100% 0/16px 4px,linear-gradient(var(--k) 0 0) 100% 0/4px 16px,
+    linear-gradient(var(--k) 0 0) 0 100%/16px 4px,linear-gradient(var(--k) 0 0) 0 100%/4px 16px,
+    linear-gradient(var(--k) 0 0) 100% 100%/16px 4px,linear-gradient(var(--k) 0 0) 100% 100%/4px 16px;
+  background-repeat:no-repeat;animation:cursor 900ms steps(2,jump-none) infinite}
+.tile-game.selected::after{left:-12px;top:-20px;width:calc(100% + 24px);aspect-ratio:1}
+.tile-game.selected .cover{animation:none;box-shadow:0 0 0 4px var(--surface),0 6px 0 4px var(--press),0 16px 28px #1f214233}
+.grid button.selected::after{inset:1px;--k:var(--section);background-size:10px 3px,3px 10px,10px 3px,3px 10px,10px 3px,3px 10px,10px 3px,3px 10px}
+@keyframes cursor{50%{transform:scale(.94)}}
+
+/* Stylus taps. */
+.tap{position:fixed;z-index:90;width:0;height:0;pointer-events:none}
+.tap::before,.tap::after{content:"";position:absolute;left:-14px;top:-14px;width:28px;height:28px;border-radius:50%;border:2px solid var(--section);animation:tap-ring 480ms var(--ease) forwards}
+.tap::after{border:0;border-radius:0;background:var(--gold);clip-path:polygon(50% 0,60% 40%,100% 50%,60% 60%,50% 100%,40% 60%,0 50%,40% 40%);animation:tap-star 480ms var(--ease) forwards}
+@keyframes tap-ring{from{transform:scale(.3);opacity:1}to{transform:scale(1.3);opacity:0}}
+@keyframes tap-star{from{transform:scale(.2) rotate(0);opacity:1}to{transform:scale(.8) rotate(90deg);opacity:0}}
+@media (prefers-reduced-motion:reduce){.tap{display:none}}
+
+/* Text boxes with a blinking ▼, for tips and notices. */
+.tip{gap:10px;padding:10px 14px;border-radius:12px;background:var(--surface);border:3px solid color-mix(in srgb,var(--text) 80%,transparent);color:var(--text);font-size:15px;font-weight:500;box-shadow:0 3px 0 var(--press)}
+.tip-tag{border-radius:5px;font-size:12px;font-weight:700;letter-spacing:.06em}
+.caret{order:3;margin-left:auto;font-size:11px;color:var(--game,var(--section));animation:caret 800ms steps(1) infinite}
+@keyframes caret{50%{transform:translateY(3px);opacity:.3}}
+.toast,.success{border-radius:12px;border:3px solid color-mix(in srgb,var(--text) 80%,transparent)}
+.toast::after{content:"▼";font-size:10px;color:var(--section);animation:caret 800ms steps(1) infinite}
+.dock .shoulder{font-family:var(--pixel);font-size:15px}
+@media (max-width:900px){.dock .shoulder{display:none}}
