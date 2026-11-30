@@ -1,5 +1,5 @@
 import { ArrowLeftRight, ChevronRight, Download, Play, Plus } from 'lucide-react';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { BankEntry, GameFile, LibraryGame, Save, State } from '../api';
 import { Cover, daytime, gameVars, Handheld, Mascot, PokeBall, Scene, useGameArt } from '../art';
 import { Empty, Shiny, Sprite } from '../components';
@@ -8,22 +8,6 @@ import { CONSOLE_NAMES, consoleOf, lookFor, newGameStatus, status, type Emulator
 /** Most recently played first, then most recently added. */
 export const byRecency = (saves: Save[], files: Record<string, GameFile>) =>
   [...saves].reverse().sort((a, b) => (files[b.id]?.lastPlayed ?? 0) - (files[a.id]?.lastPlayed ?? 0));
-
-/** Little true things, shown one at a time on the lower screen. */
-const TIPS = [
-  'Psst… L and R hop between sections.',
-  'Dragging only stages a move. Nothing goes anywhere until you confirm.',
-  'Atlas takes a backup before it changes a save.',
-  'Party Pokémon stay with their trainer. Only boxed Pokémon travel.',
-  'Shiny Pokémon keep their sparkle here too ✦',
-  'Point at a game and it jumps into the spotlight.',
-];
-
-function Tip() {
-  const [at, setAt] = useState(() => Math.floor(Math.random() * TIPS.length));
-  useEffect(() => { const t = setInterval(() => setAt(i => (i + 1) % TIPS.length), 9000); return () => clearInterval(t); }, []);
-  return <p className="tip" aria-live="off"><span className="tip-tag">Tip</span><span className="caret" aria-hidden="true">▼</span><span key={at} className="tip-text">{TIPS[at]}</span></p>;
-}
 
 const GREETINGS = { dawn: 'Good morning', day: 'Good afternoon', dusk: 'Good evening', night: 'Up late' };
 
@@ -145,6 +129,5 @@ export function Home({ state, files, newGames, emulator, play, openGame, openNew
           : <p className="muted">There’s room for another friend. Move Pokémon here from a save.</p>}
       </section>
     </div>
-    <Tip />
   </div>;
 }

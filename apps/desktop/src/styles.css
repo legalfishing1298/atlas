@@ -636,7 +636,7 @@ input,select,textarea{border-radius:var(--r-s);box-shadow:none}
 :root[data-scenery=on] .home::before{animation:grid-drift 6s linear infinite}
 
 .statusbar{height:46px;border-bottom:3px solid var(--section);background:color-mix(in srgb,var(--surface) 82%,transparent)}
-.brand span,.clock,.where,.dock .label,.section-head h2,.page-title,.pager h2,.tip,.tip-tag,.sync button,.hero-greeting,.tabs button,.steps li{font-family:var(--pixel)}
+.brand span,.clock,.where,.dock .label,.section-head h2,.page-title,.pager h2,.sync button,.hero-greeting,.tabs button,.steps li{font-family:var(--pixel)}
 .brand{font-size:19px;font-weight:700}.brand img{width:26px;height:26px}
 .clock{font-size:17px;font-weight:700;display:inline-flex;gap:10px;align-items:baseline}.clock .date{color:var(--muted);font-size:14px;font-weight:500}
 .where{border-radius:6px;font-weight:700;font-size:14px;letter-spacing:.04em;padding:2px 10px}
@@ -671,10 +671,7 @@ input,select,textarea{border-radius:var(--r-s);box-shadow:none}
 @keyframes tap-star{from{transform:scale(.2) rotate(0);opacity:1}to{transform:scale(.8) rotate(90deg);opacity:0}}
 @media (prefers-reduced-motion:reduce){.tap{display:none}}
 
-/* Text boxes with a blinking ▼, for tips and notices. */
-.tip{gap:10px;padding:10px 14px;border-radius:12px;background:var(--surface);border:3px solid color-mix(in srgb,var(--text) 80%,transparent);color:var(--text);font-size:15px;font-weight:500;box-shadow:0 3px 0 var(--press)}
-.tip-tag{border-radius:5px;font-size:12px;font-weight:700;letter-spacing:.06em}
-.caret{order:3;margin-left:auto;font-size:11px;color:var(--game,var(--section));animation:caret 800ms steps(1) infinite}
+/* Notices as text boxes with a blinking ▼. */
 @keyframes caret{50%{transform:translateY(3px);opacity:.3}}
 .toast,.success{border-radius:12px;border:3px solid color-mix(in srgb,var(--text) 80%,transparent)}
 .toast::after{content:"▼";font-size:10px;color:var(--section);animation:caret 800ms steps(1) infinite}
