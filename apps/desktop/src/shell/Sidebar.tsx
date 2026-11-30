@@ -10,6 +10,19 @@ export const SECTIONS: readonly (readonly [Section, string, ReactNode, string?])
   ['events', 'Events', <Gift key="i" />], ['activity', 'Activity', <History key="i" />], ['settings', 'Settings', <Settings key="i" />],
 ];
 
+/** A power light, like a handheld's: awake while Atlas is in front, slowly breathing when it's in the background. */
+function PowerLed() {
+  const [awake, setAwake] = useState(() => document.hasFocus?.() ?? true);
+  useEffect(() => {
+    const on = () => setAwake(true), off = () => setAwake(false);
+    window.addEventListener('focus', on); window.addEventListener('blur', off);
+    return () => { window.removeEventListener('focus', on); window.removeEventListener('blur', off); };
+  }, []);
+  return <span className={awake ? 'led' : 'led asleep'} title={awake ? 'Power' : 'Sleeping'} aria-hidden="true" />;
+}
+
+const step = (by: number) => window.dispatchEvent(new CustomEvent('atlas:tab', { detail: by }));
+
 function Clock() {
   const [now, setNow] = useState(() => new Date());
   useEffect(() => { const t = setInterval(() => setNow(new Date()), 15_000); return () => clearInterval(t); }, []);
@@ -30,11 +43,16 @@ export function Sidebar({ current, go }: { current: Section | undefined; go: (s:
         {cloud && <p className="popover" role="status">Saved on this device only. Google Drive sync isn’t available yet.</p>}
       </div>
       <Clock />
+      <PowerLed />
     </header>
-    <nav className="dock" aria-label="Sections">{SECTIONS.map(([id, label, icon, note]) =>
+    <nav className="dock" aria-label="Sections">
+      <button className="shoulder l" aria-label="Previous section" title="Previous section" onClick={() => step(-1)}>L</button>
+      {SECTIONS.map(([id, label, icon, note]) =>
       <button key={id} className={`nav-${id}`} title={note ? `${label} (${note.toLowerCase()})` : label} aria-label={label}
         aria-current={current === id ? 'page' : undefined} onClick={() => go(id)}>
         <span className="bubble">{icon}</span><span className="label">{label}</span>
-      </button>)}</nav>
+      </button>)}
+      <button className="shoulder r" aria-label="Next section" title="Next section" onClick={() => step(1)}>R</button>
+    </nav>
   </>;
 }

@@ -2,7 +2,7 @@
 
 ## Atlas OS: console-style interface (2026-11-29)
 
-Branch `claude/console-ui` (from `main`). Owner: the interface "reeks of AI"; make it feel like a console's OS, more playful and colourful. The sidebar became a status bar with a clock and a floating dock of coloured section bubbles; every section has its own colour on the wallpaper, title, tabs, chips and boxes; Home became a console home menu (spotlight follows the game you point at, game carousel, action bubbles, Bank meadow); Nunito is bundled as the interface font. No behaviour changed: same sections, names, controller L1/R1 and data.
+Branch `claude/console-ui` (from `main`). Owner: the interface "reeks of AI"; make it feel like a console's OS, more playful and colourful. The sidebar became a status bar with a clock and a floating dock of coloured section bubbles; every section has its own colour on the wallpaper, title, tabs, chips and boxes; Home became a console home menu (spotlight follows the game you point at, game carousel, action bubbles, Bank meadow); Nunito is bundled as the interface font. No behaviour changed: same sections, names, controller L1/R1 and data. Follow-up (owner: "more cheeky bits, more handheld, think dual-screen"): Home is split into a bezelled top screen (grilles, LCD lines) and a lower screen joined by a hinge, with rotating true tips; a power light in the status bar sleeps when the window is in the background; L/R shoulder buttons on the dock step sections (checked in the browser).
 
 Files: `apps/desktop/src/{styles.css,main.tsx,App.tsx,shell/Sidebar.tsx,screens/Home.tsx}`, `apps/desktop/package.json`, `package-lock.json`, `docs/{DESIGN.md,UI_DESIGN.md,THIRD_PARTY_NOTICES.md}`.
 

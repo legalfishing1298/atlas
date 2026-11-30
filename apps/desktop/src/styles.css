@@ -577,7 +577,7 @@ input,select,textarea{border-radius:var(--r-s);box-shadow:none}
 .app[data-section=home]{background:radial-gradient(color-mix(in srgb,var(--game,var(--section)) 20%,transparent) 1.3px,transparent 1.8px) 0 0/24px 24px fixed,
   linear-gradient(170deg,color-mix(in srgb,var(--game,var(--section)) 30%,var(--bg)),var(--bg) 70%) fixed}
 .app[data-section=home]:has(.home){--game:inherit}
-.home .hero{min-height:clamp(210px,29vh,330px);border-radius:34px;box-shadow:0 6px 0 color-mix(in srgb,var(--game-deep) 75%,#000),0 22px 44px #1f214233}
+.home .hero{min-height:clamp(190px,26vh,310px);border-radius:34px;box-shadow:0 6px 0 color-mix(in srgb,var(--game-deep) 75%,#000),0 22px 44px #1f214233}
 .home .hero h1{font-size:clamp(34px,4.6vw,54px);font-weight:900;letter-spacing:-.03em}
 .hero-greeting{font-weight:800!important;letter-spacing:.04em;text-transform:uppercase;font-size:12px!important}
 .hero-main{min-height:48px;padding:10px 28px;font-size:16px;font-weight:850;color:var(--game-deep,#1a1720);box-shadow:0 4px 0 #0000004d}
@@ -586,7 +586,7 @@ input,select,textarea{border-radius:var(--r-s);box-shadow:none}
 .pop-in{animation:pop-in 360ms var(--spring) both}@keyframes pop-in{from{opacity:0;transform:translateY(10px) scale(.97)}}
 
 .carousel .section-head{margin-bottom:2px;padding:0 4px}
-.shelf{display:grid;grid-auto-flow:column;grid-auto-columns:clamp(128px,12.5vw,164px);gap:22px;overflow-x:auto;padding:22px 14px 12px;margin:-8px -14px 0;scroll-snap-type:x proximity;scrollbar-width:none}
+.shelf{display:grid;grid-auto-flow:column;grid-auto-columns:clamp(128px,12.5vw,164px);gap:22px;overflow-x:auto;padding:22px 18px 12px;margin:-8px -18px 0;scroll-snap-type:x proximity;scrollbar-width:none}
 .shelf::-webkit-scrollbar{display:none}
 .shelf .tile-game{scroll-snap-align:start}
 .shelf .tile-game small:nth-of-type(1){display:none}
@@ -620,3 +620,30 @@ input,select,textarea{border-radius:var(--r-s);box-shadow:none}
 :root[data-platform=ios] .app{padding-left:0;padding-bottom:calc(118px + env(safe-area-inset-bottom))}
 :root[data-platform=ios] body{background:var(--bg)}
 :root[data-platform=ios] main{padding-top:10px;padding-bottom:32px}
+
+/* ——— Handheld details: two screens and a hinge, speaker grilles, a power light, shoulder buttons ——— */
+.top-screen{position:relative;padding:14px 58px;border-radius:40px;
+  background:linear-gradient(180deg,color-mix(in srgb,var(--game-deep,#2a2838) 62%,#3a3d55),color-mix(in srgb,var(--game-deep,#2a2838) 80%,#000));
+  box-shadow:inset 0 2px 0 #ffffff2e,inset 0 -3px 0 #0003,0 6px 0 #00000026,0 22px 44px #1f214233}
+.top-screen .hero{border-radius:18px;box-shadow:inset 0 0 0 3px #0006,0 0 0 2px #ffffff14}
+.top-screen::after{content:"";position:absolute;inset:14px 58px;border-radius:18px;pointer-events:none;z-index:3;
+  background:repeating-linear-gradient(0deg,#0000 0 2px,#00000010 2px 3px),linear-gradient(160deg,#ffffff1f,#fff0 38%)}
+.grille{position:absolute;top:50%;width:24px;height:68px;margin-top:-34px;border-radius:8px;background:radial-gradient(circle,#0009 1.5px,transparent 2px) 0 0/8px 8px}
+.grille.left{left:17px}.grille.right{right:17px}
+.hinge{position:relative;z-index:2;display:flex;justify-content:space-between;height:16px;margin:-12px 40px}
+.hinge i{width:24%;border-radius:8px;background:linear-gradient(180deg,var(--fill-2),color-mix(in srgb,var(--fill-2) 72%,#000));box-shadow:inset 0 2px 0 #ffffff70,0 2px 0 var(--press)}
+.bottom-screen{display:flex;flex-direction:column;gap:14px;margin:0 18px;padding:16px 22px 14px;border-radius:32px;
+  background:color-mix(in srgb,var(--surface) 55%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+  box-shadow:inset 0 0 0 3px color-mix(in srgb,var(--game) 26%,var(--surface)),var(--shadow-1)}
+.tip{display:flex;align-items:center;gap:10px;min-height:24px;font-size:13px;font-weight:700;color:var(--muted);overflow:hidden}
+.tip-tag{flex:none;padding:2px 9px;border-radius:999px;background:var(--game,var(--section));color:#fff;font-size:10.5px;font-weight:900;letter-spacing:.08em;text-transform:uppercase}
+.tip-text{animation:tip-in 420ms var(--spring) both}@keyframes tip-in{from{opacity:0;transform:translateX(18px)}}
+.led{width:9px;height:9px;border-radius:50%;flex:none;background:#36d27a;box-shadow:0 0 0 2px #36d27a33,0 0 10px #36d27a;transition:background var(--t-slow)}
+.led.asleep{background:#ffa22b;box-shadow:0 0 0 2px #ffa22b33,0 0 10px #ffa22b;animation:led-breathe 3.2s ease-in-out infinite}
+@keyframes led-breathe{50%{opacity:.25;box-shadow:none}}
+.dock .shoulder{flex-direction:row;align-self:center;width:44px;min-height:30px;margin:0 6px;padding:0;border-radius:10px;
+  background:var(--fill)!important;color:var(--muted);font-size:13px;font-weight:900;box-shadow:0 2px 0 var(--press)!important}
+.dock .shoulder.l{border-top-left-radius:22px}.dock .shoulder.r{border-top-right-radius:22px}
+.dock .shoulder:hover{color:var(--text);background:var(--fill-2)!important}
+.dock .shoulder:active{transform:translateY(2px)!important;box-shadow:none!important}
+@media (max-width:900px){.top-screen{padding:10px 14px}.top-screen::after{inset:10px 14px}.grille{display:none}.bottom-screen{margin:0;padding:14px}.hinge{margin:-12px 26px}.dock .shoulder{display:none}}
