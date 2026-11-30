@@ -11,6 +11,7 @@ use std::{
 mod launcher;
 mod dolphin;
 mod azahar;
+mod eden;
 mod pokesprite;
 mod game_library;
 mod setup;
@@ -290,6 +291,7 @@ async fn confirm_save_import(
             launcher::link(&backend.directory, added, rom)?;
             // The save is committed either way; a 3DS card that cannot be moved stays in the new-game folder.
             let _ = azahar::adopt(&prepared.path, &backend.directory, added);
+            let _ = eden::adopt(&prepared.path, &backend.directory, added);
         }
     }
     *pending = None;
@@ -605,6 +607,10 @@ fn main() {
             launcher::choose_rom,
             launcher::play,
             launcher::play_new,
+            launcher::eden_status,
+            launcher::import_eden_keys,
+            launcher::import_eden_firmware,
+            launcher::open_eden,
             launcher::finish_session,
             launcher::discard_session,
             setup::setup_status,

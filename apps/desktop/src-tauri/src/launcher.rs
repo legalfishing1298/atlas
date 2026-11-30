@@ -1,6 +1,6 @@
 //! Launches user-chosen games through small per-emulator adapters. The save travels through the host's
 //! session (see the sidecar); this file only handles game files and the emulator process.
-use crate::{azahar, call, dolphin, Backend};
+use crate::{azahar, call, dolphin, eden, Backend};
 use serde_json::{json, Value};
 use std::{
     collections::BTreeMap,
@@ -15,7 +15,7 @@ const MAX_ROM: u64 = 32 * 1024 * 1024;
 /// Small adapter boundary: each emulator owns discovery, accepted launchable
 /// formats, argument construction and session save placement.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum EmulatorKind { Mgba, MelonDs, Dolphin, Azahar }
+enum EmulatorKind { Mgba, MelonDs, Dolphin, Azahar, Eden }
 
 #[derive(Clone, Copy)]
 pub(crate) struct EmulatorAdapter {
@@ -45,7 +45,12 @@ const AZAHAR: EmulatorAdapter = EmulatorAdapter {
     extensions: &["3ds", "cci", "cxi"], save_extension: "main",
 };
 
-pub(crate) const ADAPTERS: [EmulatorAdapter; 4] = [MGBA, MELONDS, DOLPHIN, AZAHAR];
+const EDEN: EmulatorAdapter = EmulatorAdapter {
+    kind: EmulatorKind::Eden, name: "Eden", consoles: &["Nintendo Switch"],
+    extensions: &["nsp", "xci"], save_extension: "main",
+};
+
+pub(crate) const ADAPTERS: [EmulatorAdapter; 5] = [MGBA, MELONDS, DOLPHIN, AZAHAR, EDEN];
 
 impl EmulatorAdapter {
     fn discover(self, directory: &Path) -> Option<(PathBuf, Vec<String>)> {
@@ -56,6 +61,7 @@ impl EmulatorAdapter {
             EmulatorKind::MelonDs => find_melonds(),
             EmulatorKind::Dolphin => find_dolphin(),
             EmulatorKind::Azahar => find_azahar(),
+            EmulatorKind::Eden => find_eden(),
         })
     }
     fn args(self, rom: &Path, session: &Path) -> Vec<String> {
@@ -68,6 +74,7 @@ impl EmulatorAdapter {
             // Dolphin's arguments also name its settings folder; see `dolphin::args`.
             EmulatorKind::Dolphin => Vec::new(),
             EmulatorKind::Azahar => vec!["-f".into(), rom.display().to_string()],
+            EmulatorKind::Eden => vec!["-f".into(), "-g".into(), rom.display().to_string()],
         }
     }
 
@@ -77,6 +84,7 @@ impl EmulatorAdapter {
             EmulatorKind::MelonDs => ["Diamond", "Pearl", "Platinum", "HeartGold", "SoulSilver", "Black", "White", "Black 2", "White 2"].contains(&game),
             EmulatorKind::Dolphin => ["Colosseum", "XD: Gale of Darkness"].contains(&game),
             EmulatorKind::Azahar => ["X", "Y", "Omega Ruby", "Alpha Sapphire", "Sun", "Moon", "Ultra Sun", "Ultra Moon"].contains(&game),
+            EmulatorKind::Eden => eden::supports(game),
         }
     }
 }
@@ -91,6 +99,7 @@ fn adapter_for(game: &str) -> Option<&'static EmulatorAdapter> {
     else if MELONDS.supported_game(game) { Some(&MELONDS) }
     else if DOLPHIN.supported_game(game) { Some(&DOLPHIN) }
     else if AZAHAR.supported_game(game) { Some(&AZAHAR) }
+    else if EDEN.supported_game(game) { Some(&EDEN) }
     else { None }
 }
 
@@ -120,7 +129,7 @@ fn chosen_path(directory: &Path, name: &str) -> Option<PathBuf> {
 /// `program` is the adapter name ("mGBA", "melonDS"); anything not named for it is refused.
 fn located_executable(chosen: &Path, program: &str) -> Result<PathBuf, String> {
     // Azahar's program inside its macOS app is named in lower case.
-    let inside = if program == "Azahar" { "azahar" } else { program };
+    let inside = match program { "Azahar" => "azahar", "Eden" => "eden", other => other };
     let exe = if chosen.extension().is_some_and(|e| e == "app") { chosen.join("Contents/MacOS").join(inside) } else { chosen.to_path_buf() };
     let name = exe.file_name().and_then(|n| n.to_str()).unwrap_or("").to_ascii_lowercase();
     // On Linux a program called exactly "dolphin" is KDE's file manager, not the emulator.
@@ -220,6 +229,15 @@ fn find_azahar() -> Option<(PathBuf, Vec<String>)> {
     (cfg!(target_os = "linux") && flatpak.is_file() && installed).then(|| (flatpak.to_path_buf(), vec!["run".into(), "org.azahar_emu.Azahar".into()]))
 }
 
+fn find_eden() -> Option<(PathBuf, Vec<String>)> {
+    let home = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_default();
+    let candidates: Vec<PathBuf> = if cfg!(target_os = "macos") {
+        vec!["/Applications/Eden.app/Contents/MacOS/eden".into(), home.join("Applications/Eden.app/Contents/MacOS/eden")]
+    } else if cfg!(windows) { vec![r"C:\Program Files\Eden\eden.exe".into()] }
+    else { ["/usr/bin/eden", "/usr/local/bin/eden"].map(PathBuf::from).to_vec() };
+    candidates.into_iter().find(|p| p.is_file()).map(|p| (p, Vec::new()))
+}
+
 pub(crate) fn validate_nds_header(header: &[u8; 0x160], file_size: u64) -> Result<(), String> {
     let mut crc = 0xffffu16;
     for &byte in &header[..0x15e] {
@@ -262,6 +280,7 @@ fn check_rom(path: &Path, game: &str) -> Result<&'static str, String> {
         }
         let metadata = std::fs::metadata(path).map_err(|e| format!("The game file could not be opened: {e}"))?;
         let limit = match adapter.kind {
+            EmulatorKind::Eden => eden::MAX_ROM,
             EmulatorKind::Dolphin => dolphin::MAX_DISC,
             EmulatorKind::Azahar => azahar::MAX_ROM,
             _ => 512 * 1024 * 1024,
@@ -284,6 +303,12 @@ fn check_rom(path: &Path, game: &str) -> Result<&'static str, String> {
             };
             if !matches { return Err(format!("The Nintendo DS game code {code} does not identify {game} (title: {title}).")); }
             return Ok("nds");
+        }
+        if adapter.kind == EmulatorKind::Eden {
+            // Encrypted: only the kind of file can be checked. What the game saves is what proves it.
+            let mut header = [0u8; 0x160];
+            std::fs::File::open(path).and_then(|mut f| f.read_exact(&mut header)).map_err(|e| format!("Could not read the Switch game file: {e}"))?;
+            return eden::format_of(&header).ok_or_else(|| "That is not a Switch .nsp or .xci game file.".into());
         }
         if adapter.kind == EmulatorKind::Azahar {
             let rom = read_3ds(path)?;
@@ -384,16 +409,64 @@ async fn launch_azahar(emulator: &Path, prefix: &[String], source: &Path, card: 
     }
 }
 
+/// Runs Atlas's private Eden. With no game it opens Eden by itself, for the player's setup.
+async fn launch_eden(emulator: &Path, source: Option<&Path>, card: &Path, data: &Path) -> Result<(), String> {
+    let (installed, data_folder) = (emulator.to_path_buf(), data.to_path_buf());
+    let (program, home) = tauri::async_runtime::spawn_blocking(move || eden::runtime(&data_folder, &installed))
+        .await.map_err(|e| e.to_string())??;
+    eden::point_at(data, card)?;
+    let mut command = tokio::process::Command::new(program);
+    if let Some(source) = source { command.args(EDEN.args(source, card)); }
+    match command.current_dir(&home).status().await {
+        Err(error) => Err(format!("Eden could not be started: {error}")),
+        Ok(status) if !status.success() => Err("Eden exited unsuccessfully. The session is kept for explicit recovery.".into()),
+        Ok(_) => Ok(()),
+    }
+}
+
+/// What Atlas's Eden still needs before it can play.
+#[tauri::command]
+pub fn eden_status(backend: tauri::State<'_, Backend>) -> Value {
+    let status = eden::status(&backend.directory);
+    json!({"keys": status.keys, "firmware": status.firmware, "profile": status.profile})
+}
+/// The player picks their own prod.keys; the page never sees a path or a key.
+#[tauri::command]
+pub async fn import_eden_keys(backend: tauri::State<'_, Backend>) -> Result<bool, String> {
+    let Some(file) = rfd::AsyncFileDialog::new().set_title("Choose prod.keys from your own console").pick_file().await else { return Ok(false) };
+    let _running = backend.playing.try_lock().map_err(|_| "Quit the running game first.")?;
+    eden::import_keys(&backend.directory, file.path())?;
+    Ok(true)
+}
+#[tauri::command]
+pub async fn import_eden_firmware(backend: tauri::State<'_, Backend>) -> Result<bool, String> {
+    let Some(folder) = rfd::AsyncFileDialog::new().set_title("Choose the folder of firmware files from your own console").pick_folder().await else { return Ok(false) };
+    let _running = backend.playing.try_lock().map_err(|_| "Quit the running game first.")?;
+    let (data, chosen) = (backend.directory.clone(), folder.path().to_path_buf());
+    tauri::async_runtime::spawn_blocking(move || eden::import_firmware(&data, &chosen)).await.map_err(|e| e.to_string())??;
+    Ok(true)
+}
+/// Opens Atlas's Eden without a game: to make its profile, map controls or install a game update.
+#[tauri::command]
+pub async fn open_eden(backend: tauri::State<'_, Backend>) -> Result<(), String> {
+    let (emulator, _) = EDEN.discover(&backend.directory).ok_or("Eden is not installed.")?;
+    let _running = backend.playing.try_lock().map_err(|_| "A game is already running.")?;
+    // Saves made while setting up go to a folder of their own, never into a playthrough.
+    launch_eden(&emulator, None, &backend.directory.join("emulators/eden/setup-saves"), &backend.directory).await
+}
+
 /// Emulators that keep saves on a card of their own: bring what they wrote back to `game.sav`.
 /// Each does nothing for a session that is not its own.
 fn bring_back(session: &Path) -> Result<(), String> {
     dolphin::collect(session)?;
-    azahar::collect(session)
+    azahar::collect(session)?;
+    eden::collect(session)
 }
 /// The session's save has been accepted into Atlas.
 fn accepted(session: &Path) {
     dolphin::clear(session);
     azahar::release(session);
+    eden::release(session);
 }
 
 async fn game_name(backend: &Backend, save_id: &str) -> Result<String, String> {
@@ -419,14 +492,16 @@ pub fn emulator_status(backend: tauri::State<'_, Backend>) -> Value {
 }
 
 /// Official download pages and Flathub ids. Atlas only links to them; the user installs.
-const DOWNLOADS: [(&str, &str, &str, &str); 4] = [
+const DOWNLOADS: [(&str, &str, &str, &str); 5] = [
     ("mGBA", "https://mgba.io/downloads.html", "io.mgba.mGBA", "Game Boy, Game Boy Color and Game Boy Advance: Red to Crystal, Ruby to Emerald."),
     ("melonDS", "https://melonds.kuribo64.net/downloads.php", "net.kuribo64.melonDS", "Nintendo DS: Diamond to Black 2 and White 2. Experimental in Atlas."),
     ("Dolphin", "https://dolphin-emu.org/download/", "org.DolphinEmu.dolphin-emu", "GameCube: Pokémon Colosseum and XD. Experimental in Atlas."),
     ("Azahar", "https://azahar-emu.org/", "org.azahar_emu.Azahar", "Nintendo 3DS: X to Ultra Moon, from your own decrypted game files. Experimental in Atlas."),
+    // No link: the player gets Eden themselves.
+    ("Eden", "", "", "Nintendo Switch: Let's Go to Legends: Z-A, with keys and firmware from your own console. Experimental in Atlas."),
 ];
 pub(crate) fn download_page(name: &str) -> Option<&'static str> {
-    DOWNLOADS.iter().find(|d| d.0 == name).map(|d| d.1)
+    DOWNLOADS.iter().find(|d| d.0 == name && !d.1.is_empty()).map(|d| d.1)
 }
 
 /// What the setup flow shows for each emulator: what it is for, whether Atlas finds it, where to get it,
@@ -444,6 +519,8 @@ pub(crate) fn setup_report(directory: &Path) -> Vec<Value> {
                 "Atlas has its own Dolphin settings folder and a memory card per session: your own Dolphin settings and cards are never read or changed."),
             EmulatorKind::Azahar => ("Starts from Azahar's default controls. Map a controller once in the Azahar window Atlas opens; it is kept for Atlas sessions. Quit Azahar when you finish.",
                 "Atlas runs its own copy of Azahar with its own settings and an SD card per playthrough: your own Azahar settings and saves are never read or changed. Atlas holds no keys; game files must already be decrypted."),
+            EmulatorKind::Eden => ("Starts from Eden's default controls. Open Eden from Settings to map a controller; it is kept for Atlas sessions. Quit Eden when you finish.",
+                "Atlas runs its own copy of Eden with its own settings and a save folder per playthrough. In Settings > Emulation, add prod.keys and firmware from your own console: Atlas copies them into that private Eden and never shares them."),
         };
         json!({
             "name": a.name, "purpose": purpose, "consoles": a.consoles, "extensions": a.extensions,
@@ -451,8 +528,8 @@ pub(crate) fn setup_report(directory: &Path) -> Vec<Value> {
             "path": found.as_ref().map(|(p, args)| if args.is_empty() { p.display().to_string() } else { "Flatpak".into() }),
             "located": chosen_path(directory, a.name).is_some(),
             "downloadUrl": url, "flatpak": flatpak,
-            // Dolphin and Azahar are installed by the player; Atlas only links to them.
-            "downloadable": !matches!(a.kind, EmulatorKind::Dolphin | EmulatorKind::Azahar),
+            // Dolphin, Azahar and Eden are installed by the player.
+            "downloadable": !matches!(a.kind, EmulatorKind::Dolphin | EmulatorKind::Azahar | EmulatorKind::Eden),
             // Every adapter asks for fullscreen.
             "fullscreen": true,
             "controller": controller, "isolation": isolation,
@@ -618,13 +695,16 @@ pub async fn play(backend: tauri::State<'_, Backend>, save_id: String) -> Result
     let disc = if adapter.kind == EmulatorKind::Dolphin { Some(read_disc(&source)?) } else { None };
     let cartridge = if adapter.kind == EmulatorKind::Azahar { Some(read_3ds(&source)?) } else { None };
     let _running = backend.playing.try_lock().map_err(|_| "A game is already running.")?;
+    if adapter.kind == EmulatorKind::Eden { eden::ready(&backend.directory)?; }
 
     let session = call(&backend, "session_start", json!({"saveId": save_id})).await?;
     let folder = PathBuf::from(session["folder"].as_str().ok_or("The game session could not be prepared.")?);
-    let card = azahar::card_for(&backend.directory, &save_id);
+    let card = if adapter.kind == EmulatorKind::Eden { eden::card_for(&backend.directory, &save_id) }
+        else { azahar::card_for(&backend.directory, &save_id) };
     let prepared = match (&disc, &cartridge) {
         (Some(disc), _) => dolphin::prepare(&folder, &disc.code),
         (_, Some(rom)) => azahar::prepare(&folder, &card, rom.title),
+        _ if adapter.kind == EmulatorKind::Eden => eden::prepare(&backend.directory, &folder, &card, Some(&game)),
         _ => Ok(()),
     };
     if let Err(error) = prepared {
@@ -635,6 +715,7 @@ pub async fn play(backend: tauri::State<'_, Backend>, save_id: String) -> Result
     let launched = match adapter.kind {
         EmulatorKind::Dolphin => launch_dolphin(&emulator, &prefix, &source, &folder, &backend.directory).await,
         EmulatorKind::Azahar => launch_azahar(&emulator, &prefix, &source, &card, &backend.directory).await,
+        EmulatorKind::Eden => launch_eden(&emulator, Some(&source), &card, &backend.directory).await,
         _ => launch(adapter, &emulator, &prefix, &source, &folder, &game, extension).await,
     };
     // Other emulators' failures keep the session open for explicit recovery; mGBA's save is always checked.
@@ -662,6 +743,7 @@ pub async fn play_new(backend: tauri::State<'_, Backend>, game_id: String) -> Re
     let source = registered.path().to_path_buf();
     let extension = check_rom(&source, game)?;
     let _running = backend.playing.try_lock().map_err(|_| "A game is already running.")?;
+    if adapter.kind == EmulatorKind::Eden { eden::ready(&backend.directory)?; }
     let started = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0);
     let folder = backend.directory.join("new-games").join(format!("{}-{started}", &registered.id()[..12]));
     fs::create_dir_all(&folder).map_err(|e| format!("The new game folder could not be created: {e}"))?;
@@ -678,6 +760,13 @@ pub async fn play_new(backend: tauri::State<'_, Backend>, game_id: String) -> Re
         azahar::prepare(&folder, &card, read_3ds(&source)?.title)?;
         launch_azahar(&emulator, &prefix, &source, &card, &backend.directory).await?;
         azahar::collect(&folder)?;
+    } else if adapter.kind == EmulatorKind::Eden {
+        let card = folder.join("switch");
+        eden::prepare(&backend.directory, &folder, &card, None)?;
+        launch_eden(&emulator, Some(&source), &card, &backend.directory).await?;
+        eden::collect(&folder)?;
+        // Names with a colon are not file names everywhere.
+        save_name = format!("{}.sav", game.replace(':', ""));
     } else {
         launch(adapter, &emulator, &prefix, &source, &folder, game, extension).await?;
     }
@@ -718,6 +807,7 @@ pub async fn discard_session(backend: tauri::State<'_, Backend>, save_id: String
     let state = call(&backend, "session_discard", json!({"saveId": save_id})).await?;
     dolphin::set_aside(&folder)?;
     azahar::release(&folder);
+    eden::release(&folder);
     Ok(state)
 }
 
@@ -882,6 +972,37 @@ mod tests {
         bring_back(&session).unwrap();
         assert_eq!(std::fs::read(session.join("game.sav")).unwrap(), vec![2u8; 0x65600]);
         assert!(data.join("emulators/azahar").is_dir());
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    /// A stand-in program plays Eden's part: it reads the save folder from the private settings.
+    #[cfg(unix)]
+    #[test]
+    fn an_eden_session_runs_on_the_playthroughs_folder_and_returns_the_save() {
+        use std::os::unix::fs::PermissionsExt;
+        let root = std::env::temp_dir().join(format!("atlas-switch-run-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let (session, data) = (root.join("sessions/one"), root.join("data"));
+        std::fs::create_dir_all(&session).unwrap();
+        let card = eden::card_for(&data, "one");
+        let rom = root.join("Pokemon Violet.xci");
+        let mut header = vec![0u8; 0x200];
+        header[0x100..0x104].copy_from_slice(b"HEAD");
+        std::fs::write(&rom, header).unwrap();
+        assert_eq!(adapter_for("Violet").unwrap().kind, EmulatorKind::Eden);
+        assert_eq!(adapter_for("Legends: Arceus").unwrap().kind, EmulatorKind::Eden);
+        assert_eq!(check_rom(&rom, "Violet").unwrap(), "xci");
+        eden::tests::set_up(&data);
+        std::fs::write(session.join("game.sav"), [1u8; 64]).unwrap();
+        std::fs::write(root.join("played"), [2u8; 64]).unwrap();
+        let program = root.join("Eden.app/Contents/MacOS/eden");
+        std::fs::create_dir_all(program.parent().unwrap()).unwrap();
+        std::fs::write(&program, format!("#!/bin/sh\ncard=$(sed -n 's/^save_directory=//p' user/config/qt-config.ini)\n[ \"$2\" = -g ] && cp '{}' \"$(find \"$card\" -name main)\"\n", root.join("played").display())).unwrap();
+        std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).unwrap();
+        eden::prepare(&data, &session, &card, Some("Violet")).unwrap();
+        tauri::async_runtime::block_on(launch_eden(&program, Some(&rom), &card, &data)).unwrap();
+        bring_back(&session).unwrap();
+        assert_eq!(std::fs::read(session.join("game.sav")).unwrap(), [2u8; 64]);
         std::fs::remove_dir_all(root).unwrap();
     }
 

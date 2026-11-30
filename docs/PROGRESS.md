@@ -1,5 +1,27 @@
 # Progress
 
+## Handoff: Eden adapter for the Switch games (2026-11-28, experimental)
+
+**Branch:** `feature/eden`, cut from `main` after pull request 12. Pushed, not merged, no pull request. Worktree used: `.local/worktrees/emulator-expansion`.
+
+**Done.** Owner decision: the player may add keys and firmware from their own console. Atlas runs a private Eden (copy of the app on macOS and Windows; its own folder on Linux) under the Atlas data folder. Settings > Emulation has Add keys (`prod.keys`, plus `title.keys` beside it), Add firmware (folder of `.nca`), and Open Eden (makes the profile; map controls; install game updates). Keys and firmware are only copied there: never downloaded, shown, logged, exported or synced. Atlas neither links to nor downloads Eden. Each playthrough has its own save folder; the main save file goes in before play and returns through the usual session checks. Covers Let's Go, Sword/Shield, BD/SP, Legends: Arceus, Scarlet/Violet and Z-A. Switch game files cannot be read inside, so `.nsp`/`.xci` are recognised by game name or title ID in the file name; a new game is confirmed by which title saves.
+
+Files: `apps/desktop/src-tauri/src/{eden.rs,launcher.rs,azahar.rs,game_library.rs,setup.rs,main.rs}`, `apps/desktop/src/{games.ts,api.ts,App.tsx,screens/{EdenSetup,Preferences,AddGame,Library,Setup}.tsx}` and tests.
+
+**Verified:** `npm run verify` (interface 34, host 49, iPhone host 27, Rust 50), generated stand-ins only, including a stand-in program in place of Eden.
+
+**Not verified:**
+- Eden has never been run with this: no launch, keys, firmware, profile, save loading, new game, controls or gameplay, on any system. The screens were not looked at.
+- Title IDs for Sword and Violet are from memory; Shield was confirmed on Nintendo's shop page, the rest from a summarised reading of switchbrew's title list.
+- Save file names (`savedata.bin`, `SaveData.bin`, `main`) are not checked against a running game. Games with backup files keep them in the playthrough folder; Atlas manages only the main file.
+- Transfers for Switch games: only Brilliant Diamond has generated-save coverage.
+- iPhone: the Switch row is hidden by the existing filter, but the iPhone app was not built.
+- Nintendo had Eden's GitHub releases repository taken down (DMCA, 2026). Review before wider distribution.
+
+Eden facts used (read from source tag `v0.2.1`, git.eden-emu.dev): portable `user` folder beside the program or in the working directory (macOS changes to the app's folder); `config/qt-config.ini` `[Data%20Storage] save_directory`; saves at `<save_directory>/user/save/0000000000000000/<profile id reversed, hex>/<title id>/`; profile in `nand/system/save/8000000000000010/su/avators/profiles.dat`; firmware in `nand/system/Contents/registered`; arguments `-f -g <game>`.
+
+**Next step for Eden compatibility:** the owner runs it once on macOS with their own keys, firmware and one game, using a copy of a save: Add keys, Add firmware, Open Eden and quit, then Start New Game and, separately, an imported save. Check that the save appears where `eden.rs` expects it. Fix from what is seen, confirm the Sword and Violet title IDs, then record the steps in `EMULATOR_MANUAL_TESTS.md` and update `UPSTREAM.md`, `SECURITY.md`, `COMPATIBILITY.md`, `ROADMAP.md` and `README.md`, which have **not** been updated for Eden yet.
+
 ## Dolphin, Azahar and the iPhone app combined (2026-11-28)
 
 `main` (pull request 11) merged into `feature/ios-app` before merging pull request 10. On iPhone the GameCube and 3DS rows are hidden and their saves read "Play not on iPhone yet". Verified: `npm run verify` (interface 32/32, host 49/49, iPhone host 27/27, Rust 44/44) and catalog 3/3. The iPhone app itself was not rebuilt or run after combining.
