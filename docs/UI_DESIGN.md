@@ -1,5 +1,9 @@
 # Production interface direction
 
+## Atlas OS: console home menu (2026-11-29, supersedes conflicting text below)
+
+The owner said the sidebar design "reeks of AI" and asked for a console operating system feel, more playful and colourful. The sidebar is replaced by a status bar (logo, current section, sync, clock) and a floating dock of round section bubbles, each section with its own colour; L1/R1 still step through the sections. Home is a console home menu: a spotlight banner for the game under the pointer, focus or controller, a carousel of large game tiles, round action bubbles, and the Bank meadow. The wallpaper takes the selected game's colour on Home and the section colour elsewhere. Type is Nunito (bundled, OFL). `DESIGN.md` has the details.
+
 ## Production direction (2026-11-28, supersedes conflicting text below)
 
 The owner's wireframe (`assets/atlas wireframe ui ex.png`) and production directive replace the sidebar-free rule: Atlas uses a compact sidebar with Home, Games, Pokémon, Transfer, LivingDex, Events, Activity and Settings. Influences: Pokémon HOME (storage), Playnite (library), Apple Arcade (artwork), EmuDeck (setup). The visual world is "Trainer's PC" in `DESIGN.md`. Wireframe games, Pokémon and statistics are illustrative only. Keyboard, controller (L1/R1 step through sections), touch, light/dark/system and reduced motion remain required.

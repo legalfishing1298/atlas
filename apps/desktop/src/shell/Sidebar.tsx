@@ -1,27 +1,40 @@
 import { ArrowLeftRight, BookOpen, CloudOff, Gamepad2, Gift, History, House, Settings } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { PokeBall } from '../art';
 
 export type Section = 'home' | 'games' | 'pokemon' | 'transfer' | 'livingdex' | 'events' | 'activity' | 'settings';
-/** Sidebar order; L1 and R1 on a controller step through it. */
+/** Dock order; L1 and R1 on a controller step through it. */
 export const SECTIONS: readonly (readonly [Section, string, ReactNode, string?])[] = [
-  ['home', 'Home', <House key="i" />], ['games', 'Games', <Gamepad2 key="i" />], ['pokemon', 'Pokémon', <PokeBall key="i" size={19} />],
+  ['home', 'Home', <House key="i" />], ['games', 'Games', <Gamepad2 key="i" />], ['pokemon', 'Pokémon', <PokeBall key="i" size={22} />],
   ['transfer', 'Transfer', <ArrowLeftRight key="i" />], ['livingdex', 'LivingDex', <BookOpen key="i" />],
   ['events', 'Events', <Gift key="i" />], ['activity', 'Activity', <History key="i" />], ['settings', 'Settings', <Settings key="i" />],
 ];
 
+function Clock() {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => { const t = setInterval(() => setNow(new Date()), 15_000); return () => clearInterval(t); }, []);
+  return <time className="clock" dateTime={now.toISOString()}>{now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</time>;
+}
+
+/** The console shell: a status bar along the top and a dock of section bubbles along the bottom. */
 export function Sidebar({ current, go }: { current: Section | undefined; go: (s: Section) => void }) {
   const [cloud, setCloud] = useState(false);
-  return <header className="side">
-    <button className="brand" aria-label="Atlas home" onClick={() => go('home')}><img src="/atlas-logo.png" alt="" /><span>Atlas</span></button>
-    <nav aria-label="Sections">{SECTIONS.map(([id, label, icon, note]) =>
+  const title = SECTIONS.find(([id]) => id === current)?.[1];
+  return <>
+    <header className="statusbar">
+      <button className="brand" aria-label="Atlas home" onClick={() => go('home')}><img src="/atlas-logo.png" alt="" /><span>Atlas</span></button>
+      {title && current !== 'home' && <span className="where" aria-hidden="true">{title}</span>}
+      <span className="spacer" />
+      <div className="sync">
+        <button aria-label="Sync status" aria-expanded={cloud} onClick={() => setCloud(!cloud)}><CloudOff size={16} /><span className="label">This device only</span></button>
+        {cloud && <p className="popover" role="status">Saved on this device only. Google Drive sync isn’t available yet.</p>}
+      </div>
+      <Clock />
+    </header>
+    <nav className="dock" aria-label="Sections">{SECTIONS.map(([id, label, icon, note]) =>
       <button key={id} className={`nav-${id}`} title={note ? `${label} (${note.toLowerCase()})` : label} aria-label={label}
         aria-current={current === id ? 'page' : undefined} onClick={() => go(id)}>
-        {icon}<span className="label">{label}</span>{note && <small>{note}</small>}
+        <span className="bubble">{icon}</span><span className="label">{label}</span>
       </button>)}</nav>
-    <div className="sync">
-      <button aria-label="Sync status" aria-expanded={cloud} onClick={() => setCloud(!cloud)}><CloudOff size={17} /><span className="label">This device only</span></button>
-      {cloud && <p className="popover" role="status">Saved on this device only. Google Drive sync isn’t available yet.</p>}
-    </div>
-  </header>;
+  </>;
 }

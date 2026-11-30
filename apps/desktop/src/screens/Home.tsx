@@ -1,4 +1,4 @@
-import { ArrowLeftRight, ChevronRight, Play, Plus } from 'lucide-react';
+import { ArrowLeftRight, ChevronRight, Download, Play, Plus } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import type { BankEntry, GameFile, LibraryGame, Save, State } from '../api';
 import { Cover, daytime, gameVars, Handheld, Mascot, PokeBall, Scene, useGameArt } from '../art';
@@ -43,12 +43,13 @@ export function Hero({ game, label, children, extra }: { game: string | null | u
   </section>;
 }
 
-export function GameTile({ save, saves, file, emulator, open }: {
-  save: Save; saves: Save[]; file?: GameFile; emulator: Emulators; open: (id: string) => void;
+export function GameTile({ save, saves, file, emulator, open, select, selected }: {
+  save: Save; saves: Save[]; file?: GameFile; emulator: Emulators; open: (id: string) => void; select?: () => void; selected?: boolean;
 }) {
   const twin = saves.filter(s => s.game === save.game).length > 1;
   const line = status(save, file, emulator);
-  return <button className="tile-game" onClick={() => open(save.id)} aria-label={`${save.game}, ${save.name}, ${line}`}>
+  return <button className={selected ? 'tile-game selected' : 'tile-game'} onClick={() => open(save.id)} onMouseEnter={select} onFocus={select}
+    aria-label={`${save.game}, ${save.name}, ${line}`} style={gameVars(save.game)}>
     <Cover game={save.game} />
     <span className="name">{save.game}{twin && <em> · {save.name}</em>}</span>
     <small>{CONSOLE_NAMES[consoleOf(save.game)]}</small>
@@ -56,10 +57,11 @@ export function GameTile({ save, saves, file, emulator, open }: {
   </button>;
 }
 
-export function RomTile({ rom, emulator, open }: { rom: LibraryGame; emulator: Emulators; open: (id: string) => void }) {
+export function RomTile({ rom, emulator, open, select, selected }: { rom: LibraryGame; emulator: Emulators; open: (id: string) => void; select?: () => void; selected?: boolean }) {
   const line = newGameStatus(rom, emulator);
   const name = rom.game ?? rom.title;
-  return <button className="tile-game" onClick={() => open(rom.id)} aria-label={`${name}, new game, ${line}`}>
+  return <button className={selected ? 'tile-game selected' : 'tile-game'} onClick={() => open(rom.id)} onMouseEnter={select} onFocus={select}
+    aria-label={`${name}, new game, ${line}`} style={gameVars(name)}>
     <Cover game={name} />
     <span className="name">{name}</span>
     <small>{rom.console}</small>
@@ -73,60 +75,59 @@ export function Home({ state, files, newGames, emulator, play, openGame, openNew
   openGames: () => void; openTransfer: () => void; openPokemon: () => void;
 }) {
   const games = byRecency(state.saves, files);
+  // Like a console's home menu: pointing at a game (hover, focus or a controller) brings it into the spotlight.
   const [pick, setPick] = useState<string>();
-  const featured = games.find(g => g.id === pick) ?? games[0];
-  const fresh = newGames[0];
+  const featured = games.find(g => g.id === pick) ?? (newGames.some(g => g.id === pick) ? undefined : games[0]);
+  const fresh = newGames.find(g => g.id === pick) ?? (featured ? undefined : newGames[0]);
   if (!featured && !fresh) return <InsertGame busy={busy} addGame={addGame} importSave={importSave} />;
   const file = featured && files[featured.id];
   const ready = !!file?.found && !featured?.session;
-  const trainer = featured?.trainer?.trim();
-  const arrivals: BankEntry[] = [...state.bank.entries].sort((a, b) => b.addedUtc?.localeCompare(a.addedUtc ?? '') ?? 0).slice(0, 12);
-  const look = lookFor(featured?.game ?? fresh?.game ?? fresh?.title);
-  const dots = games.length > 1 && <div className="dots" role="group" aria-label="Recent playthroughs">{games.slice(0, 5).map(g =>
-    <button key={g.id} aria-label={`Feature ${g.name}`} aria-pressed={g.id === featured?.id} onClick={() => setPick(g.id)} />)}</div>;
-  return <div className="home" style={gameVars(featured?.game ?? fresh?.game ?? fresh?.title)}>
-    {featured ? <Hero game={featured.game} label="Featured" extra={dots}>
+  const trainer = (featured ?? games[0])?.trainer?.trim();
+  const arrivals: BankEntry[] = [...state.bank.entries].sort((a, b) => b.addedUtc?.localeCompare(a.addedUtc ?? '') ?? 0).slice(0, 14);
+  const spot = featured?.game ?? fresh?.game ?? fresh?.title;
+  const look = lookFor(spot);
+  return <div className="home" style={gameVars(spot)}>
+    {featured ? <Hero game={featured.game} label="Featured">
       <p className="hero-greeting">{GREETINGS[daytime()]}, {trainer || 'Trainer'}</p>
-      <h1>{featured.game}</h1>
+      <h1 key={featured.id} className="pop-in">{featured.game}</h1>
       <p>{[featured.name, look.region, status(featured, file, emulator)].filter(Boolean).join(' · ')}</p>
       <div className="actions">
         <button className="hero-main" disabled={busy} onClick={() => (ready ? play(featured) : openGame(featured.id))}>
-          {ready ? <><Play size={15} fill="currentColor" /> Play</> : 'Set Up'}
+          {ready ? <><Play size={16} fill="currentColor" /> Play</> : 'Set Up'}
         </button>
         <button className="hero-alt" onClick={() => openGame(featured.id)}>View Game</button>
       </div>
-    </Hero> : <Hero game={fresh!.game ?? fresh!.title} label="Featured">
-      <p className="hero-greeting">{GREETINGS[daytime()]}, Trainer</p>
-      <h1>{fresh!.game ?? fresh!.title}</h1>
+    </Hero> : <Hero game={spot} label="Featured">
+      <p className="hero-greeting">{GREETINGS[daytime()]}, {trainer || 'Trainer'}</p>
+      <h1 key={fresh!.id} className="pop-in">{spot}</h1>
       <p>{fresh!.console} · {newGameStatus(fresh!, emulator)}</p>
       <div className="actions"><button className="hero-main" onClick={() => openNewGame(fresh!.id)}>View Game</button></div>
     </Hero>}
 
-    <div className="home-grid">
-      <section className="home-library" aria-labelledby="library-title">
-        <div className="section-head"><h2 id="library-title">Your Library</h2><button className="link" onClick={openGames}>See all <ChevronRight size={15} /></button></div>
-        <div className="shelf-grid">
-          {games.map(g => <GameTile key={g.id} save={g} saves={games} file={files[g.id]} emulator={emulator} open={openGame} />)}
-          {newGames.map(g => <RomTile key={g.id} rom={g} emulator={emulator} open={openNewGame} />)}
-          <button className="tile-game add" disabled={busy} onClick={addGame} aria-label="Add a game"><span className="cover"><Plus size={30} /></span><span className="name">Add Game</span></button>
-        </div>
-      </section>
+    <section className="carousel" aria-labelledby="library-title">
+      <div className="section-head"><h2 id="library-title">Your Library</h2><button className="link" onClick={openGames}>See all <ChevronRight size={15} /></button></div>
+      <div className="shelf">
+        {games.map(g => <GameTile key={g.id} save={g} saves={games} file={files[g.id]} emulator={emulator} open={openGame}
+          select={() => setPick(g.id)} selected={g.id === featured?.id} />)}
+        {newGames.map(g => <RomTile key={g.id} rom={g} emulator={emulator} open={openNewGame} select={() => setPick(g.id)} selected={g.id === fresh?.id} />)}
+        <button className="tile-game add" disabled={busy} onClick={addGame} aria-label="Add a game"><span className="cover"><Plus size={34} /></span><span className="name">Add Game</span></button>
+      </div>
+    </section>
 
-      <aside className="home-side">
-        <section className="bank-card" aria-labelledby="arrivals-title">
-          <div className="section-head"><h2 id="arrivals-title">Atlas Bank</h2><button className="link" onClick={openPokemon}>{arrivals.length ? `All ${state.bank.entries.length}` : 'Open'} <ChevronRight size={15} /></button></div>
-          {arrivals.length > 0
-            ? <div className="meadow">{arrivals.map(e => <button key={e.id} className="friend" onClick={openPokemon}
-              aria-label={`${e.nickname?.trim() || e.speciesName}, level ${e.level}`} title={`${e.nickname?.trim() || e.speciesName} · Lv. ${e.level} · from ${e.sourceName}`}>
-              <Sprite box look={e} />{e.shiny && <Shiny />}</button>)}</div>
-            : <p className="muted">There’s room for another friend. Move Pokémon here from a save.</p>}
-        </section>
-        <div className="quick">
-          <button className="q-transfer" onClick={openTransfer}><ArrowLeftRight /><span><strong>Move Pokémon</strong><small>Saves and the Bank</small></span></button>
-          <button className="q-bank" onClick={openPokemon}><PokeBall size={22} /><span><strong>Your Pokémon</strong><small>{state.bank.entries.length ? `${state.bank.entries.length} in the Bank` : 'Boxes and profiles'}</small></span></button>
-          <button className="q-import" disabled={busy} onClick={importSave}><Plus /><span><strong>Import a save</strong><small>Continue where you left off</small></span></button>
-        </div>
-      </aside>
+    <div className="home-row">
+      <div className="bubbles">
+        <button className="b-transfer" onClick={openTransfer} aria-label="Move Pokémon"><span className="bubble"><ArrowLeftRight /></span><span>Move Pokémon</span></button>
+        <button className="b-bank" onClick={openPokemon} aria-label="Your Pokémon"><span className="bubble"><PokeBall size={26} /></span><span>Your Pokémon</span></button>
+        <button className="b-import" disabled={busy} onClick={importSave} aria-label="Import a save"><span className="bubble"><Download /></span><span>Import Save</span></button>
+      </div>
+      <section className="meadow-card" aria-labelledby="arrivals-title">
+        <div className="section-head"><h2 id="arrivals-title">Atlas Bank</h2><button className="link" onClick={openPokemon}>{arrivals.length ? `All ${state.bank.entries.length}` : 'Open'} <ChevronRight size={15} /></button></div>
+        {arrivals.length > 0
+          ? <div className="meadow">{arrivals.map((e, i) => <button key={e.id} className="friend" onClick={openPokemon} style={{ animationDelay: `${(i % 7) * 0.35}s` }}
+            aria-label={`${e.nickname?.trim() || e.speciesName}, level ${e.level}`} title={`${e.nickname?.trim() || e.speciesName} · Lv. ${e.level} · from ${e.sourceName}`}>
+            <Sprite box look={e} />{e.shiny && <Shiny />}</button>)}</div>
+          : <p className="muted">There’s room for another friend. Move Pokémon here from a save.</p>}
+      </section>
     </div>
   </div>;
 }

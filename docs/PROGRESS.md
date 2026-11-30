@@ -1,5 +1,15 @@
 # Progress
 
+## Atlas OS: console-style interface (2026-11-29)
+
+Branch `claude/console-ui` (from `main`). Owner: the interface "reeks of AI"; make it feel like a console's OS, more playful and colourful. The sidebar became a status bar with a clock and a floating dock of coloured section bubbles; every section has its own colour on the wallpaper, title, tabs, chips and boxes; Home became a console home menu (spotlight follows the game you point at, game carousel, action bubbles, Bank meadow); Nunito is bundled as the interface font. No behaviour changed: same sections, names, controller L1/R1 and data.
+
+Files: `apps/desktop/src/{styles.css,main.tsx,App.tsx,shell/Sidebar.tsx,screens/Home.tsx}`, `apps/desktop/package.json`, `package-lock.json`, `docs/{DESIGN.md,UI_DESIGN.md,THIRD_PARTY_NOTICES.md}`.
+
+Verified: interface tests 43/43 (a first run failed the two melonDS setup tests, the same flake noted below; the re-run passed); Home, Games, Pokémon and Transfer at 1280x800 light and dark and Home at 700px in a browser with stand-in data. **Not verified:** the native app, Steam Deck/controller focus on the new dock and carousel, iPhone safe areas, and inner screens (game page, profile, setup, settings, events) were only covered by the shared styles, not looked at. `npm run verify` not run (interface-only change).
+
+Next: owner looks at it in the app; then polish the inner screens in the same style.
+
 ## Event Center: historical ticket events (2026-11-29)
 
 Branch `claude/event-center` (from `main`). The owner asked for the Event Center, which starts roadmap item 11.
