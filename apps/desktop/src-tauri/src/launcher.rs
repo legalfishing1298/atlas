@@ -440,11 +440,20 @@ pub async fn import_eden_keys(backend: tauri::State<'_, Backend>) -> Result<bool
     Ok(true)
 }
 #[tauri::command]
-pub async fn import_eden_firmware(backend: tauri::State<'_, Backend>) -> Result<bool, String> {
-    let Some(folder) = rfd::AsyncFileDialog::new().set_title("Choose the folder of firmware files from your own console").pick_folder().await else { return Ok(false) };
+pub async fn import_eden_firmware(backend: tauri::State<'_, Backend>, zip: Option<bool>) -> Result<bool, String> {
+    let zip = zip == Some(true);
+    let dialog = rfd::AsyncFileDialog::new();
+    // System dialogs can't offer "a folder or a .zip" at once, so the page asks which.
+    let chosen = if zip {
+        dialog.set_title("Choose a .zip of the firmware from your own console").add_filter("Zip", &["zip"]).pick_file().await
+    } else {
+        dialog.set_title("Choose the folder of firmware files from your own console").pick_folder().await
+    };
+    let Some(chosen) = chosen else { return Ok(false) };
     let _running = backend.playing.try_lock().map_err(|_| "Quit the running game first.")?;
-    let (data, chosen) = (backend.directory.clone(), folder.path().to_path_buf());
-    tauri::async_runtime::spawn_blocking(move || eden::import_firmware(&data, &chosen)).await.map_err(|e| e.to_string())??;
+    let (data, chosen) = (backend.directory.clone(), chosen.path().to_path_buf());
+    let import = if zip { eden::import_firmware_zip } else { eden::import_firmware };
+    tauri::async_runtime::spawn_blocking(move || import(&data, &chosen)).await.map_err(|e| e.to_string())??;
     Ok(true)
 }
 /// Opens Atlas's Eden without a game: to make its profile, map controls or install a game update.
@@ -593,6 +602,13 @@ pub async fn choose_rom(backend: tauri::State<'_, Backend>, save_id: String) -> 
         return Ok(false);
     };
     check_rom(file.path(), &game)?;
+    // The chosen file also joins the library, as on iPhone. A library that already holds another file of
+    // this game keeps it (one file per game); the save still plays from the one chosen here.
+    let chosen = file.path().to_path_buf();
+    if let Ok(Ok(entry)) = tauri::async_runtime::spawn_blocking(move || crate::game_library::inspect(&chosen)).await {
+        let _guard = backend.gate.lock().await;
+        let _ = crate::game_library::register(&backend.directory, entry);
+    }
     let mut games = load_games(&backend.directory);
     let path = file.path().to_str().ok_or("That folder name is not supported.")?.to_owned();
     games.entry(save_id).or_default().path = path;
@@ -790,7 +806,7 @@ pub async fn play_new(backend: tauri::State<'_, Backend>, game_id: String) -> Re
     }
     let _ = fs::remove_dir_all(folder.join("runtime"));
     let save = folder.join("game.sav");
-    if !fs::metadata(&save).is_ok_and(|m| m.is_file() && m.len() > 0) {
+    if !fs::metadata(&save).is_ok_and(|m| m.is_file() && m.len() > 0) || is_blank(&save) {
         let _ = fs::remove_dir_all(&folder);
         return Ok(json!({"outcome": "none"}));
     }
@@ -798,6 +814,13 @@ pub async fn play_new(backend: tauri::State<'_, Backend>, game_id: String) -> Re
     let save_name = crate::new_games::save_name(registered.console(), game);
     let review = crate::stage_import(&backend, save, save_name, Some(source)).await?;
     Ok(json!({"outcome": "saved", "import": review}))
+}
+
+/// Save memory the game never wrote: still erased flash (0xFF) or zeroed SRAM (as on iPhone).
+fn is_blank(save: &Path) -> bool {
+    // No real save is anywhere near this large and uniform; larger files are left for the host to judge.
+    if !fs::metadata(save).is_ok_and(|m| m.len() <= 16 * 1024 * 1024) { return false; }
+    fs::read(save).is_ok_and(|b| b.iter().all(|&v| v == 0xFF) || b.iter().all(|&v| v == 0))
 }
 
 /// For a session left open by a crash, or one whose save was refused.
@@ -882,6 +905,16 @@ mod tests {
         assert!(config.starts_with(&root));
         std::fs::remove_dir_all(root).unwrap();
     }
+    #[test]
+    fn only_untouched_save_memory_is_blank() {
+        let file = std::env::temp_dir().join(format!("atlas-blank-{}", std::process::id()));
+        for (bytes, blank) in [(vec![0xFF; 64], true), (vec![0; 64], true), (vec![0xFF, 0, 1], false)] {
+            fs::write(&file, bytes).unwrap();
+            assert_eq!(is_blank(&file), blank);
+        }
+        fs::remove_file(file).unwrap();
+    }
+
     #[test]
     fn saves_match_their_game_by_name() {
         assert!(same_game("FireRed / LeafGreen", "LeafGreen"));

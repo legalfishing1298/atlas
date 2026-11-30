@@ -14,7 +14,7 @@ const DEVICES: [Device, string, ReactNode][] = [
 ];
 const STEPS = ['Device', 'Emulators', 'Games and saves', 'Done'];
 
-/** How to install an emulator on the chosen device. Atlas itself installs nothing. */
+/** How to install an emulator on the chosen device. */
 function installHint(device: Device, e: SetupEmulator) {
   if (e.downloadable === false) return 'Install it yourself, then use Locate….';
   if ((device === 'deck' || device === 'linux') && e.flatpak) return `Press Download: Atlas runs flatpak install flathub ${e.flatpak}.`;
@@ -101,6 +101,9 @@ export function Setup({ reviewSave, added, done }: {
     <ol className="steps" aria-label="Setup steps">{STEPS.map((s, i) =>
       <li key={s} aria-current={i === step ? 'step' : undefined} className={i < step ? 'past' : undefined}>{s}</li>)}</ol>
     {error && <p role="alert" className="error">{error}</p>}
+    {!status && (busy
+      ? <p role="status">Checking setup…</p>
+      : <div><button onClick={() => run(refresh)}>Retry setup check</button></div>)}
     {notice && <p role="status" className="muted">{notice}</p>}
 
     {step === 0 && <section>
@@ -190,7 +193,7 @@ export function Setup({ reviewSave, added, done }: {
     <nav className="wizard-nav">
       {step > 0 && <button className="pill" disabled={busy} onClick={() => setStep(step - 1)}><ArrowLeft size={15} /> Back</button>}
       {step < 3
-        ? <button className="pill primary" disabled={busy} onClick={() => { setNotice(''); setError(''); setStep(step + 1); }}>Next <ArrowRight size={15} /></button>
+        ? <button className="pill primary" disabled={busy || !status} onClick={() => { setNotice(''); setError(''); setStep(step + 1); }}>Next <ArrowRight size={15} /></button>
         : <button className="pill primary" disabled={busy} onClick={() => run(async () => { await finishSetup(); done(); })}>Finish setup</button>}
     </nav>
   </div>;

@@ -126,7 +126,8 @@ export const locateEmulator = (name: SetupEmulator['name']) => invoke<boolean>('
 export type EdenStatus = { keys: boolean; firmware: number; profile: boolean; firmwareVersion?: string };
 export const edenStatus = () => invoke<EdenStatus>('eden_status');
 export const importEdenKeys = () => invoke<boolean>('import_eden_keys');
-export const importEdenFirmware = () => invoke<boolean>('import_eden_firmware');
+/** `zip` picks a .zip instead of a folder (desktop; the iPhone picker offers both at once). */
+export const importEdenFirmware = (zip = false) => invoke<boolean>('import_eden_firmware', { zip });
 export const openEden = () => invoke<void>('open_eden');
 
 /** First-run setup. The host finds emulators and lists what a chosen folder holds; it installs and adds nothing by itself. */
