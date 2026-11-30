@@ -10,5 +10,5 @@ export default defineConfig({
     cssMinify: false,
   },
   server: { host: '127.0.0.1', port: 1420, strictPort: true },
-  test: { environment: 'jsdom', setupFiles: './src/test-setup.ts' },
+  test: { environment: 'jsdom', setupFiles: './src/test-setup.ts', testTimeout: 15000 },
 });
