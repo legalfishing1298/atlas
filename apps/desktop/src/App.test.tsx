@@ -248,6 +248,8 @@ it('installs every missing emulator from one confirmation', async () => {
   vi.mocked(downloadEmulator).mockRejectedValueOnce('Offline.').mockResolvedValue({ installed: true, message: 'Eden is installed.' });
   render(<App />);
   await screen.findByRole('heading', { name: 'Set up Atlas' });
+  // Next stays disabled until the emulator list has loaded.
+  await waitFor(() => expect(screen.getByRole('button', { name: /Next/ })).toBeEnabled());
   fireEvent.click(screen.getByRole('button', { name: /Next/ }));
   fireEvent.click(await screen.findByRole('button', { name: 'Install all (2)' }));
   expect(await screen.findByRole('dialog', { name: 'Install 2 emulators' })).toBeInTheDocument();
@@ -296,7 +298,8 @@ it('first run guides setup and adds nothing until the user confirms each game an
   vi.mocked(emulatorDownloadPlan).mockResolvedValue({ name: 'melonDS', method: 'download', file: 'melonDS-1.1-macOS-universal.zip', version: '1.1',
     source: 'https://github.com/melonDS-emu/melonDS/releases/download/1.1/melonDS-1.1-macOS-universal.zip', bytes: 24378474,
     destination: '/Users/x/Applications/melonDS.app', check: 'SHA-256 published with the release' });
-  vi.mocked(downloadEmulator).mockResolvedValue({ installed: true, message: 'melonDS is installed in your Applications folder.' });
+  // mockReset drops any one-time result left over from an earlier test.
+  vi.mocked(downloadEmulator).mockReset().mockResolvedValue({ installed: true, message: 'melonDS is installed in your Applications folder.' });
   fireEvent.click(screen.getByRole('button', { name: 'Download' }));
   await screen.findByText('melonDS-1.1-macOS-universal.zip');
   expect(screen.getByText(/23\.2 MB/)).toBeTruthy();
