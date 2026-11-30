@@ -60,7 +60,7 @@ export function Preferences({ theme, setTheme, spritesChanged, emulator, melonPa
       <li><span><MonitorSmartphone size={18} /><span><strong>Appearance</strong></span></span>
         <span className="segmented" role="group" aria-label="Appearance">{(['system', 'light', 'dark'] as const).map(t =>
           <button key={t} aria-pressed={theme === t} onClick={() => setTheme(t)}>{t[0]!.toUpperCase() + t.slice(1)}</button>)}</span></li>
-      <li><span><strong>Living scenery</strong><small>Drifting clouds and water on game artwork. Off when your system reduces motion.</small></span>
+      <li><span><strong>Living scenery</strong><small>Moving backgrounds and bobbing sprites. Off when your system reduces motion.</small></span>
         <button aria-pressed={scenery} onClick={() => setScenery(!scenery)}>{scenery ? 'On' : 'Off'}</button></li>
       <li><span><PokeBall size={18} /><span><strong>Pokémon sprites</strong><small>{pack?.configured ? `Using ${pack.name}` : 'Choose a PokeAPI-style sprite folder on this computer.'}</small></span></span>
         <button onClick={choose}>Choose folder…</button></li>

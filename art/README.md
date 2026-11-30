@@ -14,3 +14,7 @@ Added 2026-11-28 with the owner's explicit authorization, under the same private
 ## Banner artwork (`art/banners`)
 
 Added 2026-11-29 at the owner's request, under the same private, non-commercial exception. Official artwork of each game's cover Pokémon, files named by PokeAPI Pokémon id (forms: 10007 Giratina Origin, 10022/10023 Kyurem Black/White, 10077/10078 Primal Kyogre/Groudon, 10155/10156 Necrozma Dusk Mane/Dawn Wings, 10188/10189 Zacian/Zamazenta Crowned). Source and revision are in `docs/ASSET_SOURCES.md`.
+
+## SteamGridDB art (`art/game-banners`, Game Boy icons in `art/game-icons`)
+
+Added 2026-11-29 at the owner's request, under the same private, non-commercial exception. Community uploads; creators and sources are listed in `docs/ASSET_SOURCES.md`.
