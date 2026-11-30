@@ -6,6 +6,7 @@ import { Dialog, Sprite, Tabs } from '../components';
 import { CONSOLE_NAMES, consoleOf, emulatorFor, knownLook, runnable, status, type Emulators } from '../games';
 import { Hero } from './Home';
 import { Operations } from './Library';
+import { WaitingSaves } from './WaitingSaves';
 
 const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX'];
 export const gameLine = (game: string | null | undefined) => {
@@ -38,10 +39,10 @@ function Compatibility({ game }: { game: string | null }) {
   </div>)}</>;
 }
 
-export function Game({ save, state, setState, file, rom, emulator, busy, play, chooseFile, openBoxes, finish, discard, startNew, openSave, back, notify }: {
+export function Game({ save, state, setState, file, rom, emulator, busy, play, chooseFile, openBoxes, finish, discard, startNew, reviewWaiting, openSave, back, notify }: {
   save: Save; state: State; setState: (s: State) => void; file?: GameFile; rom?: LibraryGame; emulator: Emulators; busy: boolean;
   play: () => void; chooseFile: () => void; openBoxes: () => void; finish: () => void; discard: () => void;
-  startNew: (rom: LibraryGame) => void; openSave: (id: string) => void; back: () => void; notify: (text: string) => void;
+  startNew: (rom: LibraryGame) => void; reviewWaiting: (rom: LibraryGame, id: string) => void; openSave: (id: string) => void; back: () => void; notify: (text: string) => void;
 }) {
   const [tab, setTab] = useState<Tab>('overview');
   const [discarding, setDiscarding] = useState(false);
@@ -127,6 +128,7 @@ export function Game({ save, state, setState, file, rom, emulator, busy, play, c
         {rom && <li><span><strong>New playthrough</strong><small>Starts this game with no save. A save it writes is reviewed before it is added.</small></span>
           <button disabled={busy || !rom.found || !runnable(runs)} onClick={() => startNew(rom)}><Sparkles size={15} /> Start new…</button></li>}
       </ul>
+      {rom && <WaitingSaves rom={rom} busy={busy} review={id => reviewWaiting(rom, id)} />}
       <section>
         <h2>Backups</h2>
         {!backups ? <p className="muted">Reading…</p> : backups.length === 0 ? <p className="muted">Atlas makes a backup before it changes this save.</p>

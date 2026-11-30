@@ -165,3 +165,8 @@ GPL-2.0-or-later; not bundled, modified or downloaded. Facts used by `src-tauri/
 - Origin symbol: PKHeX `OriginMarkUtil.GetOriginMark(PKM)` (PKHeX.Core/PKM/Enums/OriginMark.cs) on the record parsed with PKForge's `EntityBytes.Parse(session.ExportSlot(...))`. Title: PKForge `ISaveEngineSession.GetAffixedRibbon`. Ball: PKForge's entity summary. Item index: PKHeX `PKM.SpriteItem`, the national index; Gen 3 `HeldItem` is the Gen 3 index.
 - PKHeX `RibbonInfo.GetRibbonInfo` also returns read-only computed properties on PK3 (`RibbonCountMemoryContest`, `RibbonCountMemoryBattle`), which predict the Gen 6 Memory ribbons. Atlas keeps only writable (stored) ribbon properties.
 - No upstream files were changed.
+
+## Dolphin, Azahar and Eden downloads (2026-11-28)
+
+Azahar 2127.0.1: GitHub release assets and digests. Eden v0.2.1: `stable.eden-emu.dev`, linked from the release notes on `git.eden-emu.dev`; no checksums published, sizes read from the server. Dolphin 2609b: `dl.dolphin-emu.org`; version, macOS address and SHA-256 from Homebrew's `dolphin` cask (dolphin-emu.org refused an automated request). Pins live in `emulator_install.rs` and need updating by hand.
+

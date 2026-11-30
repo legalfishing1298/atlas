@@ -37,6 +37,16 @@ Atlas is a local-first Pokémon gameplay, collection, transfer, and preservation
 - After each verified milestone: review, test, check for sensitive files, update docs, commit, push, and confirm the remote commit. Report push/auth failures immediately.
 - No force pushes or history rewrites without explicit approval.
 
+## Handoff between agents
+
+Claude and Codex take turns on Atlas. Assume another agent has work in progress.
+
+- One agent per task and per set of files. Work in your own worktree; do not edit, switch, clean or remove another one.
+- Before stopping or running low on usage: commit and push, then record in `docs/PROGRESS.md` what is done, what is not verified, the branch and the next step. Mark unfinished work as unfinished (this is the one case for pushing an unverified milestone, on its own branch, never `main`).
+- Before starting: read that handoff and base your branch on the pushed branch it names. Uncommitted work does not travel. In a new worktree run `git submodule update --init --recursive`.
+- Name branches `claude/<task>`, `codex/<task>` or `feature/<task>`.
+- Finish with a pull request. Do not merge your own; the owner has it reviewed first. Do not delete branches.
+
 ## Working method
 
 1. Read `docs/PROGRESS.md`, then the task-specific document.

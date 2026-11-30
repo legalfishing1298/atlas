@@ -286,8 +286,8 @@ mod tests {
         assert!(report[1]["isolation"].as_str().unwrap().contains("Private settings"));
         assert_eq!(report[1]["gameplayVerifiedOn"], json!([]));
         assert_eq!(report[2]["gameplayVerifiedOn"], json!([]));
-        assert_eq!(report[2]["downloadable"], false);
-        assert_eq!((&report[3]["downloadable"], &report[3]["gameplayVerifiedOn"]), (&json!(false), &json!([])));
+        assert!(report.iter().all(|r| r["downloadable"] == true));
+        assert_eq!(report[3]["gameplayVerifiedOn"], json!([]));
         assert_eq!(launcher::download_page("melonDS"), Some("https://melonds.kuribo64.net/downloads.php"));
         assert!(launcher::download_page("https://evil.example").is_none());
         assert!(launcher::download_page("Eden").is_none());

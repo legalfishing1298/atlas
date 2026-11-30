@@ -16,15 +16,15 @@ const STEPS = ['Device', 'Emulators', 'Games and saves', 'Done'];
 
 /** How to install an emulator on the chosen device. Atlas itself installs nothing. */
 function installHint(device: Device, e: SetupEmulator) {
-  if (device === 'deck') return `In Desktop Mode, install ${e.name} from Discover (Flathub), or run: flatpak install flathub ${e.flatpak}`;
-  if (device === 'linux') return `Install from Flathub: flatpak install flathub ${e.flatpak}`;
-  if (device === 'mac') return 'Download it, move it to Applications, open it once from Finder and allow it in System Settings > Privacy & Security.';
-  return 'Download it from the official page and install or unzip it, then use Locate… if Atlas does not find it.';
+  if (e.downloadable === false) return 'Install it yourself, then use Locate….';
+  if ((device === 'deck' || device === 'linux') && e.flatpak) return `Press Download: Atlas runs flatpak install flathub ${e.flatpak}.`;
+  if (device === 'mac') return 'Press Download, then open it once from Finder and allow it if macOS asks.';
+  return 'Press Download and Atlas puts it in place.';
 }
 
 /**
  * First-run setup in steps, after EmuDeck: pick the device, get emulators ready, bring in games and saves.
- * Emulators are found, never installed; games and saves are added only when the user confirms.
+ * Emulators install only when the user presses Download or Install all and confirms; games and saves are added only when the user confirms.
  */
 export function Setup({ reviewSave, added, done }: {
   reviewSave: (id: string, name: string) => void; added: () => void; done: () => void;
@@ -37,7 +37,7 @@ export function Setup({ reviewSave, added, done }: {
   const [picked, setPicked] = useState<string[]>([]);
   const [addedTitles, setAddedTitles] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
-  const [plan, setPlan] = useState<DownloadPlan>();
+  const [plans, setPlans] = useState<DownloadPlan[]>([]);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const run = async (task: () => Promise<void>) => {
@@ -53,6 +53,28 @@ export function Setup({ reviewSave, added, done }: {
   useEffect(() => { void run(refresh); }, [refresh]);
   const detected: Device | undefined = status && (status.steamDeck ? 'deck' : status.platform === 'macos' ? 'mac' : status.platform);
   const label = DEVICES.find(d => d[0] === device)?.[1] ?? 'this device';
+
+  const missing = status?.emulators.filter(e => !e.available && e.downloadable !== false) ?? [];
+  // One failure does not stop the others; every result is reported.
+  const planAll = (names: string[]) => run(async () => {
+    const found: DownloadPlan[] = [], failed: string[] = [];
+    for (const name of names) {
+      try { found.push(await emulatorDownloadPlan(name)); } catch (e) { failed.push(`${name}: ${message(e)}`); }
+    }
+    setPlans(found);
+    if (failed.length) setError(failed.join(' '));
+  });
+  const install = () => run(async () => {
+    const done: string[] = [], failed: string[] = [];
+    for (const p of plans) {
+      setNotice(`Installing ${p.name}…`);
+      try { done.push((await downloadEmulator(p.name)).message); } catch (e) { failed.push(`${p.name}: ${message(e)}`); }
+    }
+    setPlans([]);
+    setNotice(done.join(' '));
+    if (failed.length) setError(failed.join(' '));
+    await refresh();
+  });
 
   const choose = () => run(async () => {
     const result = await scanFolder();
@@ -83,7 +105,7 @@ export function Setup({ reviewSave, added, done }: {
 
     {step === 0 && <section>
       <h1 className="wizard-title">Set up Atlas</h1>
-      <p className="muted">Select your device. Atlas tailors the emulator instructions to it; it never installs anything for you.</p>
+      <p className="muted">Select your device. Atlas tailors the emulator instructions to it; nothing is downloaded until you ask.</p>
       <div className="tiles">{DEVICES.map(([id, name, icon]) =>
         <button key={id} className="tile" aria-pressed={device === id} onClick={() => setDevice(id)}>
           {device === id && <span className="tick" aria-hidden="true"><Check size={14} /></span>}
@@ -94,6 +116,7 @@ export function Setup({ reviewSave, added, done }: {
     {step === 1 && <section>
       <h1 className="wizard-title">Emulators for {label}</h1>
       <p className="muted">{ready} of {status?.emulators.length ?? 0} ready. Select one for details.</p>
+      {missing.length > 0 && <div><button className="primary" disabled={busy} onClick={() => planAll(missing.map(e => e.name))}><Download size={15} /> Install all ({missing.length})</button></div>}
       <div className="tiles">{status?.emulators.map(e =>
         <button key={e.name} className="tile" aria-pressed={open === e.name} onClick={() => setOpen(open === e.name ? undefined : e.name)}>
           {e.available && <span className="tick" aria-label="Ready"><Check size={14} /></span>}
@@ -107,7 +130,7 @@ export function Setup({ reviewSave, added, done }: {
         <p className="muted">{selected.isolation} {selected.controller} Opens fullscreen.</p>
         {!selected.gameplayVerifiedOn.length && <p className="muted">Not yet tested in play on any platform.</p>}
         <div className="actions">
-          {!selected.available && selected.downloadable !== false && <button className="primary" disabled={busy} onClick={() => run(async () => setPlan(await emulatorDownloadPlan(selected.name)))}><Download size={15} /> Download</button>}
+          {!selected.available && selected.downloadable !== false && <button className="primary" disabled={busy} onClick={() => planAll([selected.name])}><Download size={15} /> Download</button>}
           {!selected.available && selected.downloadUrl && <button className="quiet" disabled={busy} onClick={() => run(() => openDownloadPage(selected.name))}>Official site</button>}
           <button disabled={busy} onClick={() => run(async () => { if (await locateEmulator(selected.name)) await refresh(); })}><MapPin size={15} /> Locate…</button>
           <button className="quiet" disabled={busy} onClick={() => run(refresh)}>Check again</button>
@@ -151,18 +174,17 @@ export function Setup({ reviewSave, added, done }: {
       </ul>
     </section>}
 
-    {plan && <Dialog title={`Download ${plan.name}`} busy={busy} confirm={plan.method === 'flatpak' ? 'Install' : 'Download'}
-      onClose={() => setPlan(undefined)}
-      onConfirm={() => run(async () => {
-        try { const result = await downloadEmulator(plan.name); setNotice(result.message); await refresh(); }
-        finally { setPlan(undefined); }
-      })}>
-      <p><strong>{plan.file}</strong>{plan.version ? ` (version ${plan.version})` : ''}</p>
-      <p className="muted">From {plan.source}{plan.bytes ? ` · ${(plan.bytes / 1048576).toFixed(1)} MB` : ''}</p>
-      {plan.destination && <p className="muted">{plan.installer ? 'Opens the official installer for you to finish.' : `Installs to ${plan.destination}. Nothing is overwritten.`}</p>}
-      {plan.command && <p className="muted">Runs: {plan.command}</p>}
-      <p className="muted">Checked by: {plan.check}.</p>
-      {busy && <p role="status">Downloading… this can take a minute.</p>}
+    {plans.length > 0 && <Dialog title={plans.length === 1 ? `Download ${plans[0]!.name}` : `Install ${plans.length} emulators`} busy={busy}
+      confirm={plans.length > 1 ? 'Install all' : plans[0]!.method === 'flatpak' ? 'Install' : 'Download'}
+      onClose={() => setPlans([])} onConfirm={install}>
+      {plans.map(plan => <div key={plan.name}>
+        <p><strong>{plan.file}</strong>{plan.version ? ` (version ${plan.version})` : ''}</p>
+        <p className="muted">From {plan.source}{plan.bytes ? ` · ${(plan.bytes / 1048576).toFixed(1)} MB` : ''}</p>
+        {plan.destination && <p className="muted">{plan.installer ? 'Opens the official installer for you to finish.' : `Installs to ${plan.destination}. Nothing is overwritten.`}</p>}
+        {plan.command && <p className="muted">Runs: {plan.command}</p>}
+        <p className="muted">Checked by: {plan.check}.</p>
+      </div>)}
+      {busy && <p role="status">{notice || 'Downloading…'} This can take a few minutes.</p>}
     </Dialog>}
 
     <nav className="wizard-nav">

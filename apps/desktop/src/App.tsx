@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
   addGame, cancelImport, locateEmulator, chooseRom, confirmImport, discardSession, emulatorStatus, finishSession, gameFiles, gameLibrary, onDropHover,
-  onGamesAdded, isNative, playGame, playNew, prepareImport, request, reviewScannedSave, setupStatus,
+  onGamesAdded, isNative, playGame, playNew, prepareImport, request, reviewNewGameSave, reviewScannedSave, setupStatus,
   type Emulators, type GameFile, type ImportPreview, type LibraryGame, type PlayResult, type Save, type State,
 } from './api';
 import { Dialog, SpriteVersion } from './components';
@@ -129,6 +129,10 @@ export function App() {
     if (preview) { setImporting(preview); setName(preview.filename.replace(/\.[^.]+$/, '').slice(0, 60)); }
   });
   // Reports only what the host confirmed after the emulator closed.
+  const reviewWaiting = (rom: LibraryGame, id: string) => run(async () => {
+    setImporting(await reviewNewGameSave(rom.id, id));
+    setName((rom.game ?? rom.title).slice(0, 60));
+  });
   const settle = async (result: PlayResult) => {
     setState(result.state);
     if (result.outcome === 'refused') setError(result.message ?? 'The played save was not accepted.');
@@ -163,9 +167,9 @@ export function App() {
         openGames={() => go('games')} openTransfer={() => go('transfer')} openPokemon={() => go('pokemon')} />}
       {state && screen === 'games' && <Games state={state} files={files} newGames={newGames} emulator={emulator} openGame={openGame} openNewGame={openNewGame} addGame={() => go('addgame')} importSave={addSave} busy={busy} />}
       {screen === 'addgame' && <AddGame emulator={emulator} busy={busy || dropping} browse={addLibraryGame} importSave={addSave} openSetup={() => go('setup')} back={() => go('games')} />}
-      {screen === 'newgame' && newRom && <NewGame rom={newRom} emulator={emulator} busy={busy} start={() => startNew(newRom)} importSave={addSave} back={() => go('games')} />}
+      {screen === 'newgame' && newRom && <NewGame rom={newRom} emulator={emulator} busy={busy} start={() => startNew(newRom)} importSave={addSave} reviewWaiting={id => reviewWaiting(newRom, id)} back={() => go('games')} />}
       {state && screen === 'game' && game && <Game save={game} state={state} setState={setState} rom={rom(game)} file={files[game.id]} emulator={emulator} busy={busy}
-        startNew={startNew} openSave={openGame} back={() => go('games')} notify={setNotice}
+        startNew={startNew} reviewWaiting={reviewWaiting} openSave={openGame} back={() => go('games')} notify={setNotice}
         play={() => play(game)} openBoxes={() => openBoxes(game.id)}
         chooseFile={() => run(async () => { if (await chooseRom(game.id)) setFiles(await gameFiles()); })}
         finish={() => run(async () => settle(await finishSession(game.id)))}
