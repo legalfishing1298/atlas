@@ -1,6 +1,5 @@
-import { Award, Gift, Map as MapIcon, Ticket } from 'lucide-react';
+import { Award } from 'lucide-react';
 import { useState } from 'react';
-import { PokeBall } from '../art';
 import { Sprite } from '../components';
 import { dexNumber } from '../games';
 import type { BankEntry, State } from '../api';
@@ -46,23 +45,5 @@ export function LivingDex({ state }: { state: State }) {
         <small>{dexNumber(n)}</small>{entry && <span>{entry.speciesName}</span>}
       </button>;
     })}</div>
-  </>;
-}
-
-/** The Event Center is a planned preservation feature; nothing here activates anything. */
-export function Events() {
-  return <>
-    <h1 className="page-title">Event Center</h1>
-    <section className="event-hero">
-      <div><h2>Historical events</h2><p>Restoring access to once-distributed events through normal play is planned. Nothing can be activated yet.</p></div>
-      <span className="gift"><Gift size={56} /></span>
-    </section>
-    <ul className="event-kinds">
-      <li><Gift /><strong>Mystery Gifts</strong><small>Official distributions</small></li>
-      <li><Ticket /><strong>Event tickets</strong><small>Islands and special places</small></li>
-      <li><MapIcon /><strong>Game events</strong><small>Encounters through normal play</small></li>
-      <li><PokeBall size={24} /><strong>Event history</strong><small>Every activation, recorded</small></li>
-    </ul>
-    <p className="muted">Each will check the game, region and revision first, back up your save and ask before changing anything.</p>
   </>;
 }

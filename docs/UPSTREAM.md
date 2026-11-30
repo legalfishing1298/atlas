@@ -170,3 +170,6 @@ GPL-2.0-or-later; not bundled, modified or downloaded. Facts used by `src-tauri/
 
 Azahar 2127.0.1: GitHub release assets and digests. Eden v0.2.1: `stable.eden-emu.dev`, linked from the release notes on `git.eden-emu.dev`; no checksums published, sizes read from the server. Dolphin 2609b: `dl.dolphin-emu.org`; version, macOS address and SHA-256 from Homebrew's `dolphin` cask (dolphin-emu.org refused an automated request). Pins live in `emulator_install.rs` and need updating by hand.
 
+## Event Center (2026-11-29)
+
+Investigated PKForge `c1d12b6`. `KeyItemEventService` already writes the item and distribution flags for the retail Gen 2-6 ticket events, citing PKHeX labels and pret disassemblies, with upstream round-trip tests: reused unchanged. `MysteryGiftSlotService` can place a real wonder card for in-game pickup (candidate for later). `EventDatabaseService.Receive` writes a gift Pokémon straight into a box and is not exposed. `EventResetService` re-arms one-time encounters and is not exposed.

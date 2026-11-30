@@ -15,4 +15,6 @@ Paths are under `upstream/PKForge/src`. "Wired" means reachable in Atlas and tes
 | Trade evolutions | `Engine/EvolutionService.cs` | Not wired |
 | Emulator save discovery | `Domain/EmulatorDetection.cs`, `Infrastructure/EmulatorSaveHeuristics.cs` | Not wired |
 | Ribbons, encounters, organization | `Engine/MonFieldService.cs`, `EncounterLookupService.cs`, `BoxLayoutService.cs` | Not wired; editing paths must stay excluded |
+| Key-item events | `Engine/KeyItemEventService.cs` | Wired (activate only, on managed copies); no gameplay check |
+| Mystery Gift slots, gift database, event reset | `Engine/{MysteryGiftSlotService,EventDatabaseService,EventResetService}.cs` | Not wired; receiving a gift Pokémon into a box is generation and stays excluded |
 | Editing, generation, legalizer | `Engine/LegalizerService.cs`, `EventDatabaseService.cs` | Deliberately never exposed |

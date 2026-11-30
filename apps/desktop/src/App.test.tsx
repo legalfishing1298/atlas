@@ -41,6 +41,7 @@ beforeEach(() => {
     if (method === 'state') return state;
     if (method === 'read_save') return contents;
     if (method === 'backups') return [];
+    if (method === 'events') return { saveId: 's1', hash: 'abc', events: [], history: [] };
     if (method === 'bank_detail') return { ...mon, ivs: [31, 1, 2, 3, 4, 5], evs: [0, 0, 0, 0, 0, 0], moves: ['Tackle'], nature: 'Hardy', ability: 'Run Away', item: '', originalTrainer: 'TEST', journey: [{ at: '2026-11-27T00:00:00Z', kind: 'deposit', saveName: 'Hoenn' }] };
     if (method === 'preview_batch') return { operationId: 'op', saveId: 's1', expectedHash: 'abc', items };
     if (fail) throw new Error('Response interrupted');
@@ -334,7 +335,7 @@ it('confirms a transfer with the Poké Ball only after the host commits it', asy
   expect(document.querySelector('.ball.catch')).not.toBeNull();
 });
 
-it('filters the game library by console and keeps planned sections honest', async () => {
+it('filters the game library by console and offers no event a save cannot take', async () => {
   vi.mocked(gameLibrary).mockResolvedValue([platinum]);
   render(<App />);
   await screen.findByRole('button', { name: 'View Game' });
@@ -343,7 +344,7 @@ it('filters the game library by console and keeps planned sections honest', asyn
   expect(screen.getByRole('button', { name: /Platinum, new game/ })).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: /Emerald, Hoenn/ })).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Events' }));
-  expect(await screen.findByText(/Nothing can be activated yet/)).toBeInTheDocument();
+  expect(await screen.findByText(/no ticket events for this game/)).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: /Activate/ })).not.toBeInTheDocument();
 });
 

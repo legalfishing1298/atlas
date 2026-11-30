@@ -1,5 +1,21 @@
 # Progress
 
+## Event Center: historical ticket events (2026-11-29)
+
+Branch `claude/event-center` (from `main`). The owner asked for the Event Center, which starts roadmap item 11.
+
+Done: the Events screen lists a save's ticket events (PKForge `KeyItemEventService`: Crystal GS Ball, Gen 3 tickets, Gen 4 key items, Liberty Pass, ORAS Eon Ticket). Activating asks first, then the host writes only Atlas's managed copy, after a PKForge backup, as a journaled and recoverable `event` operation; it reopens the bytes first and refuses if the event does not read as ready or any Pokémon record differs. Refused: stale review, a save in a game session, an event already present, partly present, used or completed, or activated by Atlas before in that save. Azure Flute is listed as never released and cannot be activated. History is kept per save and says the event was recreated by Atlas. No Pokémon is created.
+
+Files: `services/Atlas.Sidecar/{Events,AtlasHost,Storage}.cs`, `apps/desktop/src/{api.ts,App.tsx,styles.css,shell/Sidebar.tsx,screens/{Events,Library,Planned}.tsx}`, allowlists in `src-tauri/src/main.rs` and `apps/ios/Atlas.Mobile/HostGateway.cs`, tests `EventTests.cs`, `Events.test.tsx`.
+
+Verified: `npm run verify` (interface 43, host 58, iPhone host 33, Rust 55); the screen at 1280x800 dark in a browser with stand-in data. One first run of the interface tests failed two unrelated setup tests; two later runs passed.
+
+**Not verified:** no game has been played with an activated event, no real save, not in the native app or on iPhone, light mode and small windows. Generated host coverage is Emerald, Platinum, Black, Omega Ruby and Crystal; Ruby/Sapphire, FireRed/LeafGreen, Diamond/Pearl and HeartGold/SoulSilver rely on PKForge's tests. The wording about how and where each event was originally distributed was written from general knowledge and needs checking against a source. Region and revision are not checked beyond the save type. Diamond/Pearl Oak's Letter writes one variable fewer than Platinum (upstream could not source it).
+
+Limits: no undo (backup restore is still not built), no Mystery Gift cards, no Gen 7+ events.
+
+Next: owner plays one activated event on a copy of a save; then Mystery Gift cards (PKForge `MysteryGiftSlotService`) if wanted.
+
 ## Eden multicore tip on Apple Silicon (2026-11-29)
 
 Branch `claude/eden-multicore-tip`. The owner's Eden v0.2.1 crashed loading Legends: Z-A on an M2 Mac: `assert !is_executing`, then SIGSEGV in dynarmic's translator, matching eden-emulator/Issue-Reports#636 (open). Turning off Multicore CPU Emulation fixed it (owner confirmed). Settings > Emulation > Switch setup now says so on Apple Silicon Macs; Atlas does not change the setting. Remove or revisit the tip when the pinned Eden version changes.

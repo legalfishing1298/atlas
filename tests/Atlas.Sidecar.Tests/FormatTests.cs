@@ -80,7 +80,7 @@ public sealed class FormatTests : IDisposable
         return record;
     }
 
-    private static byte[] Fixture(GameVersion version)
+    internal static byte[] Fixture(GameVersion version)
     {
         if (version == GameVersion.C)
         {

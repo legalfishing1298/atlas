@@ -10,7 +10,7 @@ namespace Atlas.Sidecar;
 /// PKForge's. Atlas adds managed copies, reviewed requests and interruption recovery, and exposes
 /// no generation or editing operation.
 /// </summary>
-public sealed class AtlasHost : IDisposable
+public sealed partial class AtlasHost : IDisposable
 {
     private const int Slots = IBankService.SlotsPerBox;
     private readonly string root;
@@ -61,6 +61,8 @@ public sealed class AtlasHost : IDisposable
             "preview_batch" => PreviewBatch(Text("saveId"), Text("expectedHash"), Moves(p)),
             "apply_batch" => await ApplyBatchAsync(Text("operationId"), Text("saveId"), Text("expectedHash"), Moves(p)),
             "backups" => await BackupsAsync(Text("saveId")),
+            "events" => Events(Text("saveId")),
+            "activate_event" => await ActivateEventAsync(Text("operationId"), Text("saveId"), Text("eventId"), Text("expectedHash")),
             "release_bank" => ReleaseFromBank(Text("operationId"), Ids(p, "bankIds")),
             "restore_released" => RestoreReleased(Text("operationId"), Ids(p, "releasedIds")),
             "purge_released" => PurgeReleased(Text("operationId"), Ids(p, "releasedIds")),
@@ -139,6 +141,7 @@ public sealed class AtlasHost : IDisposable
             id = $"{h.Operation.Id}:{h.Index}", kind = h.Move?.Kind ?? h.Operation.Kind, h.Operation.Status, h.Operation.At,
             speciesName = h.Move is { Species: > 0 } m ? SpeciesName(m.Species) : "Pokémon",
             saveName = Saves().FirstOrDefault(s => s.Id == h.Operation.SaveId)?.Name,
+            eventTitle = h.Operation.Event is { } id ? EventTitle(id) : null,
         }).ToList(),
         needsAttention = Journal().Any(o => o.Status == "conflict"),
     };
@@ -1020,6 +1023,7 @@ public sealed class AtlasHost : IDisposable
             var sha = Current(operation.SaveId).Sha256;
             var written = sha == operation.AfterSha256;
             if (!written && sha != operation.BeforeSha256) { Record(operation with { Status = "conflict" }); continue; }
+            if (operation.Kind == "event") { Record(operation with { Status = written ? "committed" : "aborted" }); continue; }
             if (operation.Kind == "update")
             {
                 if (written) Observe(operation.SaveId);
