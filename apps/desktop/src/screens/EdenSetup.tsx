@@ -41,5 +41,6 @@ export function EdenSetup() {
       {!isNative() && <li><span><strong>3. Open Eden once</strong><small>{status?.profile ? 'Done. Open it again to map a controller or install a game update.' : 'Eden makes its player profile; then quit it.'}</small></span>
         <button disabled={busy} onClick={() => run(openEden)}>Open Eden</button></li>}
     </ul>
+    {status?.appleSilicon && <p className="muted"><strong>If a game crashes on this Mac:</strong> press Open Eden, and in its settings under System turn off Multicore CPU Emulation. Eden v0.2.1 can crash with it on. Games may run slower with it off.</p>}
   </section>;
 }

@@ -429,7 +429,10 @@ async fn launch_eden(emulator: &Path, source: Option<&Path>, card: &Path, data: 
 #[tauri::command]
 pub fn eden_status(backend: tauri::State<'_, Backend>) -> Value {
     let status = eden::status(&backend.directory);
-    json!({"keys": status.keys, "firmware": status.firmware, "profile": status.profile})
+    // Eden v0.2.1's CPU recompiler can crash with multicore emulation on Apple Silicon
+    // (eden-emulator/Issue-Reports#636), so the page says how to turn it off. Atlas leaves the setting alone.
+    json!({"keys": status.keys, "firmware": status.firmware, "profile": status.profile,
+        "appleSilicon": cfg!(all(target_os = "macos", target_arch = "aarch64"))})
 }
 /// The player picks their own prod.keys; the page never sees a path or a key.
 #[tauri::command]
