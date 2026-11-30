@@ -1,5 +1,19 @@
 # Progress
 
+## Game banners and Game Boy icons (2026-11-29)
+
+Branch `claude/game-banners` (stacked on `claude/console-ui`, PR #20; merge that first). The owner listed SteamGridDB assets for banners and Game Boy icons, replacing the drawn scenery they found AI-looking.
+
+Done: 38 banners in `art/game-banners` (resized to 1920x620 JPEG), 7 icons in `art/game-icons` (Red, Blue, Yellow, Gold, Silver, Crystal, Green), creators and sources in `docs/ASSET_SOURCES.md`. One table (`apps/desktop/src/gameArt.ts`) maps all 40 games to banner, crop and icon; "XD" is accepted as an alias. Banners show on Home and game/new-game pages. The drawn landscape is removed; "Living scenery" now describes only motion. Games without a banner show their colour and cover artwork. iPhone packaging copies banners once (through the web build).
+
+Missing: **Sword and Shield banners** (assets 70573, 70574 were removed from SteamGridDB after a DMCA notice; nothing substituted). Ruby, Sapphire, Colosseum and XD have no icon (none was listed). Green's icon is stored but not wired: Japanese Green saves read as "Red / Blue".
+
+Notes: Brilliant Diamond and Shining Pearl banners are minimalist uploads (a ball shape on black). The request asked to keep the "Apple Games/Arcade-inspired design"; the current console design from PR #20 was kept. The desktop bundle carries banners twice (web build and `art/` resources, about 7 MB extra).
+
+Verified: `npm run verify` (interface 48, host 58, iPhone host 33, Rust 55). In a browser with stand-in data: all 40 banner crops at desktop width, Home at 1280x800 light, a game page dark, Home at 390px, a sample of icons. **Not verified:** the native app, an iPhone build or device, crops of individual banners at narrow widths, controller.
+
+Next: owner reviews crops in the app; supply Sword and Shield banners if wanted.
+
 ## Atlas OS: console-style interface (2026-11-29)
 
 Branch `claude/console-ui` (from `main`). Owner: the interface "reeks of AI"; make it feel like a console's OS, more playful and colourful. The sidebar became a status bar with a clock and a floating dock of coloured section bubbles; every section has its own colour on the wallpaper, title, tabs, chips and boxes; Home became a console home menu (spotlight follows the game you point at, game carousel, action bubbles, Bank meadow); Nunito is bundled as the interface font. No behaviour changed: same sections, names, controller L1/R1 and data. Follow-up (owner: "more cheeky bits, more handheld", then "the UI of the DS, not the shape"): a first try added a top-screen bezel, hinge, grilles and a power light; those were removed. Now: pixel font for labels, clock and date, a drifting grid wallpaper, blinking corner cursors on the chosen tile and box cell, stylus-tap sparkles, text-box tips and notices with a blinking ▼, rotating true tips on Home, and L/R shoulder buttons on the dock (checked in the browser). Later the owner asked to drop the tip box and the blurred banner: banners now show official artwork of each game's cover Pokémon (33 files from PokeAPI's sprites into `art/banners`, sources in `ASSET_SOURCES.md`) over the drawn landscape; Bulbagarden logos could not be downloaded (403), so titles stay text. The commit with the bezel briefly failed 5 setup tests because the R button was named "Next section"; it is now "R, following section" and all 43 pass.

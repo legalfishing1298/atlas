@@ -36,9 +36,10 @@
     <TrimmerRootDescriptor Include="linker.xml" />
   </ItemGroup>
   <ItemGroup>
-    <!-- The built interface (npm run build:web) and all of art/, private use only (see art/README.md). -->
+    <!-- The built interface (npm run build:web) and art/, private use only (see art/README.md). Banners are already
+         part of the built interface, so they are not copied a second time. -->
     <BundleResource Include="$(WebDist)/**/*" LogicalName="web/%(RecursiveDir)%(Filename)%(Extension)" />
-    <BundleResource Include="$(ArtRoot)/**/*" Exclude="$(ArtRoot)/README.md" LogicalName="art/%(RecursiveDir)%(Filename)%(Extension)" />
+    <BundleResource Include="$(ArtRoot)/**/*" Exclude="$(ArtRoot)/README.md;$(ArtRoot)/game-banners/**/*;$(ArtRoot)/banners/**/*" LogicalName="art/%(RecursiveDir)%(Filename)%(Extension)" />
   </ItemGroup>
   <ItemGroup>
     <NativeReference Include="$(MgbaLibrary)" Kind="Static" ForceLoad="true" SmartLink="false" />

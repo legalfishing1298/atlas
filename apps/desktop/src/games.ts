@@ -7,7 +7,7 @@ export type Emulators = { mgba: boolean; melonds: boolean; dolphin?: boolean; az
 export type GameLook = { accent: string; deep: string; mascot: number; region: string; generation: number };
 const g = (accent: string, deep: string, mascot: number, region: string, generation: number): GameLook =>
   ({ accent, deep, mascot, region, generation });
-const LOOKS: Record<string, GameLook> = {
+export const LOOKS: Record<string, GameLook> = {
   Red: g('#d9483b', '#5f1610', 6, 'Kanto', 1), Blue: g('#3f77d6', '#13295c', 9, 'Kanto', 1), Yellow: g('#e0ad12', '#5c4204', 25, 'Kanto', 1),
   Gold: g('#c99422', '#533a07', 250, 'Johto', 2), Silver: g('#8d9bb0', '#2b3444', 249, 'Johto', 2), Crystal: g('#35a9c4', '#0d4250', 245, 'Johto', 2),
   Ruby: g('#cf3f45', '#561014', 383, 'Hoenn', 3), Sapphire: g('#3567c8', '#10255a', 382, 'Hoenn', 3), Emerald: g('#1f9d6b', '#07402b', 384, 'Hoenn', 3),
@@ -30,9 +30,16 @@ const LOOKS: Record<string, GameLook> = {
 };
 // Names are matched like the icon files: case, spaces and punctuation are ignored.
 const key = (name: string) => name.toLowerCase().replace(/[^a-z0-9]/g, '');
+// PKHeX's shorter names.
+const ALIASES: Record<string, string> = { xd: 'xdgaleofdarkness' };
+/** "FireRed / LeafGreen" takes the first name; punctuation is ignored. */
+export const gameKey = (game: string | null | undefined) => {
+  const k = key(game?.split('/')[0] ?? '');
+  return ALIASES[k] ?? k;
+};
 const BY_KEY = new Map(Object.entries(LOOKS).map(([name, look]) => [key(name), look]));
-/** "FireRed / LeafGreen" takes the first name's look. Unknown games have none. */
-export const knownLook = (game: string | null | undefined) => BY_KEY.get(key(game?.split('/')[0] ?? ''));
+/** A pair takes the first name's look. Unknown games have none. */
+export const knownLook = (game: string | null | undefined) => BY_KEY.get(gameKey(game));
 export const lookFor = (game: string | null | undefined): GameLook =>
   knownLook(game) ?? { accent: '#6d6a86', deep: '#26243a', mascot: 0, region: '', generation: 0 };
 

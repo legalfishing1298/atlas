@@ -1,7 +1,8 @@
 import { ArrowLeftRight, ChevronRight, Download, Play, Plus } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import type { BankEntry, GameFile, LibraryGame, Save, State } from '../api';
-import { bannerArt, Cover, daytime, gameVars, Handheld, Mascot, PokeBall, Scene } from '../art';
+import { Cover, daytime, gameVars, Handheld, Mascot, PokeBall } from '../art';
+import { bannerFor, coverArt } from '../gameArt';
 import { Empty, Shiny, Sprite } from '../components';
 import { CONSOLE_NAMES, consoleOf, lookFor, newGameStatus, status, type Emulators } from '../games';
 
@@ -22,16 +23,16 @@ export function InsertGame({ busy, addGame, importSave }: { busy: boolean; addGa
   </Empty>;
 }
 
-/**
- * A game's banner: Atlas's drawn landscape in the game's colours, with the official artwork of its cover Pokémon
- * standing sharp on the right (the sprite when there is no artwork). Nothing is blurred.
- */
+/** A game's banner: its artwork edge to edge, or its colour and cover Pokémon where Atlas has no banner. */
 export function Hero({ game, label, children, extra }: { game: string | null | undefined; label: string; children: ReactNode; extra?: ReactNode }) {
   const look = lookFor(game);
-  const art = bannerArt(game);
-  return <section className="hero" aria-label={label} style={gameVars(game)}>
-    <Scene accent={look.accent} deep={look.deep} />
-    {art ? <img key={art} className="hero-pokemon" src={art} alt="" draggable={false} /> : <Mascot key={look.mascot} species={look.mascot} />}
+  const banner = bannerFor(game);
+  const [broken, setBroken] = useState<string>();
+  const shown = banner && banner.src !== broken ? banner : undefined;
+  const art = coverArt(game);
+  return <section className={shown ? 'hero banner' : 'hero'} aria-label={label} style={gameVars(game)}>
+    {shown ? <img key={shown.src} className="hero-banner" src={shown.src} style={{ objectPosition: shown.focus }} alt="" draggable={false} onError={() => setBroken(shown.src)} />
+      : art ? <img key={art} className="hero-pokemon" src={art} alt="" draggable={false} /> : <Mascot key={look.mascot} species={look.mascot} />}
     <div className="hero-text">{children}</div>
     {extra}
   </section>;
