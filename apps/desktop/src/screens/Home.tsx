@@ -1,7 +1,7 @@
 import { ArrowLeftRight, ChevronRight, Download, Play, Plus } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import type { BankEntry, GameFile, LibraryGame, Save, State } from '../api';
-import { Cover, daytime, gameVars, Handheld, Mascot, PokeBall, Scene, useGameArt } from '../art';
+import { bannerArt, Cover, daytime, gameVars, Handheld, Mascot, PokeBall, Scene } from '../art';
 import { Empty, Shiny, Sprite } from '../components';
 import { CONSOLE_NAMES, consoleOf, lookFor, newGameStatus, status, type Emulators } from '../games';
 
@@ -22,22 +22,16 @@ export function InsertGame({ busy, addGame, importSave }: { busy: boolean; addGa
   </Empty>;
 }
 
-/** A game's scene: sky, hills in its colour, its cover Pokémon, and whatever the caller puts on top. */
 /**
- * A game's banner. With the game's own cover art: that art fills the background (softened) and stands sharp beside
- * the title. Without it: Atlas's drawn landscape in the game's colours and its cover Pokémon from the sprite files.
+ * A game's banner: Atlas's drawn landscape in the game's colours, with the official artwork of its cover Pokémon
+ * standing sharp on the right (the sprite when there is no artwork). Nothing is blurred.
  */
 export function Hero({ game, label, children, extra }: { game: string | null | undefined; label: string; children: ReactNode; extra?: ReactNode }) {
   const look = lookFor(game);
-  const art = useGameArt(game);
-  return <section className={art ? 'hero with-art' : 'hero'} aria-label={label} style={gameVars(game)}>
-    {art ? <>
-      <div className="hero-art" style={{ backgroundImage: `url(${art})` }} aria-hidden="true" />
-      <img key={art.length} className="hero-cover" src={art} alt="" draggable={false} onLoad={e => e.currentTarget.classList.toggle('pixel', e.currentTarget.naturalWidth <= 64)} />
-    </> : art === null && <>
-      <Scene accent={look.accent} deep={look.deep} />
-      <Mascot key={look.mascot} species={look.mascot} />
-    </>}
+  const art = bannerArt(game);
+  return <section className="hero" aria-label={label} style={gameVars(game)}>
+    <Scene accent={look.accent} deep={look.deep} />
+    {art ? <img key={art} className="hero-pokemon" src={art} alt="" draggable={false} /> : <Mascot key={look.mascot} species={look.mascot} />}
     <div className="hero-text">{children}</div>
     {extra}
   </section>;

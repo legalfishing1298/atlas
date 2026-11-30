@@ -20,3 +20,12 @@ Source <https://github.com/msikma/pokesprite>, revision `c5aaa610ff2acdf7fd8e2dc
 - **Files** (`art/pokesprite`, about 12 MB, file hashes are recorded by Git): box icons for national dex 1–905, base form only, regular and shiny, female files for the 20 species with visible differences; ribbons and marks; eight origin marks (HOME style); Poké Balls; held-item icons from PokéSprite's `item-map.json` (balls and key items excluded). `map.json` holds the explicit identifier-to-file mapping, names, descriptions and mark titles.
 - **Missing coverage:** Gen 9 species (906–1025); every alternate form (PKHeX form numbers are not PokéSprite form names, so forms fall back to the sprite folder's exact file or the name); origin marks for Game Boy Advance (VC3), Paldea and Z-A; ribbons and marks Hisui, TwinklingStar, ChampionPaldea, MarkJumbo, MarkMini, MarkItemfinder, MarkPartner, MarkGourmand, OnceInALifetime, MarkAlpha, MarkMightiest, MarkTitan, Partner; ribbon titles (PokéSprite has titles for marks only); held items released after 2022.
 
+
+## Banner artwork (2026-11-29)
+
+**Owner decision, 2026-11-29:** official artwork for the game banners, under the private, non-commercial exception in `art/README.md`. Rights unverified (© Nintendo / Creatures / GAME FREAK / The Pokémon Company).
+
+- Files: `art/banners/<id>.png`, 33 PNGs, 475 px wide, 4.9 MB.
+- Source: `https://raw.githubusercontent.com/PokeAPI/sprites/c0542f7c51215d9672439012838c99f520596cbd/sprites/pokemon/other/official-artwork/<id>.png` (PokeAPI/sprites at `c0542f7`, 2026-11-13). Form ids checked against `pokeapi.co/api/v2/pokemon/<id>`.
+- Ids: 3 6 9 25 133 197 245 249 250 382 383 384 483 484 493 643 644 716 717 718 791 792 1007 1008, plus forms 10007 10022 10023 10077 10078 10155 10156 10188 10189.
+- Game logos were not added: Bulbagarden Archives refuses scripted downloads (HTTP 403), so banner titles stay as text.

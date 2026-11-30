@@ -677,3 +677,11 @@ input,select,textarea{border-radius:var(--r-s);box-shadow:none}
 .toast::after{content:"▼";font-size:10px;color:var(--section);animation:caret 800ms steps(1) infinite}
 .dock .shoulder{font-family:var(--pixel);font-size:15px}
 @media (max-width:900px){.dock .shoulder{display:none}}
+
+/* Banner: drawn landscape plus the cover Pokémon's official artwork; the title reads like a logo. */
+.hero-pokemon{position:absolute;z-index:1;right:clamp(8px,5vw,72px);bottom:-3%;height:106%;max-width:50%;width:auto;object-fit:contain;
+  filter:drop-shadow(0 16px 18px #0007);animation:arrive 520ms var(--spring) both;pointer-events:none}
+:root[data-scenery=on] .hero-pokemon{animation:arrive 520ms var(--spring) both,breathe 4.5s ease-in-out 520ms infinite}
+.hero::after{background:linear-gradient(90deg,color-mix(in srgb,var(--game-deep) 78%,transparent) 0%,color-mix(in srgb,var(--game-deep) 35%,transparent) 45%,transparent 70%)}
+.hero h1{text-shadow:0 4px 0 color-mix(in srgb,var(--game-deep) 85%,#000),0 8px 24px #0005!important}
+@media (max-width:600px){.hero-pokemon{height:88%;max-width:60%;opacity:.55}}
