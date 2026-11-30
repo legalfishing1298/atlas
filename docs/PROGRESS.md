@@ -16,6 +16,10 @@ Limits: no undo (backup restore is still not built), no Mystery Gift cards, no G
 
 Next: owner plays one activated event on a copy of a save; then Mystery Gift cards (PKForge `MysteryGiftSlotService`) if wanted.
 
+## A moved game file no longer lists the game twice (2026-11-29)
+
+Branch `claude/moved-game-files` (from `main`). Owner report: Pokémon Black appeared twice after its file moved. `saves_using` only matched saves to files that still existed, so a missing file showed as a second game with no save. A missing file now keeps its saves, and when the library record moves to a new file (re-added, or chosen on the game page) saves linked to the old path follow. Files: `apps/desktop/src-tauri/src/{launcher.rs,game_library.rs}`. Verified: `npm run verify`, Rust tests with generated headers. Not checked in the app.
+
 ## Eden multicore tip on Apple Silicon (2026-11-29)
 
 Branch `claude/eden-multicore-tip`. The owner's Eden v0.2.1 crashed loading Legends: Z-A on an M2 Mac: `assert !is_executing`, then SIGSEGV in dynarmic's translator, matching eden-emulator/Issue-Reports#636 (open). Turning off Multicore CPU Emulation fixed it (owner confirmed). Settings > Emulation > Switch setup now says so on Apple Silicon Macs; Atlas does not change the setting. Remove or revisit the tip when the pinned Eden version changes.
