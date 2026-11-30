@@ -156,8 +156,11 @@ impl RegisteredGame {
 }
 pub(crate) fn register(root: &Path, game: RegisteredGame) -> Result<RegisteredGame, String> {
     let mut games = read(root)?;
+    let mut moved_from = None;
     // Same content at a new location relinks one record, never duplicates the library.
-    if let Some(existing) = games.iter_mut().find(|g| g.id == game.id) { *existing = game.clone(); }
+    if let Some(existing) = games.iter_mut().find(|g| g.id == game.id) {
+        moved_from = Some(std::mem::replace(existing, game.clone()).path);
+    }
     // One file per game. A copy whose file has gone missing may be replaced, or it could never be fixed.
     else if let Some(index) = games.iter().position(|g| g.kind() == game.kind()) {
         let existing = &games[index];
@@ -165,7 +168,7 @@ pub(crate) fn register(root: &Path, game: RegisteredGame) -> Result<RegisteredGa
             let file = existing.path.file_name().and_then(|n| n.to_str()).unwrap_or("another file");
             return Err(format!("{} is already in your Library ({file}).", existing.display_name()));
         }
-        games[index] = game.clone();
+        moved_from = Some(std::mem::replace(&mut games[index], game.clone()).path);
     }
     else { games.push(game.clone()); }
     let path = registry(root);
@@ -173,6 +176,9 @@ pub(crate) fn register(root: &Path, game: RegisteredGame) -> Result<RegisteredGa
     let temporary = path.with_extension("tmp");
     fs::write(&temporary, serde_json::to_vec_pretty(&games).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
     fs::rename(temporary, path).map_err(|e| e.to_string())?;
+    if let Some(old) = moved_from.filter(|old| *old != game.path) {
+        crate::launcher::repoint(root, &old, &game.path)?;
+    }
     Ok(game)
 }
 #[tauri::command]
@@ -270,10 +276,23 @@ mod tests {
         assert_eq!(read(&root).unwrap().len(), 1);
         // ...and replaces it once that file is gone, keeping one record.
         fs::remove_file(&rom).unwrap();
+        // Meanwhile the save that played from it still belongs to that one record, not a second entry.
+        let old = read(&root).unwrap()[0].path.clone();
+        crate::launcher::link(&root, "s1", &old).unwrap();
+        assert_eq!(crate::launcher::saves_using(&root, &old), vec!["s1".to_string()]);
         register(&root, copy.clone()).unwrap();
         let games = read(&root).unwrap();
         assert_eq!(games.len(), 1);
         assert_eq!(games[0].id, copy.id);
+        // The save follows the game to its new file.
+        assert_eq!(crate::launcher::saves_using(&root, &games[0].path), vec!["s1".to_string()]);
+        assert!(crate::launcher::saves_using(&root, &old).is_empty());
+        // The same content moved elsewhere takes its save along too.
+        let moved = root.join("moved.nds");
+        fs::rename(&other, &moved).unwrap();
+        register(&root, inspect(&moved).unwrap()).unwrap();
+        let games = read(&root).unwrap();
+        assert_eq!(crate::launcher::saves_using(&root, &games[0].path), vec!["s1".to_string()]);
         fs::write(&rom, b"not a game").unwrap();
         assert!(inspect(&rom).is_err());
         fs::remove_dir_all(root).unwrap();
