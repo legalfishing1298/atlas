@@ -1,0 +1,74 @@
+# Builds the Steam Deck (Linux x64) AppImage on GitHub's Ubuntu 22.04 machines.
+# Ubuntu 22.04 is Tauri's recommended AppImage baseline: building on an older
+# glibc keeps the AppImage runnable on SteamOS and other current distributions.
+# The AppImage contains art/ (private, friends-only use), so it is kept as a
+# workflow artifact of this private repository and never attached to a public release.
+name: Steam Deck build
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: steam-deck-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  appimage:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          submodules: recursive
+
+      - name: Install Tauri Linux prerequisites
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential curl wget file libfuse2 libssl-dev libxdo-dev \
+            libgtk-3-dev libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      # The Atlas scripts keep Cargo's home inside .local/cargo.
+      - uses: actions/cache@v4
+        with:
+          path: |
+            .local/cargo/registry
+            .local/cargo/git
+            apps/desktop/src-tauri/target
+          key: cargo-linux-x64-${{ hashFiles('apps/desktop/src-tauri/Cargo.lock') }}
+          restore-keys: cargo-linux-x64-
+
+      - run: npm ci
+
+      # verify.mjs runs the sidecar tests with --no-restore.
+      - run: dotnet restore tests/Atlas.Sidecar.Tests
+
+      - name: Verify (generated fixtures only)
+        run: npm run verify
+
+      - name: Build the AppImage
+        run: npm run build:steamos
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: atlas-steam-deck-appimage
+          path: apps/desktop/src-tauri/target/release/bundle/appimage/*.AppImage
+          if-no-files-found: error
+          retention-days: 14
