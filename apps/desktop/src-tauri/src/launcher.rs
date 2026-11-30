@@ -650,12 +650,29 @@ pub(crate) fn link_unlinked(directory: &Path, state: &Value) -> Result<usize, St
     Ok(count)
 }
 
-/// Managed saves already linked to this game file.
+/// A file's real location, or the recorded path when the file has been moved or its drive is away.
+fn located(path: &Path) -> PathBuf {
+    path.canonicalize().unwrap_or_else(|_| path.to_path_buf())
+}
+
+/// Managed saves already linked to this game file. A missing file keeps its saves, so the game is not listed twice.
 pub(crate) fn saves_using(directory: &Path, rom: &Path) -> Vec<String> {
-    let rom = rom.canonicalize().unwrap_or_else(|_| rom.to_path_buf());
+    let rom = located(rom);
     load_games(directory).into_iter()
-        .filter(|(_, g)| Path::new(&g.path).canonicalize().map_or(false, |p| p == rom))
+        .filter(|(_, g)| !g.path.is_empty() && located(Path::new(&g.path)) == rom)
         .map(|(id, _)| id).collect()
+}
+
+/// The library's file for a game moved from `old` to `new`: saves that played from it follow.
+pub(crate) fn repoint(directory: &Path, old: &Path, new: &Path) -> Result<(), String> {
+    let new = new.to_str().ok_or("That folder name is not supported.")?;
+    let mut games = load_games(directory);
+    let moved = saves_using(directory, old);
+    if moved.is_empty() { return Ok(()); }
+    for id in moved {
+        if let Some(game) = games.get_mut(&id) { game.path = new.to_owned(); }
+    }
+    store_games(directory, &games)
 }
 
 /// Copies the game into the session folder and runs it until the emulator quits.
