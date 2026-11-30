@@ -1,6 +1,45 @@
 # SteamOS / Steam Deck preparation
 
-Status: build-target and interaction preparation only. Atlas has not yet been built or exercised on real Steam Deck LCD/OLED hardware, SteamOS Desktop Mode, Gaming Mode, or EmuDeck. Do not describe the port as tested yet.
+Status: the AppImage is built on GitHub Actions (see below); nothing has yet been run on a Deck. It has not been exercised on real Steam Deck LCD/OLED hardware, SteamOS Desktop Mode, Gaming Mode, or EmuDeck. Do not describe the port as tested yet.
+
+## Getting the AppImage
+
+GitHub builds it: `.github/workflows/steam-deck.yml` runs on every pull request, on pushes to `main` and on demand (Actions > Steam Deck build > Run workflow). It runs `npm run verify` on Ubuntu 22.04 and then `npm run build:steamos`. The AppImage is kept for 14 days as the run's `atlas-steam-deck-appimage` artifact. It contains `art/`, so it stays inside the private repository: share it only with friends, never as a public release.
+
+```sh
+gh run download --repo legalfishing1298/atlas --name atlas-steam-deck-appimage
+```
+
+## Installing on the Deck
+
+1. Hold the power button > Switch to Desktop.
+2. Open the repository's Actions page in the browser, choose the latest green Steam Deck build and download `atlas-steam-deck-appimage` (a zip). Extract it into a folder such as `~/Applications`.
+3. Right-click `Atlas_*.AppImage` > Properties > Permissions > tick "Is executable". Double-click to launch.
+4. To use it in Gaming Mode: open Steam in Desktop Mode > Games > Add a Non-Steam Game > Browse… > choose the AppImage. Then Return to Gaming Mode; it is in the Library under Non-Steam.
+
+Install mGBA and melonDS from Discover (Flathub) or through Atlas's setup.
+
+## Test steps on the Deck
+
+Write down what happened for each step (works / broken + what you saw). Use a disposable or backed-up copy of a save, not your only copy.
+
+Desktop Mode:
+1. Launch: the window opens at 1280×800, first-run setup appears, and it says Steam Deck.
+2. Setup > Emulators: mGBA and melonDS show as found after installing them from Flathub.
+3. Setup > Games and saves: Choose a folder opens a folder picker; the scan lists your games and saves.
+4. Import one save through the review and confirm it shows in its box.
+5. Quit and relaunch: the save and box are still there (app data persisted).
+6. Export a backup and confirm the file appears where you chose.
+7. Play a Game Boy Advance game through mGBA; quit it and check Atlas picked up the session.
+
+Gaming Mode (launched from Steam):
+8. The D-pad/left stick move focus, A selects, B goes back, L1/R1 switch sections, and the controller hints appear.
+9. Steam + X opens the on-screen keyboard in a search or text field.
+10. Folder/file pickers open and can be used with the controller or touchscreen.
+11. The 3D viewer works in Balanced and Battery Saver; note fan noise and battery drain over ~10 minutes.
+12. Launching mGBA or melonDS from Atlas shows the game, its controls work, and quitting returns to Atlas.
+13. Press the power button to sleep, wake the Deck, and check Atlas still responds.
+14. Turn off Wi-Fi and relaunch: Atlas opens and works offline.
 
 ## Build target
 
