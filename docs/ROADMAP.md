@@ -1,7 +1,7 @@
 # Roadmap
 
 1. **PKForge foundation (done on `rebuild/pkforge-foundation`):** see `PROGRESS.md`.
-2. **Foundation hardening:** permanent identity (done); save export (done); update a save from a played file without duplication (done); backup restore without duplication; decide the backward-transfer rule; visual check of import and withdrawal.
+2. **Foundation hardening:** permanent identity (done); save export (done); update a save from a played file without duplication (done); backup restore without duplication (done on `claude/backup-restore`, not checked on screen); decide the backward-transfer rule; visual check of import and withdrawal.
 3. **Atlas interface (production version from the wireframe on `feature/wireframe-ui`; next: multi-select, folders, native-window and Steam Deck checks):** compact sidebar, game hero scenes, Pokémon profiles and journey, collection, transfer view, rights-reviewed 2D sprites, light/dark, 1280×800 and controller support.
 4. **More of PKForge:** LivingDex/Autopilot, Item Bank, trade evolutions, save comparison, ribbons, encounter guides, organization, ROM hacks (verify versions).
 5. **Emulator play:** adapters for mGBA and experimental melonDS (Codex); game library independent of saves; new playthroughs from a game file with no save, whose first save is reviewed and imported like a chosen file (done, needs gameplay checks). Next: Transfer page Pokémon summary, dedicated Pokémon profiles with ribbons and lifetime journey, then FullDex where verified.

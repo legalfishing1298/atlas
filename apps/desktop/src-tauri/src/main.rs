@@ -69,6 +69,9 @@ const METHODS: &[&str] = &[
     "preview_batch",
     "apply_batch",
     "backups",
+    // Restoring a backup: previewed by the host, refused if it would duplicate or drop a Pokémon, journaled.
+    "preview_restore",
+    "restore_backup",
     // Historical key-item events: fixed list, reviewed, backed up and journaled. No arbitrary flags or items.
     "events",
     "activate_event",
@@ -719,6 +722,8 @@ mod tests {
         assert!(allowed_method("state"));
         assert!(allowed_method("read_save"));
         assert!(allowed_method("backups"));
+        assert!(allowed_method("preview_restore"));
+        assert!(allowed_method("restore_backup"));
         assert!(allowed_method("events"));
         assert!(allowed_method("activate_event"));
         assert!(allowed_method("preview_batch"));

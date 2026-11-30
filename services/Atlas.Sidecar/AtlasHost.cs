@@ -61,6 +61,8 @@ public sealed partial class AtlasHost : IDisposable
             "preview_batch" => PreviewBatch(Text("saveId"), Text("expectedHash"), Moves(p)),
             "apply_batch" => await ApplyBatchAsync(Text("operationId"), Text("saveId"), Text("expectedHash"), Moves(p)),
             "backups" => await BackupsAsync(Text("saveId")),
+            "preview_restore" => await PreviewRestoreAsync(Text("saveId"), Text("backupId")),
+            "restore_backup" => await RestoreBackupAsync(Text("saveId"), Text("backupId"), Text("expectedHash")),
             "events" => Events(Text("saveId")),
             "activate_event" => await ActivateEventAsync(Text("operationId"), Text("saveId"), Text("eventId"), Text("expectedHash")),
             "release_bank" => ReleaseFromBank(Text("operationId"), Ids(p, "bankIds")),
@@ -457,7 +459,7 @@ public sealed partial class AtlasHost : IDisposable
 
     private sealed record UpdatePlan(SaveSnapshot Before, string BeforeSha, string AfterSha, List<string> Missing, int BoxedBefore, int BoxedAfter);
 
-    private UpdatePlan PlanUpdate(string saveId, byte[] bytes)
+    private UpdatePlan PlanUpdate(string saveId, byte[] bytes, bool restoring = false)
     {
         RequireNoConflict();
         RequireNotPlaying(saveId);
@@ -469,7 +471,7 @@ public sealed partial class AtlasHost : IDisposable
             incoming.TrainerName != held.TrainerName || incoming.TrainerId != held.TrainerId)
             throw new InvalidOperationException("This file is from a different game or trainer. Add it as a new save instead.");
         var sha = Hash.Of(bytes);
-        if (sha == currentSha) throw new InvalidOperationException("Atlas already has exactly this save.");
+        if (sha == currentSha) throw new InvalidOperationException(restoring ? "The save already matches this backup." : "Atlas already has exactly this save.");
         if (Saves().Any(s => s.Id != saveId && (s.OriginalSha256 == sha || Current(s.Id).Sha256 == sha)))
             throw new InvalidOperationException("Atlas already holds this file as another save.");
 
@@ -479,8 +481,16 @@ public sealed partial class AtlasHost : IDisposable
         {
             var found = records.FirstOrDefault(r => identity.Prints.Any(p => p.Matches(r.Print)));
             if (found.Print is null) continue;
-            if (identity.Location.Kind == "bank")
-                throw new InvalidOperationException($"{SpeciesName(found.Species)} is in the Atlas Bank but also in this file. It looks like an older save, so nothing was changed.");
+            var name = SpeciesName(found.Species);
+            switch (identity.Location.Kind)
+            {
+                case "bank":
+                    throw new InvalidOperationException($"{name} is in the Atlas Bank but also in this file. It looks like an older save, so nothing was changed.");
+                case "released":
+                    throw new InvalidOperationException($"You released {name} in Atlas, but it is also in this file. Restore it from Released instead; nothing was changed.");
+                case "gone":
+                    throw new InvalidOperationException($"You released {name} from Atlas for good, but it is also in this file, so nothing was changed.");
+            }
             var other = identity.Location.SaveId!;
             if (other == saveId) continue;
             // A trade is believable only when the save it was recorded in no longer holds it.
@@ -495,6 +505,9 @@ public sealed partial class AtlasHost : IDisposable
             .Where(i => !records.Any(r => i.Prints.Any(p => p.Matches(r.Print))))
             .Select(i => before.FirstOrDefault(r => i.Prints.Any(p => p.Matches(r.Print))))
             .Where(r => r.Print is not null).Select(r => SpeciesName(r.Species)).ToList();
+        // A restore must not drop a Pokémon Atlas placed in this save after the backup was made.
+        if (restoring && missing.Count > 0)
+            throw new InvalidOperationException($"{string.Join(", ", missing)} came into this save after this backup was made and would be lost. Move {(missing.Count == 1 ? "it" : "them")} to the Bank first; nothing was changed.");
         using var session = engine.OpenSession(current, save.Filename);
         return new UpdatePlan(session.Snapshot, currentSha, sha, missing, before.Count(r => r.Box >= 0), records.Count(r => r.Box >= 0));
     }
@@ -518,6 +531,53 @@ public sealed partial class AtlasHost : IDisposable
         {
             // PKForge's whole-file path: validate, back up the current copy, write atomically.
             await writer.WriteScopedAsync(saveId, plan.Before, bytes, WriteScope.Everything, "Before update from file");
+        }
+        catch
+        {
+            if (Current(saveId).Sha256 == plan.BeforeSha) Record(operation with { Status = "aborted" });
+            throw;
+        }
+        Observe(saveId);
+        Record(operation with { Status = "committed" });
+        return State();
+    }
+
+    // ---------- restoring a backup ----------
+
+    /// <summary>A backup of this save, read through PKForge, which refuses one whose bytes no longer match its hash.</summary>
+    private async Task<(BackupInfo Info, byte[] Bytes)> BackupOf(string saveId, string backupId)
+    {
+        Find(saveId);
+        var info = (await backups.ListAsync()).FirstOrDefault(b => b.BackupId == backupId && b.DocumentId == saveId)
+            ?? throw new InvalidOperationException("That backup does not belong to this save.");
+        return (info, (await backups.ReadAsync(backupId)).ToArray());
+    }
+
+    /// <summary>
+    /// Writes nothing. A restore follows the same checks as an update from a played file, and also
+    /// refuses to drop a Pokémon Atlas put in this save after the backup.
+    /// </summary>
+    public async Task<object> PreviewRestoreAsync(string saveId, string backupId)
+    {
+        var (info, bytes) = await BackupOf(saveId, backupId);
+        var plan = PlanUpdate(saveId, bytes, restoring: true);
+        return new { saveId, backupId, expectedHash = plan.BeforeSha, info.CreatedUtc, info.ChangeDescription, plan.BoxedBefore, plan.BoxedAfter };
+    }
+
+    public async Task<object> RestoreBackupAsync(string saveId, string backupId, string expectedHash)
+    {
+        var (_, bytes) = await BackupOf(saveId, backupId);
+        // A retry after a lost response finds the backup already in place.
+        if (Current(saveId).Sha256 == Hash.Of(bytes)) return State();
+        var plan = PlanUpdate(saveId, bytes, restoring: true);
+        if (plan.BeforeSha != expectedHash) throw new InvalidOperationException("The save changed after you looked at it. Review the restore again.");
+        var operation = new Operation(Guid.NewGuid().ToString("D"), "backup-restore", "prepared", saveId, -1, -1, plan.BeforeSha, plan.AfterSha,
+            plan.AfterSha, null, null, -1, -1, DateTimeOffset.UtcNow);
+        Record(operation);
+        try
+        {
+            // The current copy is backed up first, so a restore can itself be undone.
+            await writer.WriteScopedAsync(saveId, plan.Before, bytes, WriteScope.Everything, "Before restore");
         }
         catch
         {
@@ -1024,7 +1084,7 @@ public sealed partial class AtlasHost : IDisposable
             var written = sha == operation.AfterSha256;
             if (!written && sha != operation.BeforeSha256) { Record(operation with { Status = "conflict" }); continue; }
             if (operation.Kind == "event") { Record(operation with { Status = written ? "committed" : "aborted" }); continue; }
-            if (operation.Kind == "update")
+            if (operation.Kind is "update" or "backup-restore")
             {
                 if (written) Observe(operation.SaveId);
                 Record(operation with { Status = written ? "committed" : "aborted" });

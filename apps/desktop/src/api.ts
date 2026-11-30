@@ -46,6 +46,8 @@ export type BankFacts = Pokemon & { atlasId: string | null; journey: Journey[] }
 export type SaveBox = { index: number; name: string; slotCount: number; pokemon: Pokemon[] };
 export type SaveContents = { saveId: string; hash: string; readOnlyReason: string | null; boxes: SaveBox[] };
 export type Backup = { backupId: string; createdUtc: string; changeDescription: string | null };
+/** The host's dry run of restoring a backup; nothing is written until restore_backup. */
+export type RestorePreview = { backupId: string; expectedHash: string; createdUtc: string; changeDescription: string | null; boxedBefore: number; boxedAfter: number };
 /** A requested move. A deposit leaves save (box, slot); a withdrawal fills it from the Bank. */
 export type Move = { kind: 'deposit' | 'withdraw' | 'release'; box: number; slot: number; bankId?: string; bankBox?: number; bankSlot?: number };
 export type BatchItem = { move: Move; speciesName: string; nickname: string; refusal: string | null; returning: boolean; changes: string[]; warnings: string[]; backwards: boolean; legality: string | null };
