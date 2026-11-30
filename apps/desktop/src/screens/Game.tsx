@@ -6,6 +6,7 @@ import { Dialog, Sprite, Tabs } from '../components';
 import { CONSOLE_NAMES, consoleOf, emulatorFor, knownLook, runnable, status, type Emulators } from '../games';
 import { Hero } from './Home';
 import { Operations } from './Library';
+import { JitNotice, JitTag } from './JitRequired';
 import { WaitingSaves } from './WaitingSaves';
 
 const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX'];
@@ -68,12 +69,13 @@ export function Game({ save, state, setState, file, rom, emulator, busy, play, c
     <button className="link back" data-gamepad-back onClick={back}><ChevronLeft size={16} /> Games</button>
     <Hero game={save.game} label={save.game ?? 'Game'}>
       <h1>{save.game}</h1>
-      <p>{gameLine(save.game)}</p>
+      <p>{gameLine(save.game)} <JitTag game={save.game} /></p>
       <div className="actions">
         <button className="hero-main" disabled={busy || !ready} onClick={play}><Play size={15} fill="currentColor" /> Play</button>
         <button className="hero-alt" onClick={openBoxes}><ArrowLeftRight size={15} /> Open Boxes</button>
       </div>
     </Hero>
+    <JitNotice game={save.game} />
 
     {save.session && <section className="notice" role="status" aria-label="Open game session">
       <p>{save.session === 'refused'

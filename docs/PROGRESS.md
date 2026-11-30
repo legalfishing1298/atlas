@@ -1,5 +1,61 @@
 # Progress
 
+## Every GameCube disc format (2026-11-29)
+
+Owner request. Colosseum and XD are recognised in all formats Dolphin opens for GameCube: `.iso`, `.gcm` and `.nkit.iso` (plain), `.rvz` and `.wia` (header at 0x58), and now `.ciso` (block 0 at 0x8000), `.tgc` (after its own header) and `.gcz` (block 0 decompressed with zlib; `flate2` is now a direct dependency, already in the lock through tauri). On the Mac (`dolphin::disc_in`, used by the library, Play and setup's folder scan) and on iPhone (`GameLibrary.DiscHeader`, also used by the Dolphin core for the save's region). Verified with generated headers in each format: Rust 54, iPhone host 33. Not verified with real disc images in the new formats.
+
+## One entry per game: imported saves join their game file; Play on iPhone (2026-11-29)
+
+Branch `claude/ios-emulators`. Owner request: an imported save should appear under its game, not as a second version of it. On the Mac (`launcher::link_unlinked`, run when the library is listed) and on iPhone (`GameLibrary.LinkUnlinked`, after imports and when listing), a save that plays from no game file is linked to the one library game for the same game (names compared loosely: "FireRed / LeafGreen", "XD" and "XD: Gale of Darkness"). Two files for that game, or none, leave it unlinked. iPhone keeps links in `device-config/save-games.json`; a new playthrough links to the game it started from.
+
+iPhone now plays a linked save (`play`): the host opens a session with a copy of the save, the game runs from it, and the result returns through `session_finish` (refused results stay open for `finish_session`/`discard_session`). Switch saves still only start new games on iPhone. Sideways two-screen layouts (Screens button: side by side, large top, large touch screen) and a touch-mapping fix for letterboxed lower screens are in the same build.
+
+Verified: `npm run verify` (interface 36, host 49, iPhone host 30 with two new linking tests, Rust 53). Not verified on the phone: the layouts, touch, Play of a linked 3DS save (an imported 3DS save from elsewhere may lack the game's format record).
+
+## iPhone 3DS crash (2026-11-29)
+
+The owner's first 3DS run on the phone crashed (report `Atlas.iOS-2026-11-28-212858.ips`, iOS 27.2.1, from the build without the memory entitlement). `SIGSEGV` at an address outside every mapped region, on several `SwRenderer workers` threads at once, inside Azahar's software rasterizer while the main thread waited in `retro_run`. So the game was running and Atlas's options worked (the software renderer was chosen); the fault is in the prebuilt core, which is stripped, so the function is unknown. The core offers only Software and Vulkan.
+
+Owner chose Vulkan. `apps/ios/Atlas.iOS/Emulation/LibretroVulkan.cs` is the frontend half of libretro's Vulkan rendering (hardware render callback, context negotiation versions 1 and 2, render interface version 5) over the MoltenVK that ships inside `RyujinxLibrary.framework`. Each frame Atlas submits the core's command buffers and waits, copies the image to a CPU buffer and shows it through the same two-screen split. Azahar now asks for Vulkan when MoltenVK is in the build, otherwise software. Builds and passes `npm run verify`; **not run on the phone** (it was not reachable over the cable). On the phone (2026-11-29): Azahar chose Vulkan (`citra_graphics_api = Vulkan`), the device came from the core's negotiation, and X booted to its save check, which said the save was corrupted. Cause: the crashed software session had created a save, and Atlas moved only `main` aside, leaving the game's format record. Fixed: a new game sets the whole title folder aside. Core folders also moved from Documents (shown in Files) to Library/Application Support. Not yet verified: a new game reaching gameplay, picture correctness, speed, a save coming back.
+
+## iPhone Switch: built into the app, not yet run (2026-11-29)
+
+Branch `claude/ios-emulators`. Owner chose MeloNX (Ryujinx for iOS, GPL-3.0) for Switch; Eden has no iOS build. Done without the phone, so **nothing Switch-related has run on a device.**
+
+- `apps/ios/ryujinx/build.sh` fetches MeloNX at commit `23e5e6e6` into `.local/vendor/MeloNX`, builds `Ryujinx.Library` (NativeAOT, ios-arm64) with .NET 11 rolling forward from MeloNX's .NET 10 pin, and wraps it as `RyujinxLibrary.framework` with MeloNX's iOS `libMoltenVK.dylib` beside it (the engine loads it by name from its own folder). Run it once before a device build; the app build includes the framework only when it exists.
+- `apps/ios/Atlas.iOS/Emulation/SwitchPlayer.cs`: the engine's C interface, a field-for-field copy of its `OptionsNative` with MeloNX's defaults, a `CAMetalLayer` view, Atlas's touch controls as a Pro Controller (the D-pad also tilts the left stick), Done calls `stop_emulation`. Landscape only.
+- Switch setup on iPhone reuses the Settings section: Add keys (`prod.keys` into the engine's `Documents/system`) and Add firmware (a `.zip`, through the engine's `install_firmware`). The engine keeps its data in Documents, which Files shows.
+- Library: `.nsp`/`.xci` recognised by header and the game's name or title ID in the file name (as desktop). Start New Game only; afterwards Atlas takes the one save file named for the game (`main`, `savedata.bin`, `SaveData.bin`) written under `bis/user/save/*/0/` during the session, then the usual review.
+- Entitlement `com.apple.developer.kernel.increased-memory-limit` (`Atlas.iOS/Entitlements.plist`); the free profile accepted it (now valid to 2026-12-06).
+- Build fix: mGBA and melonDS libraries are now built when missing (the target also runs before `ResolveNativeReferences`).
+
+Verified: `npm run verify` (interface 36, host 49, iPhone host 29 with a Switch file-name test, Rust 52); device build signed with the engine and entitlements; simulator build. **Not verified:** JIT through StikDebug on iOS 27; that the engine starts, finds MoltenVK, draws to the layer, takes input or plays sound; firmware `.zip` install; where saves land; in-game videos (MeloNX's FFmpeg libraries are not bundled).
+
+JIT on TXM devices (2026-11-29): MeloNX's engine gets JIT memory through `BreakpointJIT.framework` (MeloNX's, now bundled and linked) and the debugger's script, and reads `HAS_TXM` and `DUAL_MAPPED_JIT` from the environment once. Atlas now sets them as MeloNX does (iOS 27: TXM on A13 and later), preloads MoltenVK by full path, and checks `CS_DEBUGGED` plus `init_dualmapping` before starting; without JIT the player explains and starts nothing. StikDebug must run MeloNX's script for Atlas's bundle ID.
+
+Owner's phone (2026-11-29): StikDebug 3.2.2 is sideloaded under the owner's free Apple ID as `io.github.legalfishing1298.stikdebug` (re-signed from the GitHub release, checksum checked) and paired with iDevice Pair. SDL3 and FFmpeg from MeloNX are bundled (the engine aborted without SDL3 and without `SDL_SetMainReady`). Keys and firmware (a folder, read in place) are installed. JIT worked once the owner turned on Airplane Mode before enabling it in StikDebug. The JIT message now says which check failed.
+
+First Switch runs (Legends: Z-A, 2026-11-29): the owner's first `prod.keys` lacked `key_area_key_application_16` (older than the firmware; redumped). StikDebug runs `universal.js` for an app only when it is assigned (long-press the app, Assign Script); without it the engine hung at the JIT allocation. With it, JIT memory, Vulkan on the A20 Pro GPU (MoltenVK 1.4) and the swapchain all start, then the first guest thread faults: `SIGBUS`, instruction abort (translation fault) executing JIT code in a 128 MiB shared region whose pages are `---/rwx`; reported by Atlas's CoreCLR handler. Unknown whether Ryujinx's own fault handler should have taken it (two runtimes in one process) or the page was never prepared. Done before the game window exists crashes inside the engine (`WindowBase.Exit`, `Device` is null). Atlas's console is kept in `Library/Caches/console.log`.
+
+Comparison (2026-11-29): the official MeloNX 2.5 (codeberg.org/Altrew/MeloNX release, re-signed as `io.github.legalfishing1298.melonx` with the increased memory limit only) also fails on the owner's phone: it aborts on an engine exception about 11 s after opening, before the game starts, and writes no log. MeloNX's last source is from July, before iOS 27. Atlas with the software page table (memory mode 0) did not fault but returned at once with no engine log; reverted to host mapped (2).
+
+**Switch on iPhone is paused.** Everything Atlas-side is built (engine, player, JIT setup, SDL, keys and firmware, library, saves). Resume when MeloNX or StikDebug ships support for iOS 27 on A20; first check whether the official MeloNX runs a game.
+
+## iPhone: 3DS and GameCube cores, first install on the owner's phone (2026-11-28, not yet played)
+
+Branch `claude/ios-emulators` (from `claude/recover-new-game`). Owner request: every emulator in the iPhone app.
+
+- Installed on the owner's iPhone 18 Pro Max (iOS 27.2.1) with a free Apple ID. Signing was set up from the command line: a throwaway project in `.local/signing` built with `xcodebuild -allowProvisioningUpdates -allowProvisioningDeviceRegistration` made the certificate and the 7-day profile (expires 2026-12-05). Atlas opens and stays running.
+- Atlas is now a small libretro frontend (`apps/ios/Atlas.iOS/Emulation/LibretroCores.cs`): software rendering, legacy core options, joypad and pointer input. Cores are bundled as signed frameworks.
+- 3DS: Azahar's official iOS core 2127.0.1 (`apps/ios/azahar/fetch.sh`, GitHub SHA-256). Both screens, touch on the lower one; the save is `main` on the emulated SD card, as on desktop.
+- GameCube: libretro's Dolphin iOS nightly plus Dolphin's `Sys` folder (`apps/ios/dolphin/fetch.sh`, sums recorded here, since the buildbot keeps only the latest). Software renderer and cached interpreter; slot A as a GCI folder; the save is the disc's one `.gci`.
+- The iPhone library recognises decrypted X to Ultra Moon files and Colosseum/XD discs (up to 4 GiB and 2 GiB). Add Game offers them only when the core is in the build (not in the simulator).
+- Switch: not possible yet. Eden has no working iOS build and no libretro core exists.
+
+Verified: `npm run verify` (interface 36, host 49, iPhone host 28 with a new 3DS/GameCube header test, Rust 52); device build signed and installed. **Not verified:** no 3DS or GameCube game has been run; speed (both run without JIT, Dolphin with its software renderer, likely slow); whether Azahar's software renderer is chosen; where each core actually puts its SD card or memory card; whether Dolphin honours the GCI-folder setting; sound; controls by eye. Logs start with `[Atlas player]`.
+
+Next: owner adds a decrypted 3DS game and a Colosseum/XD disc on the phone and tries Start New Game; fix from the device log.
+
 ## One-click install for all five emulators (2026-11-28, no real install yet)
 
 Branch `claude/recover-new-game` (PR 13, based on `feature/eden`). Owner decision: setup installs the emulators itself, Eden included (this replaces "Atlas neither links to nor downloads Eden"). Setup > Emulators has Download on each and Install all, with one confirmation listing every file, source, size and check. macOS and Windows: pinned files for mGBA, melonDS, Dolphin, Azahar and Eden. Linux/Steam Deck: Flathub for all but Eden, which is an AppImage in the user's folder (its Flatpak is not wired for Atlas's private folder). Linux without Flatpak has no Dolphin download. Quarantine and never-overwrite are unchanged.

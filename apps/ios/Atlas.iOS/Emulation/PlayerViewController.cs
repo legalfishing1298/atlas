@@ -12,12 +12,16 @@ namespace Atlas.iOS.Emulation;
 /// collection) so a crash or a killed app does not lose progress. When the player taps Done, <see cref="Finished"/>
 /// receives the final save memory.
 /// </summary>
-public sealed class PlayerViewController(IGameCore core, byte[] game, byte[]? save, string title, string scratch, string checkpoint) : UIViewController
+public sealed class PlayerViewController(IGameCore core, string gamePath, byte[]? save, string title, string scratch, string checkpoint) : UIViewController
 {
     public TaskCompletionSource<byte[]?> Finished { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly List<UIView> screens = [];
     private TouchPad dpad = null!, face = null!, shoulderL = null!, shoulderR = null!, menu = null!;
     private readonly UIButton done = UIButton.FromType(UIButtonType.System);
+    /// <summary>Sideways layouts for two screens: side by side, large top screen, large touch screen. Kept between games.</summary>
+    private readonly UIButton layoutButton = UIButton.FromType(UIButtonType.System);
+    private const string LayoutKey = "atlas.player.sidewaysLayout";
+    private int sideways = (int)NSUserDefaults.StandardUserDefaults.IntForKey(LayoutKey);
     private CADisplayLink? loop;
     private OutputAudioQueue? audio;
     private byte[]? lastCheckpoint;
@@ -58,9 +62,22 @@ public sealed class PlayerViewController(IGameCore core, byte[] game, byte[]? sa
         done.Layer.CornerRadius = 16;
         done.AccessibilityLabel = $"Stop playing {title}";
         done.TouchUpInside += (_, _) => Stop();
-        foreach (var v in new UIView[] { dpad, face, shoulderL, shoulderR, menu, done }) View.AddSubview(v);
+        layoutButton.SetTitle("Screens", UIControlState.Normal);
+        layoutButton.SetTitleColor(UIColor.FromWhiteAlpha(1, 0.85f), UIControlState.Normal);
+        layoutButton.BackgroundColor = UIColor.FromWhiteAlpha(0, 0.3f);
+        layoutButton.Layer.BorderWidth = 1;
+        layoutButton.Layer.BorderColor = UIColor.FromWhiteAlpha(1, 0.35f).CGColor;
+        layoutButton.Layer.CornerRadius = 16;
+        layoutButton.AccessibilityLabel = "Change the screen layout";
+        layoutButton.TouchUpInside += (_, _) =>
+        {
+            sideways = (sideways + 1) % 3;
+            NSUserDefaults.StandardUserDefaults.SetInt(sideways, LayoutKey);
+            View!.SetNeedsLayout();
+        };
+        foreach (var v in new UIView[] { dpad, face, shoulderL, shoulderR, menu, done, layoutButton }) View.AddSubview(v);
 
-        core.Load(game, save, scratch);
+        core.Load(gamePath, save, scratch);
         lastCheckpoint = core.SaveMemory();
         StartAudio();
         loop = CADisplayLink.Create(Tick);
@@ -91,6 +108,22 @@ public sealed class PlayerViewController(IGameCore core, byte[] game, byte[]? sa
             screens[0].Frame = new CGRect(room.X + (room.Width - w) / 2, landscape ? room.Y + (room.Height - h) / 2 : room.Y + 8, w, h);
             pictureBottom = screens[0].Frame.Bottom;
         }
+        else if (landscape && sideways != 0)
+        {
+            // One screen as tall as the display allows (at most three quarters of the width), the other in the space beside
+            // it, below the shoulder button so the pads overlap it least.
+            var bigIndex = sideways == 1 ? 0 : 1;
+            nfloat Ratio(int i) => shown.Count > i && shown[i].Height > 0 ? (nfloat)shown[i].Width / shown[i].Height : aspect;
+            nfloat bigH = room.Height, bigW = bigH * Ratio(bigIndex);
+            if (bigW > room.Width * 0.75f) { bigW = room.Width * 0.75f; bigH = bigW / Ratio(bigIndex); }
+            nfloat smallW = room.Width - bigW - 8, smallH = smallW / Ratio(1 - bigIndex);
+            if (smallH > room.Height - 54) { smallH = room.Height - 54; smallW = smallH * Ratio(1 - bigIndex); }
+            var bigX = bigIndex == 0 ? room.X : room.Right - bigW;
+            var smallX = bigIndex == 0 ? room.Right - smallW : room.X;
+            screens[bigIndex].Frame = new CGRect(bigX, room.Y + (room.Height - bigH) / 2, bigW, bigH);
+            screens[1 - bigIndex].Frame = new CGRect(smallX, room.Y + 50, smallW, smallH);
+            pictureBottom = room.Bottom;
+        }
         else if (landscape)
         {
             // DS sideways: the two screens side by side, as large as fits.
@@ -119,6 +152,7 @@ public sealed class PlayerViewController(IGameCore core, byte[] game, byte[]? sa
             shoulderR.Frame = new CGRect(room.Right - 112, room.Y + 8, 100, 38);
             menu.Frame = new CGRect(room.GetMidX() - 90, room.Bottom - 40, 180, 34);
             done.Frame = new CGRect(room.GetMidX() - 36, room.Y + 4, 72, 32);
+            layoutButton.Frame = new CGRect(room.GetMidX() + 44, room.Y + 4, 92, 32);
         }
         else
         {
@@ -134,6 +168,13 @@ public sealed class PlayerViewController(IGameCore core, byte[] game, byte[]? sa
             done.Frame = new CGRect(room.GetMidX() - 36, rowTop + 3, 72, 32);
             menu.Frame = new CGRect(room.GetMidX() - 90, menuTop, 180, 34);
         }
+    }
+
+    public override void ViewWillLayoutSubviews()
+    {
+        base.ViewWillLayoutSubviews();
+        // Only two screens held sideways have a choice of layout; upright they already use the full width.
+        layoutButton.Hidden = screens.Count < 2 || View!.Bounds.Width <= View.Bounds.Height;
     }
 
     /// <summary>Height kept free below the DS screens when upright: shoulder row, pads and Select / Start.</summary>
@@ -209,7 +250,7 @@ public sealed class PlayerViewController(IGameCore core, byte[] game, byte[]? sa
     }
 }
 
-/// <summary>The DS touch screen: a finger on it is the stylus, in the screen's own 256×192 pixels.</summary>
+/// <summary>The DS or 3DS touch screen: a finger on it is the stylus, in the screen's own pixels.</summary>
 public sealed class TouchScreen(IGameCore core) : UIView
 {
     private UITouch? stylus;
@@ -218,7 +259,10 @@ public sealed class TouchScreen(IGameCore core) : UIView
         var p = touch.LocationInView(this);
         var s = core.Screens.Count > 1 ? core.Screens[1] : null;
         nfloat w = s?.Width ?? 256, h = s?.Height ?? 192;
-        core.SetTouch(down, (int)(p.X / Bounds.Width * w), (int)(p.Y / Bounds.Height * h));
+        // The picture is fitted inside the view in proportion, so measure from the picture, not the whole view.
+        var scale = (nfloat)Math.Min(Bounds.Width / w, Bounds.Height / h);
+        nfloat left = (Bounds.Width - w * scale) / 2, top = (Bounds.Height - h * scale) / 2;
+        core.SetTouch(down, (int)((p.X - left) / scale), (int)((p.Y - top) / scale));
     }
     public override void TouchesBegan(NSSet touches, UIEvent? evt) { if (stylus is null && touches.AnyObject is UITouch t) { stylus = t; Send(t, true); } }
     public override void TouchesMoved(NSSet touches, UIEvent? evt) { if (stylus is not null && touches.Contains(stylus)) Send(stylus, true); }

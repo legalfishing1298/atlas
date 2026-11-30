@@ -31,7 +31,8 @@ public sealed class MobileCommandTests : IDisposable
         public string? Checkpoint { get; private set; }
         public bool DsBuiltIn { get; set; } = true;
         public bool CanPlay(string format) => Emulator && (format is "gba" or "gb" or "gbc" || (format == "nds" && DsBuiltIn));
-        public Task<byte[]?> PlayAsync(string gamePath, string title, string checkpoint) { Checkpoint = checkpoint; return Task.FromResult(PlayedSave); }
+        public byte[]? StartedWith { get; private set; }
+        public Task<byte[]?> PlayAsync(string gamePath, string title, string checkpoint, byte[]? save = null) { Checkpoint = checkpoint; StartedWith = save; return Task.FromResult(PlayedSave); }
     }
 
     /// <summary>Like the system picker: a private copy of the chosen file.</summary>
@@ -126,7 +127,7 @@ public sealed class MobileCommandTests : IDisposable
         await Assert.ThrowsAsync<InvalidOperationException>(() => Page("pokemon_notes", new { atlasId = new string('a', 5000) }));
 
     [Theory]
-    [InlineData("play")] [InlineData("configure_sprite_pack")] [InlineData("scan_folder")] [InlineData("download_emulator")]
+    [InlineData("configure_sprite_pack")] [InlineData("scan_folder")] [InlineData("download_emulator")]
     public async Task DesktopOnlyCommandsAreRefusedNotSimulated(string command) =>
         Assert.Equal(MobileCommands.Unavailable, (await Assert.ThrowsAsync<InvalidOperationException>(() => Run(command))).Message);
 
@@ -158,6 +159,69 @@ public sealed class MobileCommandTests : IDisposable
         var token = result.GetProperty("import").GetProperty("token").GetString();
         var state = await Run("confirm_save_import", new { token, name = "New FireRed" });
         Assert.Single(state.GetProperty("saves").EnumerateArray());
+    }
+
+    private static byte[] EmeraldHeader(byte revision = 0)
+    {
+        var rom = new byte[0x400];
+        "POKEMON EMER"u8.CopyTo(rom.AsSpan(0xa0));
+        "BPEE"u8.CopyTo(rom.AsSpan(0xac));
+        rom[0xb2] = 0x96;
+        rom[0xbc] = revision;
+        byte sum = 0; foreach (var b in rom.AsSpan(0xa0, 0x1d)) sum -= b;
+        rom[0xbd] = (byte)(sum - 0x19);
+        return rom;
+    }
+
+    [Fact]
+    public async Task AnImportedSaveJoinsItsGameAndPlaysFromIt()
+    {
+        Pick("emerald.gba", EmeraldHeader());
+        var gameId = (await Run("add_game")).GetProperty("id").GetString();
+        var saveId = await ImportEmerald();
+        var game = Assert.Single((await Run("game_library")).EnumerateArray());
+        Assert.Equal(saveId, Assert.Single(game.GetProperty("saves").EnumerateArray()).GetString()); // one entry, not two
+        Assert.True((await Run("games")).GetProperty(saveId).GetProperty("found").GetBoolean());
+        device.PlayedSave = null; // the game was quit without saving
+        var result = await Run("play", new { saveId });
+        Assert.Equal(Fixtures.Emerald(true), device.StartedWith); // it played from the save, not a new game
+        Assert.Equal("unchanged", result.GetProperty("outcome").GetString());
+    }
+
+    [Fact]
+    public async Task ASaveIsNotGuessedOntoOneOfTwoCopiesOfItsGame()
+    {
+        Pick("emerald.gba", EmeraldHeader());
+        await Run("add_game");
+        Pick("emerald rev1.gba", EmeraldHeader(1));
+        await Run("add_game");
+        await ImportEmerald();
+        Assert.All((await Run("game_library")).EnumerateArray(), g => Assert.Empty(g.GetProperty("saves").EnumerateArray()));
+    }
+
+    [Fact]
+    public async Task ASaveIsLinkedBeforeThePageAsksWhichFilesItHas()
+    {
+        Pick("emerald.gba", EmeraldHeader());
+        await Run("add_game");
+        var saveId = await ImportEmerald();
+        File.Delete(Path.Combine(root, "data", "device-config", "save-games.json")); // as on an install before links existed
+        Assert.True((await Run("games")).GetProperty(saveId).GetProperty("found").GetBoolean());
+    }
+
+    [Fact]
+    public async Task ChoosingAGameFileLinksOnlyTheSameGame()
+    {
+        Pick("emerald.gba", EmeraldHeader());
+        await Run("add_game");
+        Pick("emerald rev1.gba", EmeraldHeader(1));
+        await Run("add_game");
+        var saveId = await ImportEmerald(); // two copies: not linked by itself
+        Pick("firered.gba", Fixtures.FireRedHeader());
+        Assert.Contains("FireRed", (await Assert.ThrowsAsync<InvalidOperationException>(() => Run("choose_rom", new { saveId }))).Message);
+        Pick("emerald.gba", EmeraldHeader());
+        Assert.True((await Run("choose_rom", new { saveId })).GetBoolean());
+        Assert.True((await Run("games")).GetProperty(saveId).GetProperty("found").GetBoolean());
     }
 
     [Fact]
@@ -277,5 +341,94 @@ public sealed class MobileCommandTests : IDisposable
         File.WriteAllBytes(Path.Combine(output, "Generated Emerald.sav"), Fixtures.Emerald(true));
         File.WriteAllBytes(Path.Combine(output, "Generated FireRed header.gba"), Fixtures.FireRedHeader());
         File.WriteAllBytes(Path.Combine(output, "Generated Platinum header.nds"), Fixtures.PlatinumHeader());
+    }
+
+    /// <summary>Generated headers only: a decrypted 3DS card image and a GameCube disc, no game data.</summary>
+    [Fact]
+    public void Recognises_3DS_and_GameCube_games_from_their_headers_only()
+    {
+        var library = new GameLibrary(Path.Combine(root, "library"));
+        var card = new byte[0x4400];
+        "NCSD"u8.CopyTo(card.AsSpan(0x100));
+        BitConverter.GetBytes(0x20u).CopyTo(card, 0x120); // game partition at 0x20 * 0x200
+        "NCCH"u8.CopyTo(card.AsSpan(0x4000 + 0x100));
+        BitConverter.GetBytes(0x0004_0000_0005_5D00ul).CopyTo(card, 0x4000 + 0x118);
+        card[0x4000 + 0x18F] = 0x04; // not encrypted
+        var file = Path.Combine(root, "x.3ds");
+        File.WriteAllBytes(file, card);
+        var x = library.Add(file);
+        Assert.Equal(("Nintendo 3DS", "3ds", "X"), (x.Console, x.Format, GameLibrary.PokemonGame(x)));
+        card[0x4000 + 0x18F] = 0;
+        File.WriteAllBytes(file, card);
+        Assert.Contains("encrypted", Assert.Throws<InvalidOperationException>(() => library.Add(file)).Message);
+
+        var disc = new byte[0x2000];
+        "GXXE01"u8.CopyTo(disc);
+        new byte[] { 0xC2, 0x33, 0x9F, 0x3D }.CopyTo(disc, 0x1C);
+        "Pokemon XD"u8.CopyTo(disc.AsSpan(0x20));
+        var iso = Path.Combine(root, "xd.iso");
+        File.WriteAllBytes(iso, disc);
+        var xd = library.Add(iso);
+        Assert.Equal(("GameCube", "iso", "XD: Gale of Darkness"), (xd.Console, xd.Format, GameLibrary.PokemonGame(xd)));
+        "GZLE01"u8.CopyTo(disc);
+        File.WriteAllBytes(iso, disc);
+        Assert.Contains("Colosseum and XD", Assert.Throws<InvalidOperationException>(() => library.Add(iso)).Message);
+    }
+
+    /// <summary>Generated headers in each wrapped GameCube format (dolphin.rs disc_in); nothing else of a disc.</summary>
+    [Fact]
+    public void Colosseum_and_XD_are_found_in_every_GameCube_disc_format()
+    {
+        var inner = new byte[0x200];
+        "GC6E01"u8.CopyTo(inner);
+        new byte[] { 0xC2, 0x33, 0x9F, 0x3D }.CopyTo(inner, 0x1C);
+        "Pokemon Colosseum"u8.CopyTo(inner.AsSpan(0x20));
+        var ciso = new byte[0x8000];
+        "CISO"u8.CopyTo(ciso);
+        ciso[8] = 1;
+        var tgc = new byte[0x8000];
+        new byte[] { 0xAE, 0x0F, 0x38, 0xA2 }.CopyTo(tgc, 0);
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(tgc.AsSpan(8), 0x8000);
+        var packed = new MemoryStream();
+        using (var z = new System.IO.Compression.ZLibStream(packed, System.IO.Compression.CompressionLevel.Optimal, true)) z.Write(inner);
+        var block = packed.ToArray();
+        var gcz = new byte[32];
+        BitConverter.GetBytes(0xB10BC001u).CopyTo(gcz, 0);
+        BitConverter.GetBytes((ulong)block.Length).CopyTo(gcz, 8);
+        BitConverter.GetBytes((ulong)inner.Length).CopyTo(gcz, 16);
+        BitConverter.GetBytes(0x4000u).CopyTo(gcz, 24);
+        BitConverter.GetBytes(1u).CopyTo(gcz, 28);
+        var files = new (string Name, byte[] Bytes, string Format)[]
+        {
+            ("colosseum.ciso", [.. ciso, .. inner], "ciso"),
+            ("colosseum.tgc", [.. tgc, .. inner], "tgc"),
+            ("colosseum.gcz", [.. gcz, .. new byte[12], .. block, .. new byte[0x200]], "gcz"),
+        };
+        foreach (var (name, bytes, format) in files)
+        {
+            var library = new GameLibrary(Path.Combine(root, "gc-" + format));
+            var file = Path.Combine(root, name);
+            File.WriteAllBytes(file, bytes);
+            var game = library.Add(file);
+            Assert.Equal((format, "Colosseum"), (game.Format, GameLibrary.PokemonGame(game)));
+        }
+    }
+
+    /// <summary>A generated NSP header only: the game comes from the file name, as on desktop (eden.rs).</summary>
+    [Fact]
+    public void Recognises_a_Switch_game_by_its_file_name()
+    {
+        var library = new GameLibrary(Path.Combine(root, "switch"));
+        var nsp = new byte[0x400];
+        "PFS0"u8.CopyTo(nsp);
+        var file = Path.Combine(root, "Pokemon Shield [0100ABF008968000].nsp"); // Sword's title ID, Shield's name: ambiguous
+        File.WriteAllBytes(file, nsp);
+        Assert.Contains("one game only", Assert.Throws<InvalidOperationException>(() => library.Add(file)).Message);
+        file = Path.Combine(root, "Pokemon Shield.nsp");
+        File.WriteAllBytes(file, nsp);
+        var shield = library.Add(file);
+        Assert.Equal(("Nintendo Switch", "nsp", "Shield"), (shield.Console, shield.Format, GameLibrary.PokemonGame(shield)));
+        Assert.Equal("main", GameLibrary.SwitchSaveFile("Shield"));
+        Assert.Equal("SaveData.bin", GameLibrary.SwitchSaveFile("Brilliant Diamond"));
     }
 }

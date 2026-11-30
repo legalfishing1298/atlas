@@ -38,8 +38,9 @@ public sealed unsafe class MelonCore : IGameCore
         GameButton.X => 10, GameButton.Y => 11, _ => -1,
     };
 
-    public void Load(byte[] game, byte[]? save, string scratch)
+    public void Load(string gamePath, byte[]? save, string scratch)
     {
+        var game = File.ReadAllBytes(gamePath);
         if (loaded) throw new InvalidOperationException("A game is already running.");
         Directory.CreateDirectory(scratch);
         int result;

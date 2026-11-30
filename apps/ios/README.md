@@ -11,6 +11,10 @@ code and no JIT, so nothing is launched or downloaded at runtime. Private use on
 | `melonds/` | Builds `upstream/melonDS` (1.1, GPL-3.0, unmodified; interpreter, software renderer) with Atlas's small front end `AtlasMelonDS.cpp`. Also run by `dotnet build` when missing. |
 | `mgba/` | Builds `upstream/mgba` (0.10.5, MPL-2.0, unmodified) as a static library for one runtime. `dotnet build` runs it when the library is missing. |
 
+## 3DS and GameCube (device builds only)
+
+`azahar/fetch.sh` and `dolphin/fetch.sh` download and check the prebuilt libretro cores (and Dolphin's `Sys` folder) into `.local/build`. The device build runs them when missing; run `dolphin/fetch.sh` once before the first device build so its `Sys` files are bundled. Neither core exists for the simulator.
+
 ## Needs
 
 Xcode 27 with the iOS platform, `dotnet workload install ios`, `brew install cmake`, and `npm ci` at the repository root.

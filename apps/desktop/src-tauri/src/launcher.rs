@@ -37,7 +37,7 @@ const MELONDS: EmulatorAdapter = EmulatorAdapter {
 
 const DOLPHIN: EmulatorAdapter = EmulatorAdapter {
     kind: EmulatorKind::Dolphin, name: "Dolphin", consoles: &["GameCube"],
-    extensions: &["iso", "gcm", "rvz", "wia"], save_extension: "gci",
+    extensions: &dolphin::EXTENSIONS, save_extension: "gci",
 };
 
 const AZAHAR: EmulatorAdapter = EmulatorAdapter {
@@ -358,8 +358,9 @@ fn check_rom(path: &Path, game: &str) -> Result<&'static str, String> {
 
 fn read_disc(path: &Path) -> Result<dolphin::Disc, String> {
     let mut header = [0u8; 0x160];
-    std::fs::File::open(path).and_then(|mut f| f.read_exact(&mut header)).map_err(|e| format!("Could not read the GameCube disc header: {e}"))?;
-    dolphin::disc(&header).ok_or_else(|| "That is not a Pokémon Colosseum or XD disc image.".into())
+    let mut file = std::fs::File::open(path).map_err(|e| format!("Could not read the GameCube disc header: {e}"))?;
+    file.read_exact(&mut header).map_err(|e| format!("Could not read the GameCube disc header: {e}"))?;
+    dolphin::disc_in(&mut file, &header).ok_or_else(|| "That is not a Pokémon Colosseum or XD disc image.".into())
 }
 
 /// Runs Dolphin on the disc where it is (a disc image is large and never written to), with the
@@ -607,6 +608,29 @@ pub(crate) fn link(directory: &Path, save_id: &str, rom: &Path) -> Result<(), St
     entry.last_played = SystemTime::now().duration_since(UNIX_EPOCH).ok().map(|d| d.as_millis() as u64);
     store_games(directory, &games)
 }
+/// Whether a save named for `save_game` ("X", or a pair such as "FireRed / LeafGreen") is for the game `game`.
+pub(crate) fn same_game(save_game: &str, game: &str) -> bool {
+    let plain = |t: &str| t.chars().filter(char::is_ascii_alphanumeric).collect::<String>().to_ascii_lowercase();
+    let game = plain(game);
+    // Names differ a little between PKHeX and Atlas ("XD" and "XD: Gale of Darkness"), so a shared start counts.
+    save_game.split('/').map(plain).any(|s| !s.is_empty() && (s == game || game.starts_with(&s) || s.starts_with(&game)))
+}
+
+/// Links every save that plays from no game file yet to the one library game for the same game. When the library holds
+/// two files for that game, or none, the save is left for the player to choose. Returns how many were linked.
+pub(crate) fn link_unlinked(directory: &Path, state: &Value) -> Result<usize, String> {
+    let linked = load_games(directory);
+    let library = crate::game_library::read(directory)?;
+    let mut count = 0;
+    for save in state["saves"].as_array().into_iter().flatten() {
+        let (Some(id), Some(game)) = (save["id"].as_str(), save["game"].as_str()) else { continue };
+        if linked.get(id).is_some_and(|g| !g.path.is_empty()) { continue; }
+        let matching: Vec<_> = library.iter().filter(|g| g.pokemon_game().is_some_and(|name| same_game(game, name))).collect();
+        if let [only] = matching.as_slice() { link(directory, id, only.path())?; count += 1; }
+    }
+    Ok(count)
+}
+
 /// Managed saves already linked to this game file.
 pub(crate) fn saves_using(directory: &Path, rom: &Path) -> Vec<String> {
     let rom = rom.canonicalize().unwrap_or_else(|_| rom.to_path_buf());
@@ -858,6 +882,15 @@ mod tests {
         assert!(config.starts_with(&root));
         std::fs::remove_dir_all(root).unwrap();
     }
+    #[test]
+    fn saves_match_their_game_by_name() {
+        assert!(same_game("FireRed / LeafGreen", "LeafGreen"));
+        assert!(same_game("XD", "XD: Gale of Darkness"));
+        assert!(same_game("X", "X"));
+        assert!(!same_game("Y", "X"));
+        assert!(!same_game("Emerald", "Ruby"));
+    }
+
     #[test]
     fn a_new_playthrough_links_its_save_to_the_game_file() {
         let root = std::env::temp_dir().join(format!("atlas-link-{}", std::process::id()));

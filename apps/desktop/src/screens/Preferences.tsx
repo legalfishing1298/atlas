@@ -47,14 +47,14 @@ export function Preferences({ theme, setTheme, spritesChanged, emulator, melonPa
     </ul>}
     {tab === 'emulation' && <>
       <h2>Emulators</h2>
-      <ul className="list settings">{emulators.filter(([name]) => !isNative() || name === 'mGBA' || name === 'melonDS').map(([name, runs, ready, line]) => <li key={name}>
+      <ul className="list settings">{emulators.filter(([name, , ready]) => !isNative() || name === 'mGBA' || name === 'melonDS' || ready).map(([name, runs, ready, line]) => <li key={name}>
         <span><Cpu size={18} /><span><strong>{name}</strong><small>{runs}</small></span></span>
         <span className={ready ? 'ready' : 'muted'}>{ready && <Check size={15} />} {line}</span>
         <button onClick={() => locate(name)}>Locate…</button>
       </li>)}
         <li><span><Cpu size={18} /><span><strong>Wii, N64 and more</strong><small>Not playable from Atlas yet.</small></span></span><span className="muted">Not available yet</span></li>
       </ul>
-      {emulator.eden && !isNative() && <EdenSetup />}
+      {emulator.eden && <EdenSetup />}
     </>}
     {tab === 'appearance' && <ul className="list settings">
       <li><span><MonitorSmartphone size={18} /><span><strong>Appearance</strong></span></span>

@@ -15,7 +15,8 @@ public interface IGameCore
     AudioRing Audio { get; }
     /// <summary>Screens in display order (DS: top, then the touch screen).</summary>
     IReadOnlyList<GameScreen> Screens { get; }
-    void Load(byte[] game, byte[]? save, string scratch);
+    /// <summary>Starts the game file at <paramref name="gamePath"/>; 3DS games are too large to read into memory.</summary>
+    void Load(string gamePath, byte[]? save, string scratch);
     void RunFrame();
     void SetButton(GameButton button, bool down);
     /// <summary>Touch on the last screen, in its own pixels.</summary>

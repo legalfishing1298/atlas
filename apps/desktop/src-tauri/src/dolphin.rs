@@ -25,7 +25,13 @@ pub(crate) fn game_for(code: &str) -> Option<&'static str> {
     TITLES.iter().find(|t| code.starts_with(t.0)).map(|t| t.1)
 }
 
-/// Reads a Colosseum or XD disc header from a plain image (.iso, .gcm) or from the copy of it that
+/// Every disc image Dolphin opens for GameCube games, as file extensions.
+pub(crate) const EXTENSIONS: [&str; 7] = ["iso", "gcm", "rvz", "wia", "gcz", "ciso", "tgc"];
+
+const GCZ_MAGIC: [u8; 4] = 0xB10B_C001u32.to_le_bytes();
+const TGC_MAGIC: [u8; 4] = 0xAE0F_38A2u32.to_be_bytes();
+
+/// Reads a Colosseum or XD disc header from a plain image (.iso, .gcm, .nkit.iso) or from the copy of it that
 /// RVZ and WIA files keep uncompressed at 0x58. Anything else is not one of these discs.
 pub(crate) fn disc(header: &[u8]) -> Option<Disc> {
     if header.len() < 0x80 { return None; }
@@ -34,8 +40,52 @@ pub(crate) fn disc(header: &[u8]) -> Option<Disc> {
         b"WIA\x01" => (0x58, "wia"),
         _ => (0, "iso"),
     };
-    let disc = header.get(start..start + 0x60)?;
-    if disc[0x1C..0x20] != DISC_MAGIC { return None; }
+    parse(header.get(start..start + 0x60)?, format)
+}
+
+/// The same for formats whose disc header is further in (Dolphin's CISOBlob, TGCBlob, CompressedBlob):
+/// CISO keeps block 0 at 0x8000 when its map has it, TGC wraps the image after its own header, and GCZ
+/// compresses each block with zlib unless the block pointer's top bit marks it stored.
+pub(crate) fn disc_in(file: &mut (impl std::io::Read + std::io::Seek), header: &[u8]) -> Option<Disc> {
+    use std::io::{Read, SeekFrom};
+    if let Some(found) = disc(header) { return Some(found); }
+    let mut read_at = |offset: u64, length: usize| -> Option<Vec<u8>> {
+        let mut bytes = vec![0u8; length];
+        file.seek(SeekFrom::Start(offset)).ok()?;
+        file.read_exact(&mut bytes).ok()?;
+        Some(bytes)
+    };
+    let u32le = |b: &[u8], at: usize| u32::from_le_bytes(b[at..at + 4].try_into().unwrap());
+    let found = match header.get(..4)? {
+        b"CISO" if header.get(8) == Some(&1) => parse(&read_at(0x8000, 0x60)?, "ciso"),
+        magic if magic == TGC_MAGIC => {
+            let start = u32::from_be_bytes(header[8..12].try_into().unwrap()) as u64;
+            parse(&read_at(start, 0x60)?, "tgc")
+        }
+        magic if magic == GCZ_MAGIC => {
+            let (block_size, blocks) = (u32le(header, 24) as usize, u32le(header, 28) as u64);
+            if blocks == 0 || block_size < 0x60 || block_size > 64 * 1024 * 1024 { return None; }
+            let pointers = read_at(32, 16)?;
+            let first = u64::from_le_bytes(pointers[..8].try_into().unwrap());
+            let data = 32 + blocks * 12; // after the block pointers (8 bytes each) and hashes (4 bytes each)
+            let offset = data + (first & !(1 << 63));
+            let disc = if first & (1 << 63) != 0 { read_at(offset, 0x60)? } else {
+                let next = if blocks > 1 { u64::from_le_bytes(pointers[8..16].try_into().unwrap()) & !(1 << 63) } else { u64::from_le_bytes(header[8..16].try_into().unwrap()) };
+                let length = (next.checked_sub(first)? as usize).min(block_size * 2);
+                let mut out = vec![0u8; 0x60];
+                flate2::read::ZlibDecoder::new(&read_at(offset, length)?[..]).read_exact(&mut out).ok()?;
+                out
+            };
+            parse(&disc, "gcz")
+        }
+        _ => None,
+    };
+    let _ = file.seek(SeekFrom::Start(header.len() as u64));
+    found
+}
+
+fn parse(disc: &[u8], format: &'static str) -> Option<Disc> {
+    if disc.len() < 0x60 || disc[0x1C..0x20] != DISC_MAGIC { return None; }
     let code = std::str::from_utf8(&disc[..4]).ok()?.to_owned();
     game_for(&code)?;
     let title: String = disc[0x20..].iter().take_while(|&&b| b != 0)
@@ -229,6 +279,43 @@ pub(crate) mod tests {
         wrong[0x1C] = 0;
         assert!(disc(&wrong).is_none());
         assert!(disc(&rvz[..0x70]).is_none());
+    }
+
+    /// Generated headers in each wrapped format; nothing else of a disc is present.
+    #[test]
+    fn colosseum_and_xd_are_found_inside_ciso_tgc_and_gcz() {
+        use std::io::{Cursor, Write};
+        let inner = iso(b"GC6E");
+        let mut ciso = vec![0u8; 0x8000];
+        ciso[..4].copy_from_slice(b"CISO");
+        ciso[4..8].copy_from_slice(&0x20_0000u32.to_le_bytes());
+        ciso[8] = 1;
+        ciso.extend_from_slice(&inner);
+        let mut tgc = vec![0u8; 0x8000];
+        tgc[..4].copy_from_slice(&TGC_MAGIC);
+        tgc[8..12].copy_from_slice(&0x8000u32.to_be_bytes());
+        tgc.extend_from_slice(&inner);
+        let mut z = flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::default());
+        z.write_all(&inner).unwrap();
+        let block = z.finish().unwrap();
+        let mut gcz = vec![0u8; 32];
+        gcz[..4].copy_from_slice(&GCZ_MAGIC);
+        gcz[8..16].copy_from_slice(&(block.len() as u64).to_le_bytes());
+        gcz[16..24].copy_from_slice(&(inner.len() as u64).to_le_bytes());
+        gcz[24..28].copy_from_slice(&0x4000u32.to_le_bytes());
+        gcz[28..32].copy_from_slice(&1u32.to_le_bytes());
+        gcz.extend_from_slice(&0u64.to_le_bytes()); // block 0 at the start of the data, compressed
+        gcz.extend_from_slice(&0u32.to_le_bytes()); // its hash (unchecked here)
+        gcz.extend_from_slice(&block);
+        gcz.resize(0x400, 0);
+        for (bytes, format) in [(ciso, "ciso"), (tgc, "tgc"), (gcz, "gcz")] {
+            let header = bytes[..0x160].to_vec();
+            let found = disc_in(&mut Cursor::new(bytes), &header).unwrap();
+            assert_eq!((found.code.as_str(), found.format), ("GC6E", format));
+        }
+        let mut other = vec![0u8; 0x400];
+        other[..4].copy_from_slice(b"CISO"); // block 0 missing from the map
+        assert!(disc_in(&mut Cursor::new(other.clone()), &other[..0x160]).is_none());
     }
 
     #[test]

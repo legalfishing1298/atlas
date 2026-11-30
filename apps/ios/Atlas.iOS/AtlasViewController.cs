@@ -91,6 +91,20 @@ public sealed class AtlasViewController : UIViewController, IWKScriptMessageHand
         var done = new TaskCompletionSource<PickedFile?>(TaskCreationOptions.RunContinuationsAsynchronously);
         InvokeOnMainThread(() =>
         {
+            if (purpose == "Switch firmware")
+            {
+                // Firmware is usually a folder of .nca files. iOS cannot hand over a copy of a folder, so Atlas reads the
+                // chosen one in place, only while installing, and never changes it.
+                var folderPicker = new UIDocumentPickerViewController([UTTypes.Folder, UTTypes.Zip], false) { AllowsMultipleSelection = false };
+                folderPicker.Delegate = new PickerDelegate(urls =>
+                {
+                    if (urls is not [{ Path: { } path } url, ..] || !url.StartAccessingSecurityScopedResource()) { done.TrySetResult(null); return; }
+                    scoped = url;
+                    done.TrySetResult(new PickedFile(path, url.LastPathComponent ?? Path.GetFileName(path), true));
+                });
+                PresentViewController(folderPicker, true, null);
+                return;
+            }
             // asCopy: iOS gives Atlas its own copy; the chosen original is never opened by Atlas.
             var picker = new UIDocumentPickerViewController([UTTypes.Data], true) { AllowsMultipleSelection = false };
             picker.Delegate = new PickerDelegate(urls =>
@@ -128,18 +142,51 @@ public sealed class AtlasViewController : UIViewController, IWKScriptMessageHand
 
     // ---------- IDevice: the built-in emulator ----------
 
-    /// <summary>mGBA is compiled in for Game Boy, Game Boy Color and Game Boy Advance; melonDS for Nintendo DS.</summary>
-    public bool CanPlay(string format) => format is "gba" or "gb" or "gbc" or "nds";
+    /// <summary>mGBA is compiled in for Game Boy, Game Boy Color and Game Boy Advance; melonDS for Nintendo DS;
+    /// Azahar's and Dolphin's libretro cores are bundled in device builds for 3DS and GameCube.</summary>
+    public bool CanPlay(string format) => format is "gba" or "gb" or "gbc" or "nds" || (format == "3ds" && AzaharCore.Available)
+        || (GameLibrary.DiscFormats.Contains(format) && DolphinCore.Available) || (format is "nsp" or "xci" && Ryujinx.Available);
 
-    public async Task<byte[]?> PlayAsync(string gamePath, string title, string checkpoint)
+    public (bool Keys, string Firmware) SwitchStatus() =>
+        Ryujinx.Available ? (File.Exists(Path.Combine(Ryujinx.KeysFolder, "prod.keys")), Ryujinx.FirmwareVersion()) : (false, "");
+
+    public void ImportSwitchKeys(string path)
     {
-        var game = await File.ReadAllBytesAsync(gamePath);
+        Directory.CreateDirectory(Ryujinx.KeysFolder);
+        var target = Path.Combine(Ryujinx.KeysFolder, "prod.keys");
+        File.Copy(path, target + ".tmp", true);
+        File.Move(target + ".tmp", target, true);
+        Ryujinx.LoadKeys();
+    }
+
+    /// <summary>The folder the player chose, readable until the install finishes.</summary>
+    private NSUrl? scoped;
+
+    public string? InstallSwitchFirmware(string path)
+    {
+        try { return Ryujinx.InstallFirmware(path); }
+        finally { scoped?.StopAccessingSecurityScopedResource(); scoped = null; }
+    }
+
+    public async Task<byte[]?> PlayAsync(string gamePath, string title, string checkpoint, byte[]? save = null)
+    {
+        if (Path.GetExtension(gamePath).ToLowerInvariant() is ".nsp" or ".xci")
+        {
+            var saveFile = GameLibrary.SwitchSaveFile(title) ?? throw new InvalidOperationException("Atlas doesn’t know where this Switch game saves.");
+            var started = new TaskCompletionSource<SwitchPlayerViewController>(TaskCreationOptions.RunContinuationsAsynchronously);
+            InvokeOnMainThread(() =>
+            {
+                var player = new SwitchPlayerViewController(gamePath, title, saveFile) { ModalPresentationStyle = UIModalPresentationStyle.FullScreen };
+                PresentViewController(player, true, () => started.TrySetResult(player));
+            });
+            return await (await started.Task).Finished.Task;
+        }
         var scratch = Path.Combine(Path.GetTempPath(), "mgba");
         var shown = new TaskCompletionSource<PlayerViewController>(TaskCreationOptions.RunContinuationsAsynchronously);
         InvokeOnMainThread(() =>
         {
-            IGameCore core = Path.GetExtension(gamePath).Equals(".nds", StringComparison.OrdinalIgnoreCase) ? new MelonCore() : new MgbaCore();
-            var player = new PlayerViewController(core, game, null, title, scratch, checkpoint) { ModalPresentationStyle = UIModalPresentationStyle.FullScreen };
+            IGameCore core = Path.GetExtension(gamePath).ToLowerInvariant() switch { ".nds" => new MelonCore(), ".3ds" => new AzaharCore(), var e when GameLibrary.DiscFormats.Contains(e.TrimStart('.')) => new DolphinCore(), _ => new MgbaCore() };
+            var player = new PlayerViewController(core, gamePath, save, title, scratch, checkpoint) { ModalPresentationStyle = UIModalPresentationStyle.FullScreen };
             PresentViewController(player, true, () => shown.TrySetResult(player));
         });
         return await (await shown.Task).Finished.Task;

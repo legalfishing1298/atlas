@@ -33,7 +33,7 @@ pub(crate) fn inspect(path: &Path) -> Result<RegisteredGame, String> {
     }
     let mut header = [0u8; 0x160];
     file.read_exact(&mut header).map_err(|e| e.to_string())?;
-    let disc = dolphin::disc(&header);
+    let disc = dolphin::disc_in(&mut file, &header);
     let cartridge = if azahar::is_3ds(&header) {
         let rom = azahar::inspect(&mut file)?;
         // Back to just after the header, where hashing continues.
@@ -67,7 +67,7 @@ pub(crate) fn inspect(path: &Path) -> Result<RegisteredGame, String> {
         (if color { "Game Boy Color" } else { "Game Boy" }, if color { "gbc" } else { "gb" },
             printable(&header[0x134..if color { 0x143 } else { 0x144 }]), String::new(), header[0x14c])
     } else {
-        return Err("No supported game header was found. Choose an unpacked GB/GBC/GBA/DS ROM, a decrypted 3DS game (.3ds, .cci, .cxi) or a Colosseum or XD disc image (.iso, .gcm, .rvz, .wia), not a save, archive or emulator state.".into());
+        return Err("No supported game header was found. Choose an unpacked GB/GBC/GBA/DS ROM, a decrypted 3DS game (.3ds, .cci, .cxi) or a Colosseum or XD disc image (.iso, .gcm, .rvz, .wia, .gcz, .ciso, .tgc), not a save, archive or emulator state.".into());
     };
     if title.is_empty() { return Err("The game header has no title.".into()); }
     let mut hash = Sha256::new();
@@ -110,7 +110,7 @@ impl RegisteredGame {
             ("gb" | "gbc", _, t) if t.starts_with("POKEMON YELLOW") => "Yellow",
             ("gb" | "gbc", _, "POKEMON_GLD") => "Gold", ("gb" | "gbc", _, "POKEMON_SLV") => "Silver",
             ("gb" | "gbc", _, t) if t.starts_with("PM_CRYSTAL") => "Crystal",
-            ("iso" | "rvz" | "wia", _, _) => dolphin::game_for(&self.game_code)?,
+            ("iso" | "rvz" | "wia" | "gcz" | "ciso" | "tgc", _, _) => dolphin::game_for(&self.game_code)?,
             ("nsp" | "xci", _, title) => eden::game_from_filename(title)?,
             ("cci" | "cxi", _, _) => azahar::game_for(u64::from_str_radix(&self.game_code, 16).ok()?)?,
             _ => return None,
@@ -186,6 +186,10 @@ pub async fn add_game(backend: tauri::State<'_, Backend>) -> Result<Option<Regis
 }
 #[tauri::command]
 pub async fn game_library(backend: tauri::State<'_, Backend>) -> Result<Vec<serde_json::Value>, String> {
+    // A save imported from elsewhere joins the game file it belongs to, instead of the game appearing twice.
+    if let Ok(state) = crate::call(&backend, "state", serde_json::json!({})).await {
+        crate::launcher::link_unlinked(&backend.directory, &state)?;
+    }
     let _guard = backend.gate.lock().await;
     let games = read(&backend.directory)?;
     // Each game names what it is and which managed saves already play from this file.
