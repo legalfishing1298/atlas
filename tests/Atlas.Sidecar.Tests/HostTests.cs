@@ -44,7 +44,7 @@ public sealed class HostTests : IDisposable
         return new SAV4Pt(data) { Language = (int)LanguageID.English, OT = "TEST" };
     }
 
-    private static byte[] Fixture(GameVersion version, bool withEevee, Action<PKM>? tweak = null)
+    internal static byte[] Fixture(GameVersion version, bool withEevee, Action<PKM>? tweak = null)
     {
         SaveFile save = version == GameVersion.E ? BlankEmerald() : BlankPlatinum();
         if (withEevee)

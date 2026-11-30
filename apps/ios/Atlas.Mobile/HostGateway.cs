@@ -15,7 +15,7 @@ public sealed class HostGateway(string dataDirectory)
     public static readonly IReadOnlySet<string> PageMethods = new HashSet<string>
     {
         "state", "pokemon_notes", "set_pokemon_notes", "pokemon_profile", "compatibility", "read_save", "preview_batch",
-        "apply_batch", "backups", "bank_detail", "release_bank", "restore_released", "purge_released",
+        "apply_batch", "backups", "events", "activate_event", "bank_detail", "release_bank", "restore_released", "purge_released",
     };
 
     private readonly SemaphoreSlim gate = new(1, 1);

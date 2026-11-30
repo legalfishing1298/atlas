@@ -69,6 +69,9 @@ const METHODS: &[&str] = &[
     "preview_batch",
     "apply_batch",
     "backups",
+    // Historical key-item events: fixed list, reviewed, backed up and journaled. No arbitrary flags or items.
+    "events",
+    "activate_event",
     "bank_detail",
     // Recoverable release: Bank to Released, back, or emptied for good. Each is journaled; none edits a Pokémon.
     "release_bank",
@@ -716,6 +719,8 @@ mod tests {
         assert!(allowed_method("state"));
         assert!(allowed_method("read_save"));
         assert!(allowed_method("backups"));
+        assert!(allowed_method("events"));
+        assert!(allowed_method("activate_event"));
         assert!(allowed_method("preview_batch"));
         assert!(allowed_method("apply_batch"));
         assert!(allowed_method("bank_detail"));

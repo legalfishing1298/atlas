@@ -7,7 +7,7 @@ export type Section = 'home' | 'games' | 'pokemon' | 'transfer' | 'livingdex' | 
 export const SECTIONS: readonly (readonly [Section, string, ReactNode, string?])[] = [
   ['home', 'Home', <House key="i" />], ['games', 'Games', <Gamepad2 key="i" />], ['pokemon', 'Pokémon', <PokeBall key="i" size={19} />],
   ['transfer', 'Transfer', <ArrowLeftRight key="i" />], ['livingdex', 'LivingDex', <BookOpen key="i" />],
-  ['events', 'Events', <Gift key="i" />, 'Planned'], ['activity', 'Activity', <History key="i" />], ['settings', 'Settings', <Settings key="i" />],
+  ['events', 'Events', <Gift key="i" />], ['activity', 'Activity', <History key="i" />], ['settings', 'Settings', <Settings key="i" />],
 ];
 
 export function Sidebar({ current, go }: { current: Section | undefined; go: (s: Section) => void }) {

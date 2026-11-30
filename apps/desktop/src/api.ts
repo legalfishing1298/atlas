@@ -22,9 +22,12 @@ async function invoke<T>(command: string, args: Record<string, unknown> = {}): P
 
 export type Save = { id: string; name: string; filename: string; session?: 'playing' | 'refused' | null; game: string | null; generation: number | null; trainer: string | null };
 export type BankEntry = { id: string; atlasId?: string | null; protected?: boolean; box: number; slot: number; species: number; form: number; gender: number; speciesName: string; nickname: string; level: number; shiny: boolean; generation: number; sourceName: string; addedUtc: string };
-export type Operation = { id: string; kind: 'deposit' | 'withdraw' | 'update' | 'release' | 'bank-release' | 'restore' | 'purge'; status: 'prepared' | 'committed' | 'aborted' | 'conflict'; at: string; speciesName: string; saveName: string | null };
+export type Operation = { id: string; kind: 'deposit' | 'withdraw' | 'update' | 'release' | 'bank-release' | 'restore' | 'purge' | 'event'; status: 'prepared' | 'committed' | 'aborted' | 'conflict'; at: string; speciesName: string; saveName: string | null; eventTitle?: string | null };
 /** A Pokémon the player released; kept until restored or emptied. */
 export type ReleasedEntry = { id: string; atlasId?: string | null; species: number; speciesName: string; nickname: string; level: number; shiny: boolean; form: number; gender: number; generation: number; sourceName: string; releasedUtc: string };
+export type GameEvent = { id: string; title: string; destination: string; unlocks: string; history: string; distributed: boolean; needsItem: boolean;
+  state: 'NotEnabled' | 'Partial' | 'Enabled' | 'Used' | 'Completed'; prerequisite: string | null; refusal: string | null };
+export type SaveEvents = { saveId: string; hash: string; events: GameEvent[]; history: { id: string; eventId: string; title: string; at: string }[] };
 export type State = { saves: Save[]; bank: { boxCount: number; entries: BankEntry[] }; released?: ReleasedEntry[]; operations: Operation[]; needsAttention: boolean };
 export type Pokemon = {
   slot: number; species: number; form: number; gender: number; speciesName: string; nickname: string; level: number; shiny: boolean;

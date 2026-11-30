@@ -9,7 +9,8 @@ import { Handheld } from './art';
 import { SECTIONS, Sidebar, type Section } from './shell/Sidebar';
 import { AddGame } from './screens/AddGame';
 import { Profile } from './screens/Profile';
-import { Events, LivingDex } from './screens/Planned';
+import { Events } from './screens/Events';
+import { LivingDex } from './screens/Planned';
 import { useGamepadNavigation } from './gamepad';
 import { Collection } from './screens/Collection';
 import { Game } from './screens/Game';
@@ -178,7 +179,7 @@ export function App() {
       {state && screen === 'transfer' && <Transfer state={state} setState={setState} initialSave={target.save} initialBank={target.bank} openProfile={openProfile} />}
       {screen === 'profile' && profileId && <Profile atlasId={profileId} back={() => go(profileFrom)} backLabel={profileFrom === 'transfer' ? 'Transfer' : 'Pokémon'} setState={setState} />}
       {state && screen === 'livingdex' && <LivingDex state={state} />}
-      {screen === 'events' && <Events />}
+      {state && screen === 'events' && <Events state={state} setState={setState} />}
       {state && screen === 'activity' && <ActivityLog state={state} />}
       {screen === 'settings' && <Preferences theme={theme} setTheme={setTheme} emulator={emulator} melonPath={melonPath} spritesChanged={() => setSprites(v => v + 1)}
         locate={name => run(async () => { if (await locateEmulator(name)) await checkEmulators(); })} openSetup={() => go('setup')} scenery={scenery} setScenery={setScenery} />}

@@ -19,7 +19,7 @@ public sealed record Operation(
     string Id, string Kind, string Status, string SaveId, int Box, int Slot,
     string BeforeSha256, string AfterSha256, string PokemonSha256, string? PokemonFormat,
     Guid? BankId, int BankBox, int BankSlot, DateTimeOffset At, int Species = 0,
-    Guid IdentityId = default, Fingerprint? Print = null, List<MoveRecord>? Moves = null)
+    Guid IdentityId = default, Fingerprint? Print = null, List<MoveRecord>? Moves = null, string? Event = null)
 {
     /// <summary>The moves of this operation, including journals written before batches existed.</summary>
     public IReadOnlyList<MoveRecord> Items() => Moves ?? (Kind is "deposit" or "withdraw"
